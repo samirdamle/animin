@@ -1,12 +1,12 @@
 # Animin — Product Brief
 
-- **Status:** Draft for review — v0.1 strategy
+- **Status:** Draft for review — v0.1 strategy; §14 settled 2026-12-03 (Q1–Q6 decided, Q7–Q8 open)
 - **Date:** 2026-12-03
 - **Owner:** Samir Damle
 - **Author:** Neo (with Samir)
 - **Repo:** `samirdamle/animin` (public, MIT, default branch `main`)
 - **Tracking:** Issue [#1](https://github.com/samirdamle/animin/issues/1) (product brief)
-- **npm:** package name TBD — see §14 (proposal: `animin`)
+- **npm:** `@samirdamle/animin` (decided 2026-12-03 — scoped, not unscoped `animin`)
 
 ## 1. One-line pitch
 
@@ -154,10 +154,10 @@ One API across all three. If a capability works for a `<div>`
 but not for an SVG `<path>`, that is a bug, not a limitation
 to document.
 
-## 7. The engine model (proposed)
+## 7. The engine model (approved 2026-12-03 as the v0.1 core)
 
-This section is a proposal for the spec to lock down, not a
-settled decision.
+The core engine, as approved — the spec locks down the exact
+names, types, and defaults.
 
 - **Compile, don't tick.** JS compiles a config into native
   animation work: CSS custom properties on the target, a
@@ -215,26 +215,43 @@ three spellings.
 
 ## 9. v0.1 scope
 
-**In:**
+**In (decided 2026-12-03 — core and v0.1 effect set approved by Samir):**
 
-- Core primitives: fade, move (translate), scale, rotate,
-  blur, clip-path reveal — each parameterised and easing-aware.
+- Core engine: config schema + validation, compiler (config →
+  CSS custom properties / generated `@keyframes` / WAAPI),
+  playback + orchestration (play / pause / reverse / cancel /
+  finish; sequence serial + parallel; stagger), triggers, easing
+  registry, target resolution + SVG normalisation, reduced-motion
+  handling, preset registry (recipes as data). No per-effect code
+  in the core, no physics solver, no scroll-scrub, no framework
+  bindings, no GUI.
+- Primitives (the seven atoms everything is built from): opacity,
+  translate, scale, rotate, filter (blur / brightness), clip-path
+  (wipe / reveal), stroke-dashoffset (SVG draw).
 - Composition: sequence, parallel, stagger across targets.
 - Triggers: on load, in-view, hover / focus / click, imperative.
 - Easing: a small curated set (CSS easings plus a few
   signature curves), named and reusable.
-- Presets: a starter catalogue of named recipes built on the
-  primitives (entrances, exits, emphasis, image treatments).
+- Presets — the v0.1 catalogue (~25 named recipes over the
+  primitives): **enter** — fade, fade-up, fade-down, fade-left,
+  fade-right, zoom-in, blur-in, wipe-in; **exit** — fade-out,
+  rise-out, slide-out (left / right), zoom-out, blur-out,
+  wipe-out; **emphasis** — pulse, shake, bounce, wiggle,
+  heartbeat; **loop** — float, spin, marquee, ken-burns;
+  **SVG** — draw-in, assemble (staggered reveal of a group's
+  children).
 - `prefers-reduced-motion`: animations degrade to opacity-only
   or instant states, by default and by configuration.
-- Packaging: ESM, TypeScript types, zero dependencies,
+- Packaging: ESM-only, TypeScript types, zero dependencies,
   tree-shakeable; a demo page that shows every primitive,
   preset, and trigger live.
 
 **Out of v0.1 (later, if earned):**
 
-- Scroll-linked scrubbing (scroll-driven animations) — powerful,
-  but a second motion model; decide after v0.1 lands (§14).
+- Scroll-linked scrubbing (scroll-driven animations) — **deferred
+  to v0.2 (decided 2026-12-03)**. Powerful, but the hardest
+  thing to keep tiny, and a second motion model; v0.1 proves
+  the core + presets + AI-agent ergonomics first.
 - A spring / physics solver.
 - Framework bindings (React, Vue, Svelte wrappers) — the core
   must be framework-free; wrappers are a separate package.
@@ -256,12 +273,11 @@ of libraries ten times its size.
   README, the docs, and the demo, and refreshed after every
   update. A stale size figure is a bug. (Standing rule, as
   with nano-charts.)
-- **Budget (proposal, not decided):** core ≤ **5 kB gzipped**,
+- **Budget (decided 2026-12-03):** core ≤ **5 kB gzipped**,
   with presets and composition modules counted separately
   and tree-shaken — so an app using one preset ships core +
-  that preset, not the catalogue. Samir to set the number;
-  the spec must record the decided budget and the harness
-  that enforces it in CI.
+  that preset, not the catalogue. The spec records the budget
+  and the harness that enforces it in CI.
 - **Honest comparison.** The spec carries a measured table of
   gzipped core sizes against the libraries developers
   actually compare against, measured the same way, on the
@@ -271,9 +287,11 @@ of libraries ten times its size.
 
 ## 11. Distribution and publishing
 
-- **npm, MIT licence**, free for anyone in the world to use.
-- ESM first (CJS build: open question, §14). TypeScript types
-  shipped in the package. Zero runtime dependencies.
+- **npm, MIT licence** (`@samirdamle/animin`, decided
+  2026-12-03), free for anyone in the world to use.
+- ESM-only for v0.1 (decided 2026-12-03 — CJS only if users
+  ask for it). TypeScript types shipped in the package. Zero
+  runtime dependencies.
 - Tree-shaking by construction: importing one effect must not
   pull in the preset catalogue or the timeline builder.
 - Versioned with semver; changelog kept with the release.
@@ -333,24 +351,25 @@ voiceover — that plays correctly the first time.
 
 ## 14. Open questions (for Samir)
 
-1. **Size budget:** is the 5 kB gzipped core proposal (§10)
-   the right number — or should the budget be tighter (e.g.
-   3 kB) or roomier, given the v0.1 scope?
-2. **Package name:** `animin` on npm — available? If taken,
-   `@samirdamle/animin` (as with nano-charts), or another name?
-3. **Branch flow:** this repo's default branch is `main` and
-   no `develop` exists yet. Same flow as Walkdown / nano-charts
-   (PRs to `develop`, merges to `main` deploy) — or PRs
-   straight to `main` while the library is young?
-4. **Scroll-linked scrubbing:** in v0.1, or held to v0.2? It is
-   the most-requested capability in this class, and CSS
-   scroll-driven animations now cover much of it natively.
-5. **CJS build:** ESM-only, or ship CJS alongside for older
-   toolchains?
-6. **Effects taxonomy:** which primitives make the v0.1 cut —
-   is the §9 list right, or is something missing (e.g. a
-   dedicated text / split-letter effect, a draw-in for SVG
-   strokes)?
+**Decided 2026-12-03** ("Defaults except 2 and 6"):
+
+1. **Size budget — decided:** core ≤ **5 kB gzipped** (§10).
+2. **Package name — decided:** scoped `@samirdamle/animin`
+   (not unscoped `animin`, despite the registry returning 404).
+3. **Branch flow — decided:** merge this PR (#2) to `main`,
+   then create `develop` from it; from then on PRs → `develop`,
+   `main` is the release branch — the usual flow.
+4. **Scroll-linked scrubbing — decided:** deferred to v0.2.
+5. **CJS build — decided:** ESM-only for v0.1; CJS only if
+   users ask.
+6. **Effects taxonomy — decided:** the core engine and the v0.1
+   preset catalogue in §9, as elaborated and approved by Samir:
+   seven primitives (opacity, translate, scale, rotate, filter,
+   clip-path, stroke-dashoffset); ~25 presets across enter /
+   exit / emphasis / loop / SVG.
+
+**Still open:**
+
 7. **HTML-attribute naming:** `data-animin-*` — and should the
    attribute surface be in v0.1, or does JS-first ship first
    with attributes following?
@@ -359,7 +378,8 @@ voiceover — that plays correctly the first time.
 
 ## 15. Next steps
 
-1. Settle the open questions in §14 (Samir).
+1. ~~Settle the open questions in §14 (Samir)~~ — Q1–Q6 settled
+   2026-12-03; Q7–Q8 for the spec to propose.
 2. Write the spec — `docs/prd/spec.md` — locking the config
    schema, the primitives and their parameters, the CSS-variable
    naming, the composition model, and the size budget, with a
