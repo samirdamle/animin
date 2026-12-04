@@ -353,9 +353,10 @@ describe("event", () => {
   });
 
   it("a preset parameter is a usable override key", () => {
-    // A preset config cannot run through animin() yet — the resolver
-    // lands in step 9 — so the preset-param merge is pinned here, at
-    // the merge level. The event-level override path is covered above.
+    // Pinned at the merge level: the event-level override path is
+    // covered above. (Step 9: preset configs do run through `animin()`
+    // now — the resolver is wired in — but the merge itself is what
+    // this test pins.)
     const base = { preset: "fade-up", duration: 600 };
     const merged = mergeEventOverrides(base, { distance: "40px" });
     expect(merged).toEqual({

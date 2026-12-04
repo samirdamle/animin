@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { PRESET_NAMES } from "../src/presets";
+import { PRESET_NAMES } from "../src/preset-meta";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const schema = JSON.parse(readFileSync(join(ROOT, "schema", "animin.schema.json"), "utf8"));

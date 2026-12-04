@@ -1,0 +1,600 @@
+{
+  "version": "0.1.0",
+  "generatedBy": "scripts/presets.mjs — do not edit by hand (spec §14.2)",
+  "presets": [
+    {
+      "name": "fade",
+      "family": "enter",
+      "description": "Fade opacity in.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth"
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 0,
+          "to": 1
+        }
+      ]
+    },
+    {
+      "name": "fade-up",
+      "family": "enter",
+      "description": "Fade in while rising from below.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "distance": 24
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "name": "translate",
+          "from": {
+            "x": 0,
+            "y": "distance"
+          },
+          "to": {
+            "x": 0,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "fade-down",
+      "family": "enter",
+      "description": "Fade in while descending from above.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "distance": 24
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "name": "translate",
+          "from": {
+            "x": 0,
+            "y": "-distance"
+          },
+          "to": {
+            "x": 0,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "fade-left",
+      "family": "enter",
+      "description": "Fade in while moving left (enters from the right).",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "distance": 24
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "name": "translate",
+          "from": {
+            "x": "distance",
+            "y": 0
+          },
+          "to": {
+            "x": 0,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "fade-right",
+      "family": "enter",
+      "description": "Fade in while moving right (enters from the left).",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "distance": 24
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "name": "translate",
+          "from": {
+            "x": "-distance",
+            "y": 0
+          },
+          "to": {
+            "x": 0,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "zoom-in",
+      "family": "enter",
+      "description": "Fade in while scaling up from the scale endpoint.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "scale": 0.9
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "name": "scale",
+          "from": "scale",
+          "to": 1
+        }
+      ]
+    },
+    {
+      "name": "blur-in",
+      "family": "enter",
+      "description": "Fade in while sharpening from blur.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "blur": 8
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "name": "filter",
+          "from": {
+            "blur": "blur"
+          },
+          "to": {
+            "blur": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "wipe-in",
+      "family": "enter",
+      "description": "Reveal with a clip-path wipe.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "direction": "bottom"
+      },
+      "effects": [
+        {
+          "name": "clip-path",
+          "from": "inset(0 0 100% 0)",
+          "to": "inset(0)"
+        }
+      ]
+    },
+    {
+      "name": "fade-out",
+      "family": "exit",
+      "description": "Fade opacity out.",
+      "natural": "out",
+      "defaults": {
+        "duration": 400,
+        "easing": "smooth"
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 1,
+          "to": 0
+        }
+      ]
+    },
+    {
+      "name": "rise-out",
+      "family": "exit",
+      "description": "Fade out while rising.",
+      "natural": "out",
+      "defaults": {
+        "duration": 400,
+        "easing": "smooth",
+        "distance": 24
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 1,
+          "to": 0
+        },
+        {
+          "name": "translate",
+          "from": {
+            "x": 0,
+            "y": 0
+          },
+          "to": {
+            "x": 0,
+            "y": "-distance"
+          }
+        }
+      ]
+    },
+    {
+      "name": "slide-out",
+      "family": "exit",
+      "description": "Fade out while sliding sideways.",
+      "natural": "out",
+      "defaults": {
+        "duration": 400,
+        "easing": "smooth",
+        "direction": "left"
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 1,
+          "to": 0
+        },
+        {
+          "name": "translate",
+          "from": {
+            "x": 0,
+            "y": 0
+          },
+          "to": {
+            "x": -64,
+            "y": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "zoom-out",
+      "family": "exit",
+      "description": "Fade out while scaling down to the scale endpoint.",
+      "natural": "out",
+      "defaults": {
+        "duration": 400,
+        "easing": "smooth",
+        "scale": 0.9
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 1,
+          "to": 0
+        },
+        {
+          "name": "scale",
+          "from": 1,
+          "to": "scale"
+        }
+      ]
+    },
+    {
+      "name": "blur-out",
+      "family": "exit",
+      "description": "Fade out while blurring.",
+      "natural": "out",
+      "defaults": {
+        "duration": 400,
+        "easing": "smooth",
+        "blur": 8
+      },
+      "effects": [
+        {
+          "name": "opacity",
+          "from": 1,
+          "to": 0
+        },
+        {
+          "name": "filter",
+          "from": {
+            "blur": 0
+          },
+          "to": {
+            "blur": "blur"
+          }
+        }
+      ]
+    },
+    {
+      "name": "wipe-out",
+      "family": "exit",
+      "description": "Hide with a clip-path wipe.",
+      "natural": "out",
+      "defaults": {
+        "duration": 400,
+        "easing": "smooth",
+        "direction": "bottom"
+      },
+      "effects": [
+        {
+          "name": "clip-path",
+          "from": "inset(0)",
+          "to": "inset(0 0 100% 0)"
+        }
+      ]
+    },
+    {
+      "name": "pulse",
+      "family": "emphasis",
+      "description": "A gentle scale pulse, twice.",
+      "natural": null,
+      "defaults": {
+        "duration": 500,
+        "easing": "smooth",
+        "iterations": 2
+      },
+      "effects": [
+        {
+          "name": "scale",
+          "keyframes": [
+            1,
+            1.05,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shake",
+      "family": "emphasis",
+      "description": "A quick horizontal shake.",
+      "natural": null,
+      "defaults": {
+        "duration": 500,
+        "easing": "smooth"
+      },
+      "effects": [
+        {
+          "name": "translate",
+          "keyframes": [
+            {
+              "x": 0
+            },
+            {
+              "x": -8
+            },
+            {
+              "x": 8
+            },
+            {
+              "x": -6
+            },
+            {
+              "x": 6
+            },
+            {
+              "x": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bounce",
+      "family": "emphasis",
+      "description": "A small vertical bounce.",
+      "natural": null,
+      "defaults": {
+        "duration": 500,
+        "easing": "smooth"
+      },
+      "effects": [
+        {
+          "name": "translate",
+          "keyframes": [
+            {
+              "y": 0
+            },
+            {
+              "y": -12
+            },
+            {
+              "y": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "wiggle",
+      "family": "emphasis",
+      "description": "A playful rotation wiggle.",
+      "natural": null,
+      "defaults": {
+        "duration": 500,
+        "easing": "smooth"
+      },
+      "effects": [
+        {
+          "name": "rotate",
+          "keyframes": [
+            -3,
+            3,
+            -2,
+            2,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "heartbeat",
+      "family": "emphasis",
+      "description": "A two-beat scale thump.",
+      "natural": null,
+      "defaults": {
+        "duration": 700,
+        "easing": "smooth"
+      },
+      "effects": [
+        {
+          "name": "scale",
+          "keyframes": [
+            1,
+            1.12,
+            1,
+            1.08,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "float",
+      "family": "loop",
+      "description": "A slow endless vertical drift.",
+      "natural": null,
+      "defaults": {
+        "duration": 3000,
+        "easing": "ease-in-out",
+        "direction": "alternate",
+        "iterations": "infinite"
+      },
+      "effects": [
+        {
+          "name": "translate",
+          "from": {
+            "x": 0,
+            "y": 0
+          },
+          "to": {
+            "x": 0,
+            "y": -10
+          }
+        }
+      ]
+    },
+    {
+      "name": "spin",
+      "family": "loop",
+      "description": "A continuous rotation.",
+      "natural": null,
+      "defaults": {
+        "duration": 2000,
+        "easing": "linear",
+        "iterations": "infinite"
+      },
+      "effects": [
+        {
+          "name": "rotate",
+          "from": 0,
+          "to": 360
+        }
+      ]
+    },
+    {
+      "name": "marquee",
+      "family": "loop",
+      "description": "A seamless horizontal scroll (author duplicates content).",
+      "natural": null,
+      "defaults": {
+        "duration": 8000,
+        "easing": "linear",
+        "iterations": "infinite"
+      },
+      "effects": [
+        {
+          "name": "translate",
+          "from": {
+            "x": 0
+          },
+          "to": {
+            "x": "-50%"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ken-burns",
+      "family": "loop",
+      "description": "A slow cinematic zoom and pan.",
+      "natural": null,
+      "defaults": {
+        "duration": 12000,
+        "easing": "ease-in-out",
+        "direction": "alternate",
+        "iterations": "infinite"
+      },
+      "effects": [
+        {
+          "name": "scale",
+          "from": 1,
+          "to": 1.15
+        },
+        {
+          "name": "translate",
+          "from": {
+            "x": 0,
+            "y": 0
+          },
+          "to": {
+            "x": -8,
+            "y": -6
+          }
+        }
+      ]
+    },
+    {
+      "name": "draw-in",
+      "family": "svg",
+      "description": "Draw an SVG stroke in from its full length.",
+      "natural": "in",
+      "defaults": {
+        "duration": 1200,
+        "easing": "ease-in-out"
+      },
+      "effects": [
+        {
+          "name": "stroke-dashoffset",
+          "from": "length",
+          "to": 0
+        }
+      ]
+    },
+    {
+      "name": "assemble",
+      "family": "svg",
+      "description": "Stagger fade-up over a container's children.",
+      "natural": null,
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "gap": 80
+      },
+      "effects": []
+    }
+  ]
+}
