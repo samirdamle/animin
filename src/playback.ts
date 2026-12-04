@@ -1,4 +1,5 @@
-// Animin — playback + composition (spec §5, §9.1, §9.2) + triggers (§6).
+// Animin — playback + composition (spec §5, §9.1, §9.2) + triggers (§6)
+// + SVG handling (§11).
 //
 // First time Animin actually moves something on screen: the public
 // `animin()` entry point plus `sequence()` / `Timeline`. What exists:
@@ -13,7 +14,9 @@
 // declarative surface (step 10); the preset registry (step 9 —
 // `resolvePreset` stays injected, §4.3). SVG `transform-origin` /
 // `fill-box` handling (§11) lives here because it needs the target
-// element, which the compiler never sees.
+// element, which the compiler never sees — and so does `assemble`
+// (§11), which expands over the target's children, which only
+// playback sees.
 
 import { AniminError } from "./errors";
 import { compile } from "./compile";
@@ -130,6 +133,27 @@ function interruptFor(
   if (cfg.interrupt === "finish") anim.finish();
   else anim.cancel();
   cleanups.get(anim)?.();
+  active.delete(el);
+}
+
+/**
+ * Interrupt the running animation on a target, unless it is `except`
+ * (§5.3). A finished/idle animation is left alone. Shared by
+ * `animin()`'s fire path and assemble (§11): both must interrupt a
+ * *different* animation on the same element, never their own.
+ */
+function interruptOther(
+  el: Element,
+  cfg: AnimationConfig,
+  except: Animation,
+): void {
+  const cur = active.get(el);
+  if (cur === undefined || cur.anim === except) return;
+  if (cur.anim.playState !== "running" && cur.anim.playState !== "paused")
+    return;
+  if (cfg.interrupt === "finish") cur.anim.finish();
+  else cur.anim.cancel();
+  cleanups.get(cur.anim)?.();
   active.delete(el);
 }
 
@@ -324,6 +348,138 @@ function makeAnim(
 }
 
 /**
+ * A finished no-op Animation (§11): assemble on a container with no
+ * element children plays nothing, but `animin()` must still return an
+ * `Animation` — and throwing would contradict the spec ("not an
+ * error"). Control calls are no-ops; `finished` is already resolved.
+ */
+function finishedStub(): Animation {
+  const noop = (): void => {};
+  return {
+    playState: "finished",
+    currentTime: null,
+    playbackRate: 1,
+    finished: Promise.resolve(),
+    play: noop,
+    pause: noop,
+    reverse: noop,
+    finish: noop,
+    cancel: noop,
+    addEventListener: noop,
+    removeEventListener: noop,
+  } as unknown as Animation;
+}
+
+/**
+ * Assemble (§11, §8.5): `preset: "assemble"` on a container expands to
+ * a parallel stagger of `fade-up` over the container's element children
+ * (document order — `.children` is exactly the element children, so
+ * non-element children are skipped by construction), each starting
+ * `i × gap` after the previous (gap default 80). Implemented here, not
+ * via `sequence()`: step targets only accept selector strings (§3.3
+ * validation), so child Elements cannot be sequence steps — but each
+ * child still gets the same WAAPI-delay scheduling `sequence()` uses
+ * (`makeAnim`'s `start` offset), and the trigger wires to the container
+ * so one trigger gates the whole assemble.
+ *
+ * The child config is the §8.1 fade-up definition inlined (opacity 0→1,
+ * translate y 24→0 — `distance` default 24, §8 shared defaults) with
+ * the assemble config's timing overrides passed through (Rule E) and
+ * `gap` as the stagger. Step 9's preset registry must replace this
+ * inline copy with a `fade-up` lookup — it is the §8.1 definition, not
+ * a second one. `mode` is ignored: assemble is direction-neutral and
+ * its children always fade up. Event overrides are ignored, as for
+ * sequences (step 6). Returns the first child's Animation (multi-target
+ * `animin()` returns the first); a container with no element children
+ * warns and returns a finished stub — never an error, the markup may be
+ * populated later.
+ */
+function assembleOn(
+  el: Element,
+  config: AnimationConfig,
+  t: TriggerConfig,
+): Animation {
+  const children = Array.from(el.children);
+  if (children.length === 0) {
+    console.warn(
+      "Animin: assemble target has no element children — nothing to play.",
+    );
+    return finishedStub();
+  }
+  const gap = parseTime(config.gap) ?? 80;
+  // Only set the keys that are defined — a bare child config stays
+  // honest about what the author asked for (same rule as `sequence()`'s
+  // config building).
+  const childCfg: AnimationConfig = {
+    effects: [
+      { name: "opacity", from: 0, to: 1 },
+      { name: "translate", from: { x: 0, y: 24 }, to: { x: 0, y: 0 } },
+    ],
+    duration: config.duration ?? 600,
+    easing: config.easing ?? "smooth",
+  };
+  if (config.delay !== undefined) childCfg.delay = config.delay;
+  if (config.iterations !== undefined)
+    childCfg.iterations = config.iterations;
+  if (config.direction !== undefined) childCfg.direction = config.direction;
+  if (config.fill !== undefined) childCfg.fill = config.fill;
+  if (config.interrupt !== undefined) childCfg.interrupt = config.interrupt;
+  const recs = children.map((child, i) =>
+    makeAnim(child, childCfg, null, i * gap, true),
+  );
+  // Click/event re-fires restart from the `from` state (§6); the other
+  // triggers resume from the current position — same rule as `animin()`.
+  const restartOnRefire = t.type === "click" || t.type === "event";
+  let started = false;
+  const fire = () => {
+    for (const rec of recs) {
+      interruptOther(rec.el, config, rec.anim);
+      const a = rec.anim;
+      if (
+        restartOnRefire &&
+        started &&
+        (a.playState === "running" || a.playState === "paused")
+      ) {
+        if (config.interrupt === "finish") a.finish();
+        else a.currentTime = 0;
+      }
+      a.play();
+      active.set(rec.el, { anim: a, owner: null });
+    }
+    started = true;
+  };
+  const actions: TriggerActions = {
+    fire,
+    reverse() {
+      if (started) for (const r of recs) r.anim.reverse();
+    },
+    reset() {
+      for (const r of recs) {
+        r.anim.pause();
+        r.anim.currentTime = 0;
+      }
+    },
+    cancel() {
+      for (const r of recs) r.anim.cancel();
+    },
+  };
+  const handle = wireTrigger(el, t, actions);
+  // §6 + §9.4: cancel() disconnects the in-view observer — as in
+  // `animin()`, one listener per leaf.
+  if (t.type === "in-view") {
+    for (const r of recs)
+      r.anim.addEventListener("cancel", () => handle.disconnect());
+  }
+  // `manual` never fires, so its animations are registered here, or a
+  // later call could never interrupt them (§5.3) — as in `animin()`.
+  if (t.type === "manual") {
+    for (const r of recs) active.set(r.el, { anim: r.anim, owner: null });
+  }
+  if (t.type === "load") fire();
+  return recs[0].anim;
+}
+
+/**
  * Play one animation (spec §9.1): validate (throw first error, §3.4) →
  * resolve targets → compile (§4.3) → apply the trigger (§6) or play
  * immediately for `load`. The animation is created paused and the
@@ -331,6 +487,10 @@ function makeAnim(
  * its own, and the other five types fire on their condition. The
  * interruption (§5.3) happens at fire time, not at setup — a trigger
  * that never fires must not cancel a running animation.
+ *
+ * `preset: "assemble"` (§11) expands instead: the target is a container
+ * and its element children each get `fade-up` in a parallel stagger
+ * (see `assembleOn`); the return is still the first child's Animation.
  *
  * Returns the native WAAPI `Animation` for a single target, or the
  * first animation when several targets share one config (each target
@@ -364,6 +524,17 @@ export function animin(
   const restartOnRefire = t.type === "click" || t.type === "event";
   let first: Animation | undefined;
   for (const el of els) {
+    // Assemble (§11, §8.5) is a composition, not one animation: it
+    // expands to a parallel stagger over the target's element children.
+    // Rule A: explicit `effects` win over the preset, so a config
+    // carrying both is not an assemble.
+    if (
+      config.preset === "assemble" &&
+      !(Array.isArray(config.effects) && config.effects.length > 0)
+    ) {
+      first ??= assembleOn(el, config, t);
+      continue;
+    }
     const rec = makeAnim(el, config, null, 0, true);
     // `active` is written at fire time, not at setup: fire() tells a
     // *different* animation apart from ours by what `active` holds, so
@@ -376,19 +547,8 @@ export function animin(
     // event run with overrides replaces it with a fresh animation.
     const live = { anim: rec.anim, started: false };
     const fire = (overrides?: unknown) => {
-      // Interrupt a *different* animation on this target (§5.3) — a
-      // finished/idle one is left alone, as in interruptFor.
-      const cur = active.get(el);
-      if (
-        cur !== undefined &&
-        cur.anim !== live.anim &&
-        (cur.anim.playState === "running" || cur.anim.playState === "paused")
-      ) {
-        if (config.interrupt === "finish") cur.anim.finish();
-        else cur.anim.cancel();
-        cleanups.get(cur.anim)?.();
-        active.delete(el);
-      }
+      // Interrupt a *different* animation on this target (§5.3).
+      interruptOther(el, config, live.anim);
       if (overrides !== undefined) {
         const eff = mergeEventOverrides(config, overrides);
         if (eff !== config) {
