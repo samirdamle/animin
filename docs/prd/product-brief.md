@@ -273,7 +273,7 @@ of libraries ten times its size.
   README, the docs, and the demo, and refreshed after every
   update. A stale size figure is a bug. (Standing rule, as
   with nano-charts.)
-- **Budget (decided 2026-12-03; raised to 10 kB 2026-12-03):** core ≤ **10 kB gzipped** (10,240 bytes — step 2 alone measured 4,879 B, 95% of the old 5 kB budget),
+- **Budget (decided 2026-12-03; raised to 10 kB 2026-12-03; raised to 15 kB 2026-12-03):** core ≤ **15 kB gzipped** (15,360 bytes — step 5 measured 9,460 B, 92% of the 10 kB budget),
   with presets and composition modules counted separately
   and tree-shaken — so an app using one preset ships core +
   that preset, not the catalogue. The spec records the budget
@@ -353,7 +353,7 @@ voiceover — that plays correctly the first time.
 
 **Decided 2026-12-03** ("Defaults except 2 and 6"):
 
-1. **Size budget — decided:** core ≤ **10 kB gzipped** (10,240 bytes; raised 2026-12-03 from 5 kB, see §10) (§10).
+1. **Size budget — decided:** core ≤ **15 kB gzipped** (15,360 bytes; raised 2026-12-03 from 10 kB, see §10) (§10).
 2. **Package name — decided:** scoped `@samirdamle/animin`
    (not unscoped `animin`, despite the registry returning 404).
 3. **Branch flow — decided:** merge this PR (#2) to `main`,
