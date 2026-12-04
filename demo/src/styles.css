@@ -1,0 +1,131 @@
+/* Demo shell styles (demo spec §5). Minimal at D1: base layout, chrome,
+   and the six act shells. The full styling system lands in D2.
+   ZERO @keyframes rules in this file — the no-faked-motion rule
+   (spec §2, §7.4) is enforced by CI. */
+@import "./tokens.css";
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--dm-paper);
+  color: var(--dm-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--dm-space) * 2);
+  padding: 0 calc(var(--dm-space) * 3);
+  background: var(--dm-paper);
+  border-bottom: 1px solid var(--dm-line);
+}
+
+header .wordmark {
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--dm-ink);
+}
+
+header nav {
+  display: flex;
+  gap: calc(var(--dm-space) * 2);
+  overflow-x: auto;
+  flex: 1;
+}
+
+header nav a {
+  color: var(--dm-ink-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+header nav a:hover {
+  color: var(--dm-accent);
+}
+
+.size-badge {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 14px;
+  color: var(--dm-accent);
+  border: 1px solid var(--dm-accent);
+  border-radius: var(--dm-radius-pill);
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+button {
+  min-height: 44px;
+  font: inherit;
+  color: var(--dm-ink);
+  background: var(--dm-panel);
+  border: 1px solid var(--dm-line);
+  border-radius: var(--dm-radius-pill);
+  padding: 0 16px;
+  cursor: pointer;
+}
+
+main {
+  max-width: var(--dm-max);
+  margin: 0 auto;
+  padding: 0 calc(var(--dm-space) * 3);
+}
+
+section {
+  padding: clamp(48px, 8vw, 96px) 0;
+  border-bottom: 1px solid var(--dm-line);
+}
+
+h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(44px, 8vw, 88px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+h2 {
+  font-family: Georgia, serif;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 0 0 calc(var(--dm-space) * 2);
+}
+
+h3 {
+  font-size: 20px;
+  margin: calc(var(--dm-space) * 3) 0 var(--dm-space);
+}
+
+code,
+pre {
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+pre {
+  background: var(--dm-code-bg);
+  border-radius: var(--dm-radius-card);
+  padding: calc(var(--dm-space) * 2);
+  overflow-x: auto;
+}
+
+footer {
+  max-width: var(--dm-max);
+  margin: 0 auto;
+  padding: calc(var(--dm-space) * 3);
+  color: var(--dm-ink-muted);
+  font-size: 14px;
+}

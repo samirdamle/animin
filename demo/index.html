@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Animin — Every animation. Five kilobytes.</title>
+  <meta name="description" content="Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.">
+  <link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+  <header>
+    <a class="wordmark" href="#hero">Animin</a>
+    <nav aria-label="Acts">
+      <a href="#hero">Hero</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#scenes">Scenes</a>
+      <a href="#playground">Playground</a>
+      <a href="#explainer">Explainer</a>
+      <a href="#proof">Proof</a>
+    </nav>
+    <span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span>
+    <button type="button" aria-pressed="false">Theme</button>
+    <button type="button" aria-pressed="false">Reduce motion</button>
+  </header>
+
+  <main>
+    <!-- Act 1 — Hero (demo spec §3.1). Copy locked; motion wiring lands in D2+. -->
+    <section id="hero" aria-labelledby="hero-heading">
+      <p>Animin — v{{ANIMIN_VERSION}}</p>
+      <h1 id="hero-heading">Every animation.<br>Five kilobytes.</h1>
+      <p>Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.</p>
+      <p>
+        <a href="#gallery">See it move</a>
+        <button type="button">npm i @samirdamle/animin</button>
+      </p>
+      <pre><code>import { animin } from "@samirdamle/animin";
+animin(el, { preset: "fade-up" });</code></pre>
+      <p><span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span></p>
+    </section>
+
+    <!-- Act 2 — Preset gallery (demo spec §3.2). Cards generated from
+         presets.json at D3; the placeholder is replaced at build time. -->
+    <section id="gallery" aria-labelledby="gallery-heading">
+      <h2 id="gallery-heading">Preset gallery</h2>
+      <p>All 25 presets, each at its defaults, each usable in both directions.</p>
+      {{GALLERY}}
+    </section>
+
+    <!-- Act 3 — Use-case scenes (demo spec §3.3, §4). Scenes land in D5–D6. -->
+    <section id="scenes" aria-labelledby="scenes-heading">
+      <h2 id="scenes-heading">Use-case scenes</h2>
+      <p>Five complete artefacts, each built with Animin itself.</p>
+      <h3>Website hero — feature the thing</h3>
+      <h3>Presentation — build the slide</h3>
+      <h3>Explainer — draw the diagram</h3>
+      <h3>Story — tell it in pictures</h3>
+      <h3>UI micro-interactions — the small stuff, done right</h3>
+    </section>
+
+    <!-- Act 4 — Playground (demo spec §3.4). Lands in D4. -->
+    <section id="playground" aria-labelledby="playground-heading">
+      <h2 id="playground-heading">Playground</h2>
+      <p>Edit the config, run it, watch the preview, copy either spelling.</p>
+    </section>
+
+    <!-- Act 5 — The 60-second explainer (demo spec §3.5, §4.5). Lands in D7. -->
+    <section id="explainer" aria-labelledby="explainer-heading">
+      <h2 id="explainer-heading">The 60-second explainer</h2>
+      <p>How Animin works — config, compiler, browser — in sixty seconds.</p>
+    </section>
+
+    <!-- Act 6 — Principles & proof (demo spec §3.6). Lands in D7. -->
+    <section id="proof" aria-labelledby="proof-heading">
+      <h2 id="proof-heading">Principles &amp; proof</h2>
+      <p>Size, determinism, honest comparison, motion that respects the user.</p>
+      <h3>Size</h3>
+      <p>Core ≤ 5,120 bytes gzipped. Measured on every change; a stale figure is a bug.</p>
+      <h3>Determinism</h3>
+      <p>Same config, same motion, every time. No counters, no randomness, no time-of-day dependence.</p>
+      <h3>Comparison</h3>
+      <p>The library spec §13 comparison table (numbers marked TBD-measured until measured; no invented competitor sizes, ever).</p>
+      <h3>Reduced motion</h3>
+      <p>The same animation twice — once normal, once with the toggle on.</p>
+      <pre><code>npm install @samirdamle/animin</code></pre>
+    </section>
+  </main>
+
+  <footer>
+    <p>Animin v{{ANIMIN_VERSION}} — MIT · Built with Animin · <a href="https://github.com/samirdamle/animin">GitHub</a></p>
+  </footer>
+
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>
