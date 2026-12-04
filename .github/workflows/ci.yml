@@ -20,3 +20,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm size
+      - run: pnpm build:demo
+      - run: pnpm demo:size
+      # Demo spec §7.4: no hand-written keyframe rules in the demo's own
+      # styles. The grep matches an actual at-rule definition (name +
+      # opening brace), not the bare word — a comment that merely names
+      # the rule must never trip the check (the bare-string grep failed
+      # PR #14's CI on the word inside a comment in styles.css).
+      # The grep runs on the sources and the built CSS.
+      - run: "! grep -rE '@keyframes[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*[{]' demo/src/ _site/demo.css"
+      # Demo spec §8.2: no root-absolute asset references — the site
+      # lives at the /animin/ subpath, so /demo.js would 404.
+      - run: "! grep -E 'src=\"/|href=\"/' _site/index.html"

@@ -1,0 +1,32 @@
+/* Design tokens (demo spec §5.1). All demo CSS uses tokens, never raw
+   values. The library's own --an-* variables are separate and untouched.
+   Accent decided by computation: iris #5B5BD6 passes AA on paper
+   (5.13:1); dark theme uses lightened #8B8BF0 (5.94:1 on dark bg).
+   The coral fallback #E85D3D fails AA for normal text (3.31:1) and is
+   rejected for text. */
+:root {
+  --dm-paper: #fafaf7;
+  --dm-panel: #ffffff;
+  --dm-ink: #1b1b18;
+  --dm-ink-muted: #5c5c57;
+  --dm-line: #e6e4dc;
+  --dm-accent: #5b5bd6;
+  --dm-accent-ink: #ffffff;
+  --dm-code-bg: #f0eee6;
+  --dm-radius-panel: 24px;
+  --dm-radius-card: 12px;
+  --dm-radius-pill: 999px;
+  --dm-space: 8px;
+  --dm-max: 1080px;
+}
+
+[data-theme="dark"] {
+  --dm-paper: #18181c;
+  --dm-panel: #202024;
+  --dm-ink: #f5f5f0;
+  --dm-ink-muted: #9a9aa0;
+  --dm-line: #333338;
+  --dm-accent: #8b8bf0;
+  --dm-accent-ink: #18181c;
+  --dm-code-bg: #26262b;
+}
