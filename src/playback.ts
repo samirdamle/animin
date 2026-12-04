@@ -1,0 +1,491 @@
+// Animin — playback + composition (spec §5, §9.1, §9.2).
+//
+// First time Animin actually moves something on screen: the public
+// `animin()` entry point plus `sequence()` / `Timeline`. What exists:
+// validate (step 2) → compile (step 3) → play via WAAPI, returning the
+// native `Animation` (only `Timeline` is custom, §9.2).
+//
+// What this step does NOT do: triggers (§6, step 6) — a config carrying
+// one still plays immediately, and the trigger is wired in step 6;
+// reduced motion (§12, step 8) — `reducedMotion` is validated but not
+// yet honoured; `scan()` / the declarative surface (step 10); the
+// preset registry (step 9 — `resolvePreset` stays injected, §4.3).
+// SVG `transform-origin` / `fill-box` handling (§11) lives here because
+// it needs the target element, which the compiler never sees.
+
+import { AniminError } from "./errors";
+import { compile } from "./compile";
+import { PRIMITIVES, primitiveByWaapi } from "./primitives";
+import type {
+  AnimationConfig,
+  SequenceConfig,
+  StaggerConfig,
+  Step,
+  TriggerConfig,
+} from "./types";
+import { parseTime, totalDuration, validate } from "./validate";
+
+/** The one custom object in the API (spec §9.2). */
+export interface Timeline {
+  play(): void;
+  pause(): void;
+  reverse(): void;
+  cancel(): void;
+  finish(): void;
+  /** ms, computed (§3.3 Rule L) — never declared. */
+  readonly totalDuration: number;
+  /** Native animations, in step order. */
+  readonly animations: Animation[];
+  /** Resolves when all steps finish (or are cancelled). */
+  readonly finished: Promise<void>;
+}
+
+/** One scheduled leaf animation inside a timeline. */
+interface Rec {
+  anim: Animation;
+  el: Element;
+  cfg: AnimationConfig;
+  owner: object | null;
+}
+
+/** Validate and throw the first error (§3.4, §9.1). */
+function throwFirst(config: unknown): void {
+  const { valid, errors } = validate(config);
+  if (!valid) throw errors[0];
+}
+
+/** An element, duck-typed by nodeType so no DOM global is needed. */
+const isEl = (v: unknown): v is Element =>
+  typeof v === "object" &&
+  v !== null &&
+  (v as Element).nodeType === 1;
+
+/** Resolve a target argument to elements (§9.1). */
+function resolveTargets(target: unknown, fallback?: unknown): Element[] {
+  const t = target ?? fallback;
+  let els: Element[] = [];
+  if (typeof t === "string") {
+    els =
+      typeof document !== "undefined"
+        ? Array.from(document.querySelectorAll(t))
+        : [];
+  } else if (isEl(t)) {
+    els = [t];
+  } else if (
+    t !== null &&
+    typeof t === "object" &&
+    typeof (t as ArrayLike<Element>).length === "number"
+  ) {
+    els = Array.from(t as ArrayLike<Element>);
+  }
+  els = els.filter(isEl);
+  if (els.length === 0) {
+    throw new AniminError({
+      code: "ANIMIN_UNKNOWN_TARGET",
+      field: "target",
+      received: typeof t === "string" ? t : t === undefined ? undefined : String(t),
+      expected: "a CSS selector matching at least one element, or an element",
+      fix:
+        typeof t === "string"
+          ? `Check the selector "${t}" — nothing on the page matches it.`
+          : "Pass an element, an array of elements, or a selector that matches.",
+    });
+  }
+  return els;
+}
+
+/** The running Animin animation per target (§5.3 interruption). */
+const active = new WeakMap<Element, { anim: Animation; owner: object | null }>();
+/** Inline-style cleanup per animation (idempotent — see makeAnim). */
+const cleanups = new WeakMap<Animation, () => void>();
+
+/**
+ * Interrupt the running animation on a target, if any (§5.3). Same-owner
+ * animations (steps of one timeline) never interrupt each other; a
+ * finished/idle animation is left alone. The old animation's inline
+ * styles are restored synchronously — the `cancel` event fires async in
+ * real browsers, so relying on it would let the restore land after the
+ * new animation's setup.
+ */
+function interruptFor(
+  el: Element,
+  cfg: AnimationConfig,
+  owner: object | null,
+): void {
+  const cur = active.get(el);
+  // Same-owner animations (steps of one timeline) never interrupt each
+  // other; a standalone `animin()` call has no owner, so it always
+  // interrupts what is running (§5.3).
+  if (cur === undefined || (cur.owner !== null && cur.owner === owner)) return;
+  const { anim } = cur;
+  if (anim.playState !== "running" && anim.playState !== "paused") return;
+  if (cfg.interrupt === "finish") anim.finish();
+  else anim.cancel();
+  cleanups.get(anim)?.();
+  active.delete(el);
+}
+
+/**
+ * Stagger offset (in gap units) for element `i` of `n` (§5.2): `first` is
+ * document order; `last` reverses it; `center` starts from the middle
+ * element(s) outward (offsets 0, 1, 1, 2, 2, …); `edges` starts from the
+ * outermost inward.
+ */
+function staggerOff(i: number, n: number, from: string): number {
+  if (from === "last") return n - 1 - i;
+  if (from === "center") return Math.floor(Math.abs(i - (n - 1) / 2));
+  if (from === "edges") return Math.min(i, n - 1 - i);
+  return i;
+}
+
+let warnedNoWaapi = false;
+
+/**
+ * No-WAAPI fallback (§9.4): `Element.animate` is missing, so apply the
+ * `to` state immediately as inline styles, resolve `finished` at once,
+ * and warn once per page load. Never a crash, never a half-animated
+ * element. The returned stub honours the `Animation` control surface
+ * (`cancel` restores the snapshot and fires the `cancel` event).
+ */
+function fallbackAnim(
+  el: Element,
+  keyframes: Keyframe[],
+  restore: () => void,
+): Animation {
+  const style = (el as HTMLElement).style;
+  const last = keyframes[keyframes.length - 1];
+  const snap: Array<[string, string]> = [];
+  for (const [k, v] of Object.entries(last)) {
+    if (k === "offset" || k === "easing") continue;
+    const css = primitiveByWaapi(k)?.css ?? k;
+    snap.push([css, style.getPropertyValue(css)]);
+    style.setProperty(css, String(v));
+  }
+  if (!warnedNoWaapi) {
+    warnedNoWaapi = true;
+    console.warn(
+      "Animin: Element.animate is not available — applying the end state immediately.",
+    );
+  }
+  const listeners = new Map<string, Array<() => void>>();
+  let cancelled = false;
+  const stub = {
+    playState: "finished",
+    currentTime: null,
+    playbackRate: 1,
+    finished: Promise.resolve(),
+    play() {},
+    pause() {},
+    reverse() {},
+    finish() {},
+    cancel() {
+      if (cancelled) return;
+      cancelled = true;
+      for (const [k, v] of snap) style.setProperty(k, v);
+      restore();
+      stub.playState = "idle";
+      for (const fn of listeners.get("cancel") ?? []) fn();
+    },
+    addEventListener(type: string, fn: () => void) {
+      const arr = listeners.get(type) ?? [];
+      arr.push(fn);
+      listeners.set(type, arr);
+    },
+    removeEventListener(type: string, fn: () => void) {
+      const arr = listeners.get(type);
+      if (arr !== undefined) {
+        listeners.set(
+          type,
+          arr.filter((f) => f !== fn),
+        );
+      }
+    },
+  };
+  return stub as unknown as Animation;
+}
+
+/**
+ * Create (and, unless `paused`, play) one animation on one element.
+ * Writes the compiled `--an-*` variables, applies the SVG
+ * transform-origin handling (§11 — the compiler never sees the target),
+ * measures `stroke-dashoffset: "length"` at play time (§11 — the
+ * compiler passes it through as a string), and registers the idempotent
+ * inline-style cleanup that `cancel()` runs. `start` is the WAAPI delay
+ * offset of this animation within its timeline (0 for a lone `animin()`
+ * call); the config's own delay stays inside the timing, per §5.1.
+ */
+function makeAnim(
+  el: Element,
+  cfg: AnimationConfig,
+  owner: object | null,
+  start: number,
+  paused: boolean,
+): Rec {
+  const compiled = compile(cfg);
+  const style = (el as HTMLElement).style;
+  let keyframes = compiled.keyframes;
+
+  // Inline-style snapshot: cancel() restores the pre-animation state
+  // (§5.3) — variables persist as harmless inert state, everything else
+  // goes back. Captured before anything is written.
+  const prevBox = style.getPropertyValue("transform-box");
+  const prevOrigin = style.getPropertyValue("transform-origin");
+  const prevDash = style.getPropertyValue("stroke-dasharray");
+  const restore = () => {
+    style.setProperty("transform-box", prevBox);
+    style.setProperty("transform-origin", prevOrigin);
+    style.setProperty("stroke-dasharray", prevDash);
+  };
+
+  for (const [k, v] of Object.entries(compiled.variables)) {
+    style.setProperty(k, v);
+  }
+
+  // SVG transform origin (§11): an uncorrected `scale` on a `<path>`
+  // scales it away from the canvas corner. The compiler sets nothing
+  // here — it never sees the target. HTML targets keep their sane
+  // defaults (there is no `origin` field in §3.1 to override with).
+  const svg = el.namespaceURI === "http://www.w3.org/2000/svg";
+  if (svg && keyframes.some((kf) => "transform" in kf)) {
+    style.setProperty("transform-box", "fill-box");
+    style.setProperty("transform-origin", "center");
+  }
+
+  // Draw-in length (§11): `stroke-dashoffset: "length"` is measured at
+  // play time via `getTotalLength()`; the dasharray is set to the same
+  // length so the offset animates `length → 0`. A non-geometry target
+  // cannot be measured — the §11 error, not a silent zero. The key is
+  // the WAAPI property name (`strokeDashoffset`), not the CSS one:
+  // compiled keyframes carry WAAPI names.
+  const dashKey = PRIMITIVES["stroke-dashoffset"].waapi;
+  const kf0 = keyframes as unknown as Array<Record<string, unknown>>;
+  if (kf0.some((kf) => kf[dashKey] === "length")) {
+    const measure = (el as unknown as { getTotalLength?: unknown })
+      .getTotalLength;
+    if (typeof measure !== "function") {
+      throw new AniminError({
+        code: "ANIMIN_UNSUPPORTED",
+        field: "target",
+        received: (el as Element).tagName,
+        expected: "an SVG geometry element (path, circle, rect, …)",
+        fix: "draw-in needs a path, circle, rect, or other SVG geometry element. Apply it to the shape itself, or use assemble on the group.",
+      });
+    }
+    const length = (measure as () => number).call(el);
+    style.setProperty("stroke-dasharray", String(length));
+    keyframes = keyframes.map((kf) =>
+      (kf as unknown as Record<string, unknown>)[dashKey] === "length"
+        ? { ...kf, [dashKey]: length }
+        : kf,
+    );
+  }
+
+  const timing = compiled.timing;
+  const options: KeyframeAnimationOptions = {
+    duration: timing.duration,
+    delay: start + timing.delay,
+    easing: timing.easing,
+    iterations:
+      timing.iterations === "infinite" ? Infinity : timing.iterations,
+    direction: timing.direction,
+    fill: timing.fill,
+  };
+
+  let anim: Animation;
+  if (typeof (el as Element).animate === "function") {
+    anim = el.animate(keyframes, options);
+    if (paused) anim.pause();
+  } else {
+    anim = fallbackAnim(el, keyframes, restore);
+  }
+
+  // Idempotent cleanup: the `cancel` event fires async in real browsers,
+  // so interrupt paths also call it synchronously (see interruptFor).
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    restore();
+  };
+  cleanups.set(anim, cleanup);
+  anim.addEventListener("cancel", () => {
+    cleanup();
+    if (active.get(el)?.anim === anim) active.delete(el);
+  });
+  return { anim, el, cfg, owner };
+}
+
+/**
+ * Play one animation (spec §9.1): validate (throw first error, §3.4) →
+ * resolve targets → compile (§4.3) → play immediately for `load` /
+ * `manual` — and, until step 6 wires triggers, for every other trigger
+ * type too. Returns the native WAAPI `Animation` for a single target,
+ * or the first animation when several targets share one config (each
+ * target gets its own; multi-target control belongs to a sequence).
+ */
+export function animin(
+  target: Element | Element[] | NodeListOf<Element> | string,
+  config: AnimationConfig,
+): Animation {
+  if (
+    typeof config === "object" &&
+    config !== null &&
+    "steps" in (config as Record<string, unknown>)
+  ) {
+    throw new AniminError({
+      code: "ANIMIN_INVALID_CONFIG",
+      field: "config",
+      received: "a sequence",
+      expected: "a single animation config",
+      fix: "Use sequence() for steps, or pass one animation config to animin().",
+    });
+  }
+  throwFirst(config);
+  const els = resolveTargets(target, config.target);
+  let first: Animation | undefined;
+  for (const el of els) {
+    interruptFor(el, config, null);
+    const rec = makeAnim(el, config, null, 0, false);
+    active.set(el, { anim: rec.anim, owner: null });
+    first ??= rec.anim;
+  }
+  return first as Animation;
+}
+
+/**
+ * Schedule steps into leaf animations, mirroring the validator's
+ * `totalDuration` math (spec §3.3 Rule L) so `timeline.totalDuration`
+ * is exactly the time the last animation finishes. Serial: step *n+1*
+ * starts when step *n* finishes (its `duration × iterations + delay`),
+ * plus `i × gap`; a step's `at` is an absolute offset that never starts
+ * a step before the previous one finishes. Parallel: `at + i × gap`.
+ * A nested sequence is one step whose duration is its own total.
+ * Step-level stagger is always `i × gap` (Rule K); `from` re-sorts only
+ * the elements *within* a step (§5.2).
+ */
+function scheduleSteps(
+  steps: Step[],
+  mode: "serial" | "parallel",
+  stagger: StaggerConfig | undefined,
+  target: Element | string | undefined,
+  base: number,
+  owner: object,
+  out: Rec[],
+): void {
+  const gap = stagger !== undefined ? (parseTime(stagger.gap) ?? 80) : 0;
+  const from = stagger?.from ?? "first";
+  const serial = mode !== "parallel";
+  let cursor = base;
+  steps.forEach((step, i) => {
+    const at = step.at !== undefined ? (parseTime(step.at) ?? 0) : null;
+    const stepDur = totalDuration(step.config);
+    let start: number;
+    if (serial) {
+      start = (at !== null ? Math.max(cursor, base + at) : cursor) + i * gap;
+      cursor = Math.max(cursor, start + stepDur);
+    } else {
+      start = base + (at ?? 0) + i * gap;
+    }
+    if ("steps" in step.config) {
+      // A cast, not a narrowing: AnimationConfig's `[param: string]`
+      // index signature defeats `in` narrowing, so the compiler cannot
+      // tell the two apart here — validation already did.
+      const nested = step.config as SequenceConfig;
+      scheduleSteps(
+        nested.steps,
+        nested.mode ?? "serial",
+        nested.stagger,
+        target,
+        start,
+        owner,
+        out,
+      );
+    } else {
+      const els = resolveTargets(step.target, target);
+      els.forEach((el, j) => {
+        const off =
+          stagger !== undefined ? staggerOff(j, els.length, from) * gap : 0;
+        out.push(
+          makeAnim(el, step.config as AnimationConfig, owner, start + off, true),
+        );
+      });
+    }
+  });
+}
+
+/**
+ * Build a timeline (spec §9.2): `sequence(steps, options?)`. The
+ * animations are created paused — the caller starts the timeline with
+ * `play()` — with each step's WAAPI delay set to its computed start
+ * offset, so `play()` starts every clock at once and the delays do the
+ * scheduling. `options.target` is the default target for steps that
+ * omit one; `options.trigger` is the sequence trigger (only the
+ * outermost is honoured, §5.4 — wired in step 6, played immediately
+ * until then).
+ */
+export function sequence(
+  steps: Step[],
+  options?: {
+    mode?: "serial" | "parallel";
+    stagger?: StaggerConfig;
+    target?: Element | string;
+    trigger?: TriggerConfig;
+  },
+): Timeline {
+  // Only set the keys that are defined: the validator treats a present
+  // `trigger: undefined` as an invalid trigger object, so a bare
+  // `options` object must not plant undefined keys.
+  const seq: SequenceConfig = { steps };
+  if (options?.mode !== undefined) seq.mode = options.mode;
+  if (options?.stagger !== undefined) seq.stagger = options.stagger;
+  if (options?.trigger !== undefined) seq.trigger = options.trigger;
+  throwFirst(seq);
+  const owner: object = {};
+  const recs: Rec[] = [];
+  scheduleSteps(
+    steps,
+    seq.mode ?? "serial",
+    seq.stagger,
+    options?.target,
+    0,
+    owner,
+    recs,
+  );
+  const anims = recs.map((r) => r.anim);
+  const serial = seq.mode !== "parallel";
+  return {
+    play() {
+      for (const r of recs) {
+        interruptFor(r.el, r.cfg, owner);
+        r.anim.play();
+        active.set(r.el, { anim: r.anim, owner });
+      }
+    },
+    pause() {
+      for (const r of recs) r.anim.pause();
+    },
+    reverse() {
+      // Serial: reverse() reverses step order; parallel: all at once (§9.2).
+      const list = serial ? [...recs].reverse() : recs;
+      for (const r of list) r.anim.reverse();
+    },
+    cancel() {
+      for (const r of recs) {
+        r.anim.cancel();
+        cleanups.get(r.anim)?.();
+        if (active.get(r.el)?.anim === r.anim) active.delete(r.el);
+      }
+    },
+    finish() {
+      for (const r of recs) r.anim.finish();
+    },
+    totalDuration: totalDuration(seq),
+    animations: anims,
+    // Resolves when every step has finished — a cancelled step settles
+    // the promise instead of rejecting it (§9.2: "resolves when all
+    // steps finish").
+    finished: Promise.all(
+      anims.map((a) => a.finished.catch(() => undefined)),
+    ).then(() => undefined),
+  };
+}
