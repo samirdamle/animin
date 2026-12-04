@@ -29,6 +29,12 @@ jobs:
       - run: pnpm probe:presets
       - run: pnpm build:demo
       - run: pnpm demo:size
+      # Demo spec §10.1: the built demo serves every act with real
+      # Animin motion. Vitest cannot catch bundling failures (the
+      # presets barrel was tree-shaken out of the bundle while all
+      # tests passed), so the smoke test loads the built _site in
+      # jsdom and fails on a load-time throw or a missing scene.
+      - run: pnpm smoke:demo
       # Demo spec §7.4: no hand-written keyframe rules in the demo's own
       # styles. The grep matches an actual at-rule definition (name +
       # opening brace), not the bare word — a comment that merely names

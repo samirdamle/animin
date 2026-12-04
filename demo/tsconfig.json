@@ -1,0 +1,1 @@
+{"compilerOptions":{"declaration":false,"emitDeclarationOnly":false,"noEmit":true,"paths":{"@samirdamle/animin":["../src/index.ts"],"@samirdamle/animin/presets":["../src/presets/index.ts"]},"rootDir":".."},"extends":"../tsconfig.json","include":["src"]}

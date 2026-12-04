@@ -1,4 +1,4 @@
-// Build the demo page (demo spec §7.2, §7.3; phase P1, step D1).
+// Build the demo page (demo spec §7.2, §7.3; phase P1, steps D1–D3).
 //
 // Produces:
 //   _site/demo.js     — demo/src/main.ts, bundled + minified, ESM.
@@ -7,8 +7,13 @@
 //     {{ANIMIN_SIZE}}    -> measured core gzipped bytes (§7.3, library §13
 //                           measurement verbatim: `gzip -9 -c
 //                           dist/animin.min.js`).
+//     {{ANIMIN_MIN}}     -> minified core bytes (dist/animin.min.js file
+//                           size), for the §3.6 comparison table.
+//     {{ANIMIN_DATE}}    -> build date (YYYY-MM-DD), for the comparison
+//                           table's "Measured on" column.
 //     {{ANIMIN_VERSION}} -> package version from package.json.
-//     {{GALLERY}}        -> gallery markup (empty at D1; see below).
+//     {{GALLERY}}        -> gallery markup generated from presets.json
+//                           (scripts/gallery.mjs).
 //
 // The demo consumes the library exactly as a user would: demo/src/*.ts
 // imports `@samirdamle/animin` by name, resolved through the package's
@@ -19,13 +24,9 @@
 //
 // Gallery / presets.json (§7.2): the gallery is generated from
 // `presets.json`, which the library build generates (library §14.2,
-// step 9 — not landed yet). At D1 there is no presets.json and the
-// gallery renders nothing. So the rule here is: if presets.json exists
-// it must parse (a corrupt file fails the build); if it is missing, the
-// build warns loudly and renders an empty gallery. The fail-loud rule
-// ("missing presets.json fails the build") activates in D3, when gallery
-// generation lands — failing now would make D1 unbuildable, since the
-// file cannot exist until library step 9.
+// step 9). The fail-loud rule is active since D3: a missing, empty, or
+// unparseable presets.json fails the build — the gallery must never
+// render empty (or short) silently.
 //
 // Usage:
 //   pnpm build:demo   — one-shot build (runs `pnpm build` first).
@@ -34,12 +35,13 @@
 //                       and prod cannot drift.
 import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { watch } from "node:fs";
+import { renderGallery } from "./gallery.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTDIR = join(ROOT, "_site");
@@ -65,8 +67,9 @@ function measureCoreSize() {
   return execFileSync("gzip", ["-9", "-c", BUNDLE]).length;
 }
 
-// Gallery source (§7.2). Returns the gallery HTML for the {{GALLERY}}
-// placeholder: empty at D1, rendered from presets.json at D3.
+// Gallery source (§7.2, D3): rendered from presets.json, fail-loud.
+// A missing file, an unparseable file, an empty list, or a rendered
+// card count that does not match the record count all fail the build.
 function galleryHtml() {
   const candidates = [
     join(ROOT, "presets.json"),
@@ -74,11 +77,11 @@ function galleryHtml() {
   ];
   const found = candidates.find((p) => existsSync(p));
   if (!found) {
-    console.warn(
-      "build-demo: WARNING: presets.json not found — gallery renders " +
-        "empty (expected until D3; library step 9 generates presets.json).",
+    fail(
+      "presets.json not found (looked in ./presets.json and " +
+        "./dist/presets.json) — the gallery cannot render without it. " +
+        "Run `pnpm build` first; the library build generates it.",
     );
-    return "<!-- Gallery renders here from D3 (presets.json not yet generated). -->";
   }
   let data;
   try {
@@ -90,18 +93,22 @@ function galleryHtml() {
   if (!Array.isArray(presets) || presets.length === 0) {
     fail(`presets.json at ${found} has no presets array — refusing to render an empty gallery silently.`);
   }
-  // D3 renders the cards from this data. At D1 the data exists but the
-  // renderer does not, so the gallery stays empty rather than half-built.
-  console.warn(
-    `build-demo: WARNING: presets.json found (${presets.length} presets) but gallery rendering lands in D3 — gallery renders empty for now.`,
-  );
-  return "<!-- Gallery renders here from D3. -->";
+  const html = renderGallery(presets);
+  const rendered = (html.match(/data-preset="/g) ?? []).length;
+  if (rendered !== presets.length) {
+    fail(
+      `gallery rendered ${rendered} cards for ${presets.length} presets — refusing to ship a short gallery.`,
+    );
+  }
+  return html;
 }
 
 function renderIndexHtml() {
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   const html = readFileSync(join(ROOT, "demo", "index.html"), "utf8")
     .replaceAll("{{ANIMIN_SIZE}}", String(measureCoreSize()))
+    .replaceAll("{{ANIMIN_MIN}}", String(statSync(BUNDLE).size))
+    .replaceAll("{{ANIMIN_DATE}}", new Date().toISOString().slice(0, 10))
     .replaceAll("{{ANIMIN_VERSION}}", pkg.version)
     .replaceAll("{{GALLERY}}", galleryHtml());
   const leftover = html.match(/\{\{[A-Z_]+\}\}/);
