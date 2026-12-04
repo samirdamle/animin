@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-7186%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-7653%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -60,7 +60,7 @@ build order.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 7,186 bytes gzipped** (minified 18,509 bytes), measured 2026-12-04
+- **Core: 7,653 bytes gzipped** (minified 20,070 bytes), measured 2026-12-04
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 10,240 bytes gzipped** (spec §13). The harness fails
   the build over budget; raising the budget is a spec change, never a
