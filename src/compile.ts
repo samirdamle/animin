@@ -26,17 +26,21 @@
 import { AniminError, closestMatch } from "./errors";
 import { DEFAULT_EASING, resolveEasing } from "./easings";
 import { PRESET_META, PRESET_NAMES } from "./presets";
+import {
+  PRIMITIVES,
+  TRANSFORM_DEFS,
+  len,
+  primitiveByCss,
+  primitiveByWaapi,
+} from "./primitives";
 import type {
   AnimationConfig,
-  FilterValue,
   KeyframeEntry,
   Length,
   PresetDefinition,
   PrimitiveConfig,
   PrimitiveName,
   PrimitiveValue,
-  ScaleValue,
-  TranslateValue,
 } from "./types";
 import { defaultDuration, parseTime } from "./validate";
 
@@ -125,38 +129,7 @@ export function keyframeName(
   return `an-${fnv1aHex(canonicalJson({ keyframes, timing })).slice(0, 6)}`;
 }
 
-/** Short canonical number: integers bare, floats trimmed to 6 decimals. */
-const fmt = (n: number): string => {
-  const r = Math.round(n * 1e6) / 1e6;
-  return String(r === 0 ? 0 : r);
-};
-
-/** A CSS length: a number is pixels, a string passes through. */
-const len = (v: Length | undefined, fallback: number): string =>
-  v === undefined ? `${fallback}px` : typeof v === "number" ? `${fmt(v)}px` : v;
-
-/** Identity value of a primitive (spec §4.1 Rule F). */
-function identity(name: PrimitiveName): PrimitiveValue {
-  switch (name) {
-    case "opacity":
-      return 1;
-    case "translate":
-      return { x: 0, y: 0 };
-    case "scale":
-      return 1;
-    case "rotate":
-      return 0;
-    case "filter":
-      return { blur: 0, brightness: 1 };
-    case "clip-path":
-      return "inset(0)";
-    case "stroke-dashoffset":
-      return 0;
-  }
-}
-
-/**
- * Preset-parameter substitution (the step-9 contract). A definition's
+/** Preset-parameter substitution (the step-9 contract). A definition's
  * effect value that is a bare string naming a parameter — e.g. the
  * translate `y: "distance"` in `fade-up` — is replaced by the param's
  * value: the config override when given, else the definition default.
@@ -291,11 +264,11 @@ function primStops(p: PrimitiveConfig, inverted: boolean): PrimStops {
     stops = [
       {
         offset: 0,
-        value: p.from !== undefined ? p.from : identity(p.name),
+        value: p.from !== undefined ? p.from : PRIMITIVES[p.name].identity,
       },
       {
         offset: 1,
-        value: p.to !== undefined ? p.to : identity(p.name),
+        value: p.to !== undefined ? p.to : PRIMITIVES[p.name].identity,
       },
     ];
   }
@@ -322,49 +295,18 @@ function valueAt(
 }
 
 /**
- * Render one primitive's value at a stop as CSS property values.
- * Transform primitives share one `transform` property, in the locked
- * order translate → rotate → scale (§4.1) — authors cannot reorder.
+ * One primitive's value at a stop as a WAAPI keyframe entry, read from
+ * the table (`src/primitives.ts`): the WAAPI property name, the
+ * rendered value, and — for transform primitives — the position in
+ * the locked order. The merge joins transform fragments translate →
+ * rotate → scale (§4.1); every other primitive owns its property.
  */
-function primProps(
+function primProp(
   name: PrimitiveName,
   value: PrimitiveValue,
-): Record<string, string | number> {
-  switch (name) {
-    case "opacity":
-      return { opacity: value as number };
-    case "translate": {
-      const t = value as TranslateValue;
-      return {
-        __translate: `translate(${len(t.x, 0)}, ${len(t.y, 0)})`,
-      };
-    }
-    case "scale": {
-      if (typeof value === "number") return { __scale: `scale(${fmt(value)})` };
-      const s = value as ScaleValue;
-      return { __scale: `scale(${fmt(s.x ?? 1)}, ${fmt(s.y ?? 1)})` };
-    }
-    case "rotate":
-      return {
-        __rotate:
-          typeof value === "number"
-            ? `rotate(${fmt(value)}deg)`
-            : `rotate(${value})`,
-      };
-    case "filter": {
-      const f = value as FilterValue;
-      return {
-        filter: `blur(${len(f.blur, 0)}) brightness(${fmt(f.brightness ?? 1)})`,
-      };
-    }
-    case "clip-path":
-      return { clipPath: value as string };
-    case "stroke-dashoffset":
-      // "length" passes through as the string: the runtime length is
-      // measured at play time (step 5, §11); the declarative path can
-      // never express it, so draw-in is WAAPI-only (§4.3).
-      return { strokeDashoffset: value as number | string };
-  }
+): { key: string; value: string | number; order?: number } {
+  const def = PRIMITIVES[name];
+  return { key: def.waapi, value: def.render(value), order: def.transformOrder };
 }
 
 /** Merge per-primitive stops into one shared keyframe set (§4.1). */
@@ -374,20 +316,17 @@ function mergeStops(prims: PrimStops[]): Keyframe[] {
   ].sort((a, b) => a - b);
   return offsets.map((offset) => {
     const kf: Record<string, string | number> = { offset };
-    const parts: Record<string, string> = {};
+    const parts: Array<[number, string]> = [];
     for (const p of prims) {
-      const props = primProps(p.name, valueAt(p.stops, offset));
-      for (const [k, v] of Object.entries(props)) {
-        if (k.startsWith("__")) parts[k] = v as string;
-        else kf[k] = v;
-      }
+      const prop = primProp(p.name, valueAt(p.stops, offset));
+      if (prop.order !== undefined) parts.push([prop.order, prop.value as string]);
+      else kf[prop.key] = prop.value;
     }
-    // Locked transform order: translate, then rotate, then scale (§4.1).
-    const transform = ["__translate", "__rotate", "__scale"]
-      .map((k) => parts[k])
-      .filter((s) => s !== undefined)
-      .join(" ");
-    if (transform !== "") kf.transform = transform;
+    if (parts.length > 0) {
+      // Locked transform order: translate, then rotate, then scale (§4.1).
+      parts.sort((a, b) => a[0] - b[0]);
+      kf.transform = parts.map(([, s]) => s).join(" ");
+    }
     return kf as Keyframe;
   });
 }
@@ -396,7 +335,9 @@ function mergeStops(prims: PrimStops[]): Keyframe[] {
  * Render a property value for the CSS text. At the `from` stop (offset 0)
  * the value variables (§4.2) are referenced with the literal as fallback,
  * so retuning in plain CSS works without re-compiling; every other stop
- * carries the literal. Properties with no table variable stay literal.
+ * carries the literal. The var references come from the primitive table
+ * (`src/primitives.ts`) — the CSS property name is the lookup key, never
+ * the WAAPI camelCase name (step 3's `clipPath` var-ref bug).
  */
 function cssValue(
   prop: string,
@@ -404,43 +345,14 @@ function cssValue(
   fromStop: boolean,
 ): string {
   if (!fromStop) return literal;
-  switch (prop) {
-    case "transform":
-      return literal
-        .replace(
-          /translate\(([^,]+), ([^)]+)\)/,
-          (_, x: string, y: string) =>
-            `translate(var(--an-x, ${x}), var(--an-y, ${y}))`,
-        )
-        .replace(
-          /rotate\(([^)]+)\)/,
-          (_, a: string) => `rotate(var(--an-rotate, ${a}))`,
-        )
-        .replace(
-          /scale\(([^)]+)\)/,
-          (_, s: string) => `scale(var(--an-scale, ${s}))`,
-        );
-    case "filter":
-      return literal.replace(
-        /blur\(([^)]+)\)/,
-        (_, b: string) => `blur(var(--an-blur, ${b}))`,
-      );
-    case "clip-path":
-      return `var(--an-clip, ${literal})`;
-    case "stroke-dashoffset":
-      return `var(--an-dash, ${literal})`;
-    default:
-      return literal;
+  if (prop === "transform") {
+    let out = literal;
+    for (const def of TRANSFORM_DEFS) out = def.varRef(out);
+    return out;
   }
+  const def = primitiveByCss(prop);
+  return def === undefined ? literal : def.varRef(literal);
 }
-
-/** `strokeDashoffset` (WAAPI) → `stroke-dashoffset` (CSS), etc. */
-const cssProp = (prop: string): string =>
-  prop === "clipPath"
-    ? "clip-path"
-    : prop === "strokeDashoffset"
-      ? "stroke-dashoffset"
-      : prop;
 
 /** An offset as a percentage, trimmed (`0%`, `50%`, `33.333%`). */
 const pct = (offset: number): string => {
@@ -455,9 +367,9 @@ function renderCssText(name: string, keyframes: Keyframe[]): string {
     const body = Object.entries(kf)
       .filter(([k]) => k !== "offset" && k !== "easing")
       .map(([k, v]) => {
-        // cssValue matches on the CSS property name (clip-path,
-        // stroke-dashoffset), not the WAAPI camelCase key.
-        const prop = cssProp(k);
+        // The CSS property name comes from the primitive table, not
+        // the WAAPI camelCase key (step 3's `clipPath` bug).
+        const prop = primitiveByWaapi(k)?.css ?? k;
         return `${prop}:${cssValue(prop, String(v), fromStop)}`;
       })
       .join(";");
@@ -482,34 +394,11 @@ function buildVariables(
         : String(timing.iterations),
   };
   for (const p of prims) {
-    const from = valueAt(p.stops, 0);
-    switch (p.name) {
-      case "translate": {
-        const t = from as TranslateValue;
-        vars["--an-x"] = len(t.x, 0);
-        vars["--an-y"] = len(t.y, 0);
-        break;
-      }
-      case "scale":
-        vars["--an-scale"] =
-          typeof from === "number"
-            ? fmt(from)
-            : `${fmt((from as ScaleValue).x ?? 1)} ${fmt((from as ScaleValue).y ?? 1)}`;
-        break;
-      case "rotate":
-        vars["--an-rotate"] =
-          typeof from === "number" ? `${fmt(from)}deg` : String(from);
-        break;
-      case "filter":
-        vars["--an-blur"] = len((from as FilterValue).blur, 0);
-        break;
-      case "clip-path":
-        vars["--an-clip"] = String(from);
-        break;
-      case "stroke-dashoffset":
-        vars["--an-dash"] = String(from);
-        break;
-    }
+    const def = PRIMITIVES[p.name];
+    const vals = def.varValues(valueAt(p.stops, 0));
+    def.vars.forEach((name, i) => {
+      vars[name] = String(vals[i]);
+    });
   }
   if (params.distance !== undefined) {
     vars["--an-distance"] = len(params.distance as Length, 0);

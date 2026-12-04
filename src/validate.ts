@@ -31,7 +31,12 @@
 // - `totalDuration()` assumes a valid config; on unparseable timing it
 //   falls back to defaults rather than throwing.
 import { AniminError, closestMatch } from "./errors";
-import { BUILTIN_EASING_NAMES } from "./easings";
+import {
+  BUILTIN_EASING_NAMES,
+  CUBIC_BEZIER_RE,
+  isRegisteredEasing,
+  STEPS_RE,
+} from "./easings";
 import { PRESET_META, PRESET_NAMES } from "./presets";
 import type {
   AniminErrorCode,
@@ -71,8 +76,6 @@ const EDGES2 = ["left", "right"];
 const RANGE01 = "a number, 0–1";
 const INSET_EX = '"inset(0 0 100% 0)"';
 const ANGLE_RE = /^-?\d+(?:\.\d+)?(?:deg|rad|grad|turn)$/;
-const CUBIC_BEZIER_RE = /^cubic-bezier\(\s*(-?[\d.]+, *){3}-?[\d.]+\s*\)$/;
-const STEPS_RE = /^steps\(\s*\d+\s*(?:,\s*(?:jump-(?:start|end|none|both)|start|end)\s*)?\)$/;
 const TIME_RE = /^(\d+(?:\.\d+)?)(ms|s)$/;
 const LENGTH_RE = /^-?\d+(?:\.\d+)?(px|%|em|rem|vw|vh|vmin|vmax|ch|ex|cm|mm|in|pt|pc|q|lh|rlh)$/;
 
@@ -200,6 +203,7 @@ function checkEasing(obj: Rec, path: string, errors: AniminError[]): void {
   }
   if (
     (BUILTIN_EASING_NAMES as readonly string[]).includes(v) ||
+    isRegisteredEasing(v) ||
     CUBIC_BEZIER_RE.test(v) ||
     STEPS_RE.test(v)
   ) {
