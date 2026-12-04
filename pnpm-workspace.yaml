@@ -1,0 +1,7 @@
+# pnpm build-script approvals. esbuild's postinstall script downloads and
+# verifies its platform binary; pnpm 10 blocks install scripts unless the
+# package is listed here (mirrors nano-charts).
+onlyBuiltDependencies:
+  - esbuild
+allowBuilds:
+  esbuild: true
