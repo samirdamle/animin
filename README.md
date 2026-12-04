@@ -52,7 +52,7 @@ The core is the whole point, so it is measured, not claimed:
 
 - **Core: 70 bytes gzipped** (minified 36 bytes), measured 2026-12-03
   with `pnpm size` — the harness's real number, not a target.
-- **Budget: core ≤ 5,120 bytes gzipped** (spec §13). The harness fails
+- **Budget: core ≤ 10,240 bytes gzipped** (spec §13). The harness fails
   the build over budget; raising the budget is a spec change, never a
   quiet edit.
 - Measured exactly as the spec defines it: esbuild bundle + minify,

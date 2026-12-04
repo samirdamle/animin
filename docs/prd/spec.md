@@ -14,7 +14,7 @@ Conventions in this spec: **[Decided]** marks a settled decision (Samir, 2026-12
 
 ## 2. Goals / non-goals
 
-**Goals.** [Decided] Animin v0.1 ships the smallest complete animation library that is still the most capable: a CSS-native engine (JS compiles config → native animation work; the browser moves), a single JSON-able config schema usable from JS, HTML attributes, CSS, and JSON, seven composable primitives, ~25 named presets as data, sequence/stagger composition, declarative triggers, and AI-agent ergonomics (published JSON Schema, preset catalogue as data, deterministic output, errors that name the fix). Core ≤ 5 kB gzipped, hard and measured. ESM-only, zero dependencies, TypeScript types included.
+**Goals.** [Decided] Animin v0.1 ships the smallest complete animation library that is still the most capable: a CSS-native engine (JS compiles config → native animation work; the browser moves), a single JSON-able config schema usable from JS, HTML attributes, CSS, and JSON, seven composable primitives, ~25 named presets as data, sequence/stagger composition, declarative triggers, and AI-agent ergonomics (published JSON Schema, preset catalogue as data, deterministic output, errors that name the fix). Core ≤ 10 kB gzipped, hard and measured. ESM-only, zero dependencies, TypeScript types included.
 
 **Non-goals (v0.1).** [Decided] Scroll-linked scrubbing (v0.2); spring/physics solver; framework bindings (separate package later, §17 Q8); GUI timeline editor; Lottie-style format/player; SVG attribute animation beyond CSS (e.g. `d` path morphing); CJS build (only if users ask). **Non-goals, ever:** a video editor/renderer; a game engine; a kitchen-sink match for a full tween engine's plugin ecosystem.
 
@@ -469,17 +469,17 @@ Rules: the preference is read per animation run (a mid-session OS toggle applies
 
 ## 13. Size budget + harness
 
-- **Budget [Decided]: core ≤ 5 kB gzipped = 5120 bytes.** "Core" is everything `import { animin } from "@samirdamle/animin"` pulls in: config schema + validation, compiler, primitives, composition, triggers, easing registry, target resolution, SVG normalisation, reduced motion, preset registry, and the attribute scanner. The preset *catalogue data* is excluded (separate entry, tree-shaken — §15); the JSON Schema file is excluded (not code).
+- **Budget [Decided]: core ≤ 10 kB gzipped = 10240 bytes.** Raised 2026-12-03 from 5,120 B by Samir's decision: step 2 (config schema + validation) alone measured 4,879 B — 95% of the old budget — leaving 241 B for the compiler, primitives, playback, triggers, SVG, reduced motion, and scanner, which cannot fit; 10 kB is still dramatically smaller than any competitor core. "Core" is everything `import { animin } from "@samirdamle/animin"` pulls in: config schema + validation, compiler, primitives, composition, triggers, easing registry, target resolution, SVG normalisation, reduced motion, preset registry, and the attribute scanner. The preset *catalogue data* is excluded (separate entry, tree-shaken — §15); the JSON Schema file is excluded (not code).
 - **Measurement (locked — define it once, never re-argue it):**
 
 ```sh
 pnpm build:core    # esbuild src/index.ts --bundle --minify --format=esm --outfile=dist/animin.min.js
-gzip -9 -c dist/animin.min.js | wc -c    # must be ≤ 5120
+gzip -9 -c dist/animin.min.js | wc -c    # must be ≤ 10240
 pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 ```
 
 - **Per-module accounting:** `scripts/size.mjs` reads the esbuild metafile and prints each module's gzipped contribution. No per-module hard cap in v0.1 — but a PR that grows any single module by > 10% must carry a size note in its description, and the total is the gate.
-- **CI enforcement:** the size check runs on every PR (GitHub Actions, Node 20). It fails the PR if the total exceeds 5120 bytes. Raising the budget is a spec change: it needs Samir's decision and an update to this section, never a quiet edit to the check.
+- **CI enforcement:** the size check runs on every PR (GitHub Actions, Node 20). It fails the PR if the total exceeds 10240 bytes. Raising the budget is a spec change: it needs Samir's decision and an update to this section, never a quiet edit to the check.
 - **Published figures:** the README, `docs/prd/spec.md`, and the demo hero all show the measured core size, refreshed from `pnpm size` after every update. A stale size figure is a bug (standing rule, as with nano-charts).
 - **Honest comparison table** (carried in the README and the demo; numbers marked TBD-measured until measured — **do not invent competitor byte sizes**):
 

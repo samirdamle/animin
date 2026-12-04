@@ -2,7 +2,7 @@
 //
 // Produces:
 //   dist/animin.min.js — bundled + minified, ESM. This is the artifact the
-//     size harness measures (spec §13: gzip -9, budget 5,120 bytes).
+//     size harness measures (spec §13: gzip -9, budget 10,240 bytes).
 //   dist/animin.js — bundled, unminified, ESM. This is the "." export
 //     target (spec §15 exports map).
 //   dist/meta.json — the esbuild metafile from the minified build, which
