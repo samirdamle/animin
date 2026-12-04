@@ -19,8 +19,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm schema:check
+      - run: pnpm presets:check
       - run: pnpm test
       - run: pnpm size
+      # Spec §15: importing one preset from ./presets must not pull in
+      # the catalogue — the probe bundles a single-preset import and
+      # fails over core + one preset. Runs after `pnpm size`, which
+      # builds dist/ (the probe reads dist/presets.js).
+      - run: pnpm probe:presets
       - run: pnpm build:demo
       - run: pnpm demo:size
       # Demo spec §7.4: no hand-written keyframe rules in the demo's own

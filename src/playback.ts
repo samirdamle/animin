@@ -10,17 +10,20 @@
 // starts it, and the other five types fire on their condition.
 //
 // What this step does NOT do: `scan()` / the declarative surface
-// (step 10); the preset registry (step 9 — `resolvePreset` stays
-// injected, §4.3). Reduced motion (§12, step 8) is honoured here: the
+// (step 10). Reduced motion (§12, step 8) is honoured here: the
 // compiler degrades per the §12 table (see `src/compile.ts`). SVG `transform-origin` /
 // `fill-box` handling (§11) lives here because it needs the target
 // element, which the compiler never sees — and so does `assemble`
 // (§11), which expands over the target's children, which only
-// playback sees.
+// playback sees. Presets resolve through the registry (step 9):
+// `makeAnim` passes its `resolvePreset` into the compiler, and
+// `assemble` expands through the `fade-up` preset by name, not an
+// inlined copy of its definition.
 
 import { AniminError } from "./errors";
 import { compile } from "./compile";
 import { PRIMITIVES, primitiveByWaapi } from "./primitives";
+import { resolvePreset } from "./registry";
 import {
   mergeEventOverrides,
   wireTrigger,
@@ -253,7 +256,7 @@ function makeAnim(
   start: number,
   paused: boolean,
 ): Rec {
-  const compiled = compile(cfg);
+  const compiled = compile(cfg, resolvePreset);
   const style = (el as HTMLElement).style;
   let keyframes = compiled.keyframes;
 
@@ -390,17 +393,16 @@ function finishedStub(): Animation {
  * (`makeAnim`'s `start` offset), and the trigger wires to the container
  * so one trigger gates the whole assemble.
  *
- * The child config is the §8.1 fade-up definition inlined (opacity 0→1,
- * translate y 24→0 — `distance` default 24, §8 shared defaults) with
- * the assemble config's timing overrides passed through (Rule E) and
- * `gap` as the stagger. Step 9's preset registry must replace this
- * inline copy with a `fade-up` lookup — it is the §8.1 definition, not
- * a second one. `mode` is ignored: assemble is direction-neutral and
- * its children always fade up. Event overrides are ignored, as for
- * sequences (step 6). Returns the first child's Animation (multi-target
- * `animin()` returns the first); a container with no element children
- * warns and returns a finished stub — never an error, the markup may be
- * populated later.
+ * The child config is the `fade-up` preset by name (§8.1), resolved
+ * through the registry at compile time — the definition lives in
+ * `src/presets/fade-up.ts`, not here (step 9 replaced the inline copy
+ * that used to live in this function). The assemble config's timing
+ * overrides pass through (Rule E) and `gap` is the stagger. `mode` is
+ * ignored: assemble is direction-neutral and its children always fade
+ * up. Event overrides are ignored, as for sequences (step 6). Returns
+ * the first child's Animation (multi-target `animin()` returns the
+ * first); a container with no element children warns and returns a
+ * finished stub — never an error, the markup may be populated later.
  */
 function assembleOn(
   el: Element,
@@ -417,12 +419,11 @@ function assembleOn(
   const gap = parseTime(config.gap) ?? 80;
   // Only set the keys that are defined — a bare child config stays
   // honest about what the author asked for (same rule as `sequence()`'s
-  // config building).
+  // config building). The child is the fade-up preset, not an effects
+  // list: `distance` stays the definition default (24), since `distance`
+  // is not an assemble parameter (§8.5).
   const childCfg: AnimationConfig = {
-    effects: [
-      { name: "opacity", from: 0, to: 1 },
-      { name: "translate", from: { x: 0, y: 24 }, to: { x: 0, y: 0 } },
-    ],
+    preset: "fade-up",
     duration: config.duration ?? 600,
     easing: config.easing ?? "smooth",
   };

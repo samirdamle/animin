@@ -13,6 +13,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { animin } from "../src/index";
 import { AniminError } from "../src/index";
+// Side-effect import: assemble expands through the `fade-up` preset,
+// so the built-ins must be registered in this worker before the
+// assemble tests run (step 9 — core alone resolves no preset names).
+import "../src/presets/index";
 import {
   animateCalls,
   installWaapi,

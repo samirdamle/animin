@@ -13,19 +13,23 @@
 // load. The cache deduplicates by name: two identical configs return
 // the same compiled object, and one rule is emitted.
 //
-// What this step does NOT do: presets are resolved through an injected
-// `resolvePreset` (the registry + the 25 definitions land in step 9 —
-// the compiler only defines the contract); triggers (step 6), playback
-// and `sequence()` (step 5), SVG `transform-origin` handling (§11 —
-// that needs the target element, which the compiler never sees; step 5
+// What this step does NOT do: triggers (step 6), playback and
+// `sequence()` (step 5), SVG `transform-origin` handling (§11 — that
+// needs the target element, which the compiler never sees; step 5
 // applies it), and `scan()` (step 10). `stroke-dashoffset` with
 // `from: "length"` compiles through as the string `"length"`: the
 // runtime length is measured at play time (step 5, §11), so the
 // declarative path can never express it — draw-in is WAAPI-only (§4.3).
+//
+// Presets resolve through the injected `resolvePreset` (the registry,
+// step 9 — `src/registry.ts`, with the 25 definitions in
+// `src/presets/`). The compiler never imports the catalogue itself:
+// the data stays out of the core bundle (spec §13). Without a
+// resolver, any preset throws `ANIMIN_UNKNOWN_PRESET`.
 
 import { AniminError, closestMatch } from "./errors";
 import { DEFAULT_EASING, resolveEasing } from "./easings";
-import { PRESET_META, PRESET_NAMES } from "./presets";
+import { PRESET_META, PRESET_NAMES } from "./preset-meta";
 import {
   PRIMITIVES,
   TRANSFORM_DEFS,
@@ -89,10 +93,14 @@ export interface CompiledAnimation {
  * How the compiler finds a preset definition. The registry lands in
  * step 9 (§9.3); this is the contract it implements: return the
  * definition, or `undefined` when the name is unknown (the compiler
- * then throws `ANIMIN_UNKNOWN_PRESET`, as `validate()` would).
+ * then throws `ANIMIN_UNKNOWN_PRESET`, as `validate()` would). The
+ * optional `config` lets direction presets (wipe-in/out, slide-out)
+ * resolve their edge before the compiler sees the definition —
+ * resolvers that ignore it still work.
  */
 export type ResolvePreset = (
   name: string,
+  config?: AnimationConfig,
 ) => PresetDefinition | undefined;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -157,16 +165,29 @@ export function prefersReducedMotion(): boolean {
  * effect value that is a bare string naming a parameter — e.g. the
  * translate `y: "distance"` in `fade-up` — is replaced by the param's
  * value: the config override when given, else the definition default.
- * Objects are substituted recursively; every other value passes through.
+ * A leading `-` negates the param (`"-distance"` in `fade-down` and
+ * `rise-out`): numbers negate arithmetically, CSS lengths negate as
+ * `calc(-1 * <value>)` — a length string cannot be negated any other
+ * way. Objects are substituted recursively; every other value passes
+ * through.
  * (Wipe `direction` is the exception: it selects an inset, not a scalar,
  * so the definition must resolve it before the compiler sees it — step 9
- * owns that mapping.)
+ * owns that mapping, in the registry.)
  */
 function substitute(value: unknown, params: Record<string, unknown>): unknown {
   if (typeof value === "string") {
-    return Object.prototype.hasOwnProperty.call(params, value)
-      ? params[value]
-      : value;
+    if (Object.prototype.hasOwnProperty.call(params, value)) {
+      return params[value];
+    }
+    if (
+      value.startsWith("-") &&
+      Object.prototype.hasOwnProperty.call(params, value.slice(1))
+    ) {
+      const v = params[value.slice(1)];
+      if (typeof v === "number") return -v;
+      if (typeof v === "string") return `calc(-1 * ${v})`;
+    }
+    return value;
   }
   if (isRecord(value)) {
     const out: Record<string, unknown> = {};
@@ -208,14 +229,34 @@ interface ResolvedEffects {
   params: Record<string, unknown>;
   /** The preset's default easing, when a preset was resolved. */
   presetEasing?: string;
+  /** The preset's default iterations, when it sets one (loop/emphasis). */
+  presetIterations?: number | "infinite";
+  /**
+   * The preset's default playback direction, when it sets a *timing*
+   * direction (`alternate` for float/ken-burns). A direction *parameter*
+   * (wipe/slide-out edges) is not a timing direction and never lands
+   * here — the registry resolves it, and the timing direction stays
+   * `normal` unless the config sets one.
+   */
+  presetDirection?: "normal" | "reverse" | "alternate" | "alternate-reverse";
+  /**
+   * The preset's declared default duration, when it sets one. Built-ins
+   * never need it — their duration comes from the validation table via
+   * `defaultDuration` (Rule M) — but a preset registered at runtime has
+   * no table row, so its declared duration is the only default the
+   * compiler can use (see `defaultDuration`'s `fallback`).
+   */
+  presetDuration?: number;
 }
 
 /**
  * Resolve a config to its effects (Rule A: `effects` wins over `preset`).
- * Throws `ANIMIN_UNKNOWN_PRESET` for an unresolvable preset and
- * `ANIMIN_INVALID_CONFIG` when neither `preset` nor `effects` is present
- * — the compiler assumes a valid config, but it never silently invents
- * motion for an unresolvable one.
+ * Throws `ANIMIN_UNKNOWN_PRESET` for an unresolvable preset,
+ * `ANIMIN_UNSUPPORTED` for a preset with no effects of its own
+ * (`assemble` is a composition, not one animation — `animin()` expands
+ * it; the compiler cannot), and `ANIMIN_INVALID_CONFIG` when neither
+ * `preset` nor `effects` is present — the compiler assumes a valid
+ * config, but it never silently invents motion for an unresolvable one.
  */
 function resolveEffects(
   cfg: AnimationConfig,
@@ -225,7 +266,7 @@ function resolveEffects(
     return { effects: cfg.effects, params: {} };
   }
   if (typeof cfg.preset === "string") {
-    const def = resolvePreset?.(cfg.preset);
+    const def = resolvePreset?.(cfg.preset, cfg);
     if (def === undefined) {
       const suggestion = closestMatch(cfg.preset, PRESET_NAMES);
       throw new AniminError({
@@ -238,6 +279,15 @@ function resolveEffects(
           : "Use a preset from the §8 catalogue.",
       });
     }
+    if (def.effects.length === 0) {
+      throw new AniminError({
+        code: "ANIMIN_UNSUPPORTED",
+        field: "preset",
+        received: cfg.preset,
+        expected: "a preset with effects",
+        fix: `"${cfg.preset}" is a composition, not a single animation — use animin() or sequence(), not compile().`,
+      });
+    }
     const meta = PRESET_META[cfg.preset];
     const params: Record<string, unknown> = { ...def.defaults };
     if (meta !== undefined) {
@@ -245,6 +295,9 @@ function resolveEffects(
         if (key in cfg) params[key] = cfg[key];
       }
     }
+    const d = def.defaults;
+    const iterations = d.iterations;
+    const direction = d.direction;
     return {
       effects: def.effects.map((p) => substitutePrim(p, params)),
       params,
@@ -252,6 +305,20 @@ function resolveEffects(
         typeof def.defaults.easing === "string"
           ? def.defaults.easing
           : undefined,
+      presetIterations:
+        iterations === "infinite" ||
+        (typeof iterations === "number" && iterations >= 1)
+          ? iterations
+          : undefined,
+      presetDirection:
+        typeof direction === "string" &&
+        (direction === "normal" ||
+          direction === "reverse" ||
+          direction === "alternate" ||
+          direction === "alternate-reverse")
+          ? direction
+          : undefined,
+      presetDuration: parseTime(d.duration) ?? undefined,
     };
   }
   throw new AniminError({
@@ -465,10 +532,8 @@ export function compile(
   config: AnimationConfig,
   resolvePreset?: ResolvePreset,
 ): CompiledAnimation {
-  const { effects, params, presetEasing } = resolveEffects(
-    config,
-    resolvePreset,
-  );
+  const { effects, params, presetEasing, presetIterations, presetDirection, presetDuration } =
+    resolveEffects(config, resolvePreset);
 
   // Rule M: `mode` inverts at compile time. The preset's natural
   // direction (or "in" for custom effects) is the un-inverted one;
@@ -486,13 +551,25 @@ export function compile(
   let prims = effects.map((p) => primStops(p, inverted));
 
   const timing: CompiledTiming = {
-    duration: parseTime(config.duration) ?? defaultDuration(config),
+    duration: parseTime(config.duration) ?? defaultDuration(config, presetDuration),
     delay: parseTime(config.delay) ?? 0,
     easing: resolveEasing(
       config.easing ?? presetEasing ?? DEFAULT_EASING,
     ),
-    iterations: config.iterations ?? 1,
-    direction: config.direction ?? "normal",
+    // Preset timing defaults (loop/emphasis): the config always wins.
+    // `direction` is the timing field only when its value is a timing
+    // direction — a preset edge (`left` on slide-out) belongs to the
+    // preset parameter, which the registry already resolved, so it must
+    // never leak into the playback direction.
+    iterations: config.iterations ?? presetIterations ?? 1,
+    direction:
+      typeof config.direction === "string" &&
+      (config.direction === "normal" ||
+        config.direction === "reverse" ||
+        config.direction === "alternate" ||
+        config.direction === "alternate-reverse")
+        ? config.direction
+        : (presetDirection ?? "normal"),
     fill: config.fill ?? "both",
   };
 

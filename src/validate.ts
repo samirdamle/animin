@@ -37,7 +37,7 @@ import {
   isRegisteredEasing,
   STEPS_RE,
 } from "./easings";
-import { PRESET_META, PRESET_NAMES } from "./presets";
+import { PRESET_META, PRESET_NAMES } from "./preset-meta";
 import type {
   AniminErrorCode,
   AnimationConfig,
@@ -683,10 +683,14 @@ export function validate(config: unknown): ValidationResult {
  * Exported for the compiler (spec §4.3): timing resolution must be the
  * same function the validator's total-duration math uses, not a copy.
  */
-export function defaultDuration(cfg: Rec): number {
+export function defaultDuration(cfg: Rec, fallback?: number): number {
   const presetName = isStr(cfg.preset) ? cfg.preset : null;
   const meta = presetName !== null ? PRESET_META[presetName] : undefined;
-  if (meta === undefined) return cfg.mode === "out" ? 400 : 600;
+  // A preset registered at runtime has no table row: its definition's
+  // declared duration is the default (step 9) — the generic 600/400
+  // mode default only applies when nothing is declared. Built-ins
+  // always have a row, so Rule M is untouched for them.
+  if (meta === undefined) return fallback ?? (cfg.mode === "out" ? 400 : 600);
   if (meta[0] === null) return meta[1];
   const effective = cfg.mode === "out" || cfg.mode === "in" ? cfg.mode : meta[0];
   if (effective === meta[0]) return meta[1];

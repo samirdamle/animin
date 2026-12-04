@@ -15,7 +15,7 @@
 // pairs — the seven types share the same three actions, so no
 // per-type code beyond the wiring itself.
 
-import { PRESET_META } from "./presets";
+import { PRESET_META } from "./preset-meta";
 import type { AnimationConfig, TriggerConfig } from "./types";
 import { ANIMATION_FIELDS, validate } from "./validate";
 

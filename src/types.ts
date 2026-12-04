@@ -3,6 +3,7 @@
 // One schema, three spellings (JS object, HTML attributes, JSON document).
 // The JS object is canonical. A config is always JSON-able: no functions,
 // no class instances, no DOM references inside the config itself.
+import type { PresetFamily } from "./preset-meta";
 
 /** A CSS length: a number is pixels; a string is any CSS length. */
 export type Length = number | string;
@@ -171,6 +172,13 @@ export interface PresetDefinition {
   name: string;
   effects: PrimitiveConfig[];
   defaults: { duration: number; easing: EasingName; [param: string]: unknown };
+  /**
+   * Catalogue data for the demo gallery and `presets.json` (§8, §14.5):
+   * the family the preset belongs to and a one-line description. Not
+   * validation data — `validate()` never reads these.
+   */
+  family?: PresetFamily;
+  description?: string;
 }
 
 export type AniminErrorCode =
