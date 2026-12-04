@@ -1,6 +1,6 @@
 /* Demo shell styles (demo spec §5). Minimal at D1: base layout, chrome,
    and the six act shells. The full styling system lands in D2.
-   ZERO @keyframes rules in this file — the no-faked-motion rule
+   ZERO keyframe rules in this file — the no-faked-motion rule
    (spec §2, §7.4) is enforced by CI. */
 @import "./tokens.css";
 

@@ -399,7 +399,7 @@ demo/
 
 ### 7.4 The no-keyframes rule (enforced)
 
-- CI runs `grep -r "@keyframes" demo/src/` (and on `_site/demo.css`) and fails the build if it matches. The rule covers the demo's own stylesheets only — the library's *generated* `@keyframes` (emitted at runtime by the compiler, library §4.3) are the mechanism under test and are unaffected. The grep runs as a step in `ci.yml`, not as a separate workflow.
+- CI runs `grep -rE '@keyframes[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*[{]' demo/src/ _site/demo.css` and fails the build if it matches. The pattern matches an actual at-rule definition (name + opening brace on one line), not the bare word — a comment that merely names the rule must never trip the check (the naive bare-string grep failed PR #14's CI on the word inside a comment in `demo/src/styles.css`; fixed here by rephrasing the comment and hardening the pattern). The rule covers the demo's own stylesheets only — the library's *generated* `@keyframes` (emitted at runtime by the compiler, library §4.3) are the mechanism under test and are unaffected. The grep runs as a step in `ci.yml`, not as a separate workflow.
 
 ### 7.5 What ships in the demo bundle vs the library bundle
 
