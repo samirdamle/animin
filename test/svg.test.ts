@@ -113,11 +113,81 @@ describe("transform origin (§11)", () => {
       duration: 600,
     });
     // §11 owns the origin for SVG targets: the author's inline value is
-    // replaced for the animation's duration (there is no `origin` field
-    // in §3.1 to override with — see the PR body).
+    // replaced for the animation's duration — with the centre default
+    // when no `origin` is given (§3.1 Rule N), or the explicit origin
+    // when one is (pinned below).
     expect(style.getPropertyValue("transform-origin")).toBe("center");
     anim.cancel();
     expect(style.getPropertyValue("transform-origin")).toBe("0 0");
+  });
+
+  it("an explicit origin wins over the centre default on SVG, keeps fill-box, and restores on cancel", () => {
+    document.body.innerHTML =
+      '<svg><path id="p" d="M0 0h10v10H0z"/></svg>';
+    const path = el("p");
+    const style = (path as unknown as HTMLElement).style;
+    style.setProperty("transform-origin", "0 0");
+    const anim = animin(path, {
+      effects: [{ name: "scale", from: 0.5, to: 1 }],
+      duration: 600,
+      origin: "50% 100%",
+    });
+    // Fill-box still applies, so the percentage resolves against the
+    // shape — not the viewport (§11, Rule N).
+    expect(style.getPropertyValue("transform-box")).toBe("fill-box");
+    expect(style.getPropertyValue("transform-origin")).toBe("50% 100%");
+    anim.cancel();
+    expect(style.getPropertyValue("transform-box")).toBe("");
+    expect(style.getPropertyValue("transform-origin")).toBe("0 0");
+  });
+
+  it("an explicit origin on an HTML target is the only origin it gets, and restores on cancel", () => {
+    const div = document.createElement("div");
+    div.id = "d";
+    document.body.appendChild(div);
+    const style = (div as unknown as HTMLElement).style;
+    style.setProperty("transform-origin", "left top");
+    const anim = animin(div, {
+      effects: [{ name: "scale", from: 0.5, to: 1 }],
+      duration: 600,
+      origin: "right bottom",
+    });
+    expect(style.getPropertyValue("transform-box")).toBe("");
+    expect(style.getPropertyValue("transform-origin")).toBe("right bottom");
+    anim.cancel();
+    expect(style.getPropertyValue("transform-origin")).toBe("left top");
+  });
+
+  it("an explicit origin is set even without a transform primitive (inert, but present and restored)", () => {
+    document.body.innerHTML =
+      '<svg><path id="p" d="M0 0h10v10H0z"/></svg>';
+    const path = el("p");
+    const style = (path as unknown as HTMLElement).style;
+    const anim = animin(path, { ...fade600(), origin: "10px 20px" });
+    expect(style.getPropertyValue("transform-origin")).toBe("10px 20px");
+    // No transform primitive: no fill-box normalisation is needed.
+    expect(style.getPropertyValue("transform-box")).toBe("");
+    anim.cancel();
+    expect(style.getPropertyValue("transform-origin")).toBe("");
+  });
+
+  it("an invalid origin fails validation before anything plays", () => {
+    document.body.innerHTML =
+      '<svg><path id="p" d="M0 0h10v10H0z"/></svg>';
+    try {
+      animin(el("p"), {
+        effects: [{ name: "scale", from: 0.5, to: 1 }],
+        duration: 600,
+        origin: "",
+      });
+      expect.unreachable("an empty origin must throw");
+    } catch (e) {
+      expect(e).toBeInstanceOf(AniminError);
+      expect((e as AniminError).code).toBe("ANIMIN_INVALID_CONFIG");
+      expect((e as AniminError).field).toBe("origin");
+      expect((e as AniminError).fix).toBe('Use origin: "50% 50%".');
+    }
+    expect(animateCalls).toHaveLength(0);
   });
 
   it("never writes inline transform / opacity / filter / clip-path, so a pre-existing inline style survives the animation and its cancel", () => {

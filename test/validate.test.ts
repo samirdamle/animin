@@ -1,4 +1,4 @@
-// Tests for validate() — spec §3, rules A–M, §3.4 error paths.
+// Tests for validate() — spec §3, rules A–N, §3.4 error paths.
 // Every error assertion checks `field`, `expected`, and `fix`: an error
 // that does not name the field and the fix is a bug, not a test gap.
 import { describe, expect, it } from "vitest";
@@ -279,6 +279,35 @@ describe("Rules I–J: sequences", () => {
     });
     expect(err.field).toBe("steps[0].config.trigger");
     expect(err.fix).toBe("Move the trigger to the top level.");
+  });
+});
+
+describe("Rule N: origin", () => {
+  it("accepts any non-empty string (keywords, lengths, percentages)", () => {
+    for (const origin of ["50% 100%", "left top", "10px 20px", "center", "0 0"]) {
+      expect(validate({ preset: "fade-up", origin }).valid).toBe(true);
+    }
+    // A preset parameter is not mistaken for the field: `origin` is a
+    // known AnimationConfig field (Rule D must not flag it).
+    expect(validate({ preset: "fade-up", origin: "50% 50%" }).valid).toBe(true);
+  });
+
+  it("rejects a non-string or empty origin, naming the field and the fix", () => {
+    for (const bad of [42, "", "   ", null, true]) {
+      const err = oneError({ preset: "fade-up", origin: bad });
+      expect(err.code).toBe("ANIMIN_INVALID_CONFIG");
+      expect(err.field).toBe("origin");
+      expect(err.expected).toBe("a CSS transform-origin value");
+      expect(err.fix).toBe('Use origin: "50% 50%".');
+    }
+  });
+
+  it("accepts origin on a step config (sequences carry it per step)", () => {
+    expect(
+      validate({
+        steps: [{ config: { preset: "fade-up", origin: "left top" } }],
+      }).valid,
+    ).toBe(true);
   });
 });
 

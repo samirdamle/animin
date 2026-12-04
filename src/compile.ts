@@ -75,6 +75,14 @@ export interface CompiledAnimation {
   variables: Record<string, string>;
   /** The declarative path: `@keyframes <name> { ... }`. */
   cssText: string;
+  /**
+   * Explicit transform origin (§3.1 Rule N), when given: the declarative
+   * path (step 10's scanner) reads it to set `transform-origin` on the
+   * target, exactly as playback does for the WAAPI path. It is part of
+   * the cache key, so two configs differing only in origin compile to
+   * different names — the keyframe text alone cannot tell them apart.
+   */
+  origin?: string;
 }
 
 /**
@@ -476,9 +484,12 @@ export function compile(
   const variables = buildVariables(prims, timing, params);
 
   // Deterministic naming + dedup (§4.3): same canonical keyframe set →
-  // same name → the cached object. On a hash collision the name takes
-  // a `-2`, `-3`, … suffix and the collision is a warning, not an error.
-  const canonical = canonicalJson({ keyframes, timing });
+  // same name → the cached object. `origin` is part of the canonical
+  // input: it is not in the keyframes, so without it two configs
+  // differing only in origin would share a name and a cached object.
+  // `canonicalJson` drops `undefined`, so configs without an origin
+  // hash exactly as before — no existing name changes.
+  const canonical = canonicalJson({ keyframes, timing, origin: config.origin });
   const baseName = keyframeName(keyframes, timing);
   let name = baseName;
   const existing = cache.get(name);
@@ -505,6 +516,7 @@ export function compile(
     timing,
     variables,
     cssText: renderCssText(name, keyframes),
+    origin: config.origin,
   };
   cache.set(name, { compiled, canonical });
   return compiled;

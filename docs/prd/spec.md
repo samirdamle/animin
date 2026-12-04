@@ -31,6 +31,7 @@ interface AnimationConfig {
   duration?: number | string;             // default: 600 (ms)
   delay?: number | string;                // default: 0 (ms)
   easing?: EasingName | string;           // default: "smooth"
+  origin?: string;                        // default: none — SVG centre (fill-box) / HTML browser default (Rule N)
   iterations?: number | "infinite";       // default: 1
   direction?: "normal" | "reverse"        // default: "normal"
     | "alternate" | "alternate-reverse";
@@ -49,6 +50,8 @@ interface AnimationConfig {
 - **Rule D (unknown fields):** any field not in the schema fails validation with the full allowed-field list (§3.4). There is no silent ignoring of typos — a mistyped `durration` must not silently animate at the default.
 - **Rule E (preset parameters):** a preset use may override any timing field (`duration`, `delay`, `easing`, `iterations`, `direction`, `fill`) and any of the preset's named parameters (e.g. `distance` for `fade-up`, §8). Overrides are plain fields on the same config object: `{ preset: "fade-up", duration: 800, distance: 32 }`. An override naming a parameter the preset does not have fails validation (e.g. `distance` on `spin`).
 - **Rule M (mode — every preset works in both directions):** `mode` inverts a preset (or a custom effect) at compile time: `from` ↔ `to` swap, keyframe arrays reverse. `mode: "in"` is the preset's natural direction for enter presets and the inverted direction for exit presets; `mode: "out"` is the reverse. The duration default follows the *effective* mode, not the preset's family: effective `in` → 600 ms, effective `out` → 400 ms — unless `duration` is set explicitly, which always wins. Examples: `{ preset: "zoom-in", mode: "out" }` is a zoom-out exit (scale `1 → 0.9`, fading); `{ preset: "zoom-out", mode: "in" }` is a zoom-in entrance (scale `0.9 → 1`, fading). The mode inversion is *not* always the same motion as the opposite-family preset: reversing `fade-up` moves the element *down* while fading (`0 → +distance`), while `rise-out` moves it *up* (`0 → -distance`) — both are legitimate exits and both exist. `mode` is semantic inversion at compile time; `direction: "reverse"` is low-level playback reversal (§5.3) — the two compose, and using both together returns to the natural direction. `mode` is what authors and agents use; `direction` is the escape hatch.
+
+- **Rule N (origin):** `origin` is a CSS `transform-origin` value — keywords, lengths, or percentages, e.g. `"50% 100%"` (a gauge needle pivoting from its base), `"left top"`, `"10px 20px"`. It overrides the default in both paths: for SVG targets the fill-box + `center` normalisation (§11), for HTML targets the browser default. It applies to the whole animation, never per effect, and is direction-independent: `mode` does not affect it. Validation is a non-empty string only — full grammar checking would cost bytes for a value CSS itself ignores silently when invalid; a non-string or empty value fails validation with the `AniminError` shape (§3.4, field `"origin"`). The `data-animin-origin` attribute mapping belongs to the step-10 attribute surface (§10), not to this field.
 
 ### 3.2 Primitive — `PrimitiveConfig`
 
@@ -136,6 +139,7 @@ Published at `schema/animin.schema.json` in the repo and shipped in the npm pack
     "duration": { "type": ["number", "string"], "minimum": 0, "maximum": 60000 },
     "delay": { "type": ["number", "string"], "minimum": 0, "maximum": 60000 },
     "easing": { "type": "string" },
+    "origin": { "type": "string" },
     "iterations": { "type": ["number", "string"], "minimum": 1 },
     "direction": { "enum": ["normal", "reverse", "alternate", "alternate-reverse"] },
     "fill": { "enum": ["none", "forwards", "backwards", "both"] },
@@ -449,7 +453,7 @@ interface PresetDefinition {
 
 ## 11. SVG handling
 
-- **Transform origin (locked):** for SVG targets, the compiler sets `transform-box: fill-box` and `transform-origin: center` on the target (inline style) whenever a transform primitive (`translate`/`scale`/`rotate`) is used, unless the config sets `origin` explicitly. For HTML targets it sets `transform-origin` only when `origin` is given (HTML defaults are already sane). `origin` accepts any CSS `transform-origin` value; an invalid value fails validation. Rationale: SVG's default transform origin is the viewport origin, so an uncorrected `scale` on a `<path>` scales it away from the canvas corner — the classic SVG animation foot-gun. The library owns this; the author never thinks about it.
+- **Transform origin (locked):** for SVG targets, the compiler sets `transform-box: fill-box` and `transform-origin: center` on the target (inline style) whenever a transform primitive (`translate`/`scale`/`rotate`) is used, unless the config sets `origin` explicitly (§3.1 Rule N). For HTML targets it sets `transform-origin` only when `origin` is given (HTML defaults are already sane). `origin` accepts any CSS `transform-origin` value; an invalid value fails validation. Rationale: SVG's default transform origin is the viewport origin, so an uncorrected `scale` on a `<path>` scales it away from the canvas corner — the classic SVG animation foot-gun. The library owns this; the author never thinks about it.
 - **Draw-in math:** `draw-in` requires an `SVGGeometryElement` (`path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse`). At compile time the runtime calls `getTotalLength()`; `stroke-dasharray` is set to that length and `stroke-dashoffset` animates `length → 0`. If the target is not a geometry element (e.g. a `<g>` or a `<div>`), validation fails: `ANIMIN_UNSUPPORTED`, `field: "target"`, fix: "draw-in needs a path, circle, rect, or other SVG geometry element. Apply it to the shape itself, or use assemble on the group." For a `<g>`, the author uses `assemble` instead.
 - **Assemble semantics:** `assemble` targets a container (`<g>`, `<svg>`, or any element). Its children are the target's *element* children in document order; each child gets `fade-up` with the sequence stagger (§5.2, gap default 80). Non-element children are skipped. A container with no element children plays nothing and logs a `console.warn` (not an error — the markup may be populated later).
 - **Presentation attributes vs CSS:** the compiler writes transforms via CSS, never via the SVG `transform` attribute — so a CSS `transform` already on the element is overwritten for the animation's duration and restored on `cancel()` (the compiler snapshots the pre-existing inline `transform`/`opacity`/`filter`/`clip-path` and restores them).
