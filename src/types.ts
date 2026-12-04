@@ -126,6 +126,9 @@ export interface AnimationConfig {
   duration?: number | string;
   delay?: number | string;
   easing?: EasingName | string;
+  /** Rule N: a CSS `transform-origin` value overriding the SVG centre /
+   *  fill-box default (§11) or the HTML browser default. */
+  origin?: string;
   iterations?: number | "infinite";
   direction?: "normal" | "reverse" | "alternate" | "alternate-reverse";
   fill?: "none" | "forwards" | "backwards" | "both";

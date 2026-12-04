@@ -53,7 +53,7 @@ const TIME_RANGE = `a number of ms, 0–${TIME_MAX}`;
 // module (§6), which needs to tell a config field from a preset
 // parameter when merging per-run event overrides.
 export const ANIMATION_FIELDS = [
-  "preset", "effects", "duration", "delay", "easing", "iterations",
+  "preset", "effects", "duration", "delay", "easing", "origin", "iterations",
   "direction", "fill", "trigger", "mode", "interrupt", "reducedMotion", "target",
 ];
 const PRIMITIVE_FIELDS = ["name", "from", "to", "keyframes"];
@@ -516,6 +516,15 @@ function validateAnimation(
   chk(cfg, "duration", path, errors, isTime, TIME_RANGE, "Use duration: 600.");
   chk(cfg, "delay", path, errors, isTime, TIME_RANGE, "Use delay: 600.");
   checkEasing(cfg, path, errors);
+  // Rule N: a CSS transform-origin value — a non-empty string only;
+  // full grammar checking would cost bytes for a value CSS ignores
+  // silently when invalid.
+  chk(
+    cfg, "origin", path, errors,
+    (v) => isStr(v) && v.trim() !== "",
+    "a CSS transform-origin value",
+    'Use origin: "50% 50%".',
+  );
   chk(cfg, "iterations", path, errors, (v) => v === "infinite" || (isNum(v) && v >= 1), 'a number ≥ 1 or "infinite"', "Use iterations: 1.");
 
   // `direction`: the timing field, unless the value is a preset edge

@@ -92,6 +92,25 @@ describe("determinism and dedup", () => {
     }) as AnimationConfig;
     expect(() => compile(cfg, resolvePreset)).not.toThrow();
   });
+
+  it("carries an explicit origin through, and names configs apart by it", () => {
+    const base = { preset: "fade-up" } as AnimationConfig;
+    const plain = compile(base, resolvePreset);
+    expect(plain.origin).toBeUndefined();
+    const a = compile({ preset: "fade-up", origin: "50% 100%" }, resolvePreset);
+    const b = compile({ preset: "fade-up", origin: "50% 100%" }, resolvePreset);
+    const c = compile({ preset: "fade-up", origin: "left top" }, resolvePreset);
+    expect(a.origin).toBe("50% 100%");
+    // Same origin → same cached object; a different origin is a
+    // different compiled animation (the keyframe text alone cannot
+    // tell them apart — §4.3), so it gets a different name.
+    expect(a).toBe(b);
+    expect(a.name).not.toBe(c.name);
+    expect(a.name).not.toBe(plain.name);
+    // And the no-origin name is unchanged by the origin-aware hash:
+    // `canonicalJson` drops `undefined`, so existing names are stable.
+    expect(plain.name).toBe(keyframeName(plain.keyframes, plain.timing));
+  });
 });
 
 describe("fade-up compilation", () => {

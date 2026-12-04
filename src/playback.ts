@@ -275,12 +275,20 @@ function makeAnim(
 
   // SVG transform origin (§11): an uncorrected `scale` on a `<path>`
   // scales it away from the canvas corner. The compiler sets nothing
-  // here — it never sees the target. HTML targets keep their sane
-  // defaults (there is no `origin` field in §3.1 to override with).
+  // here — it never sees the target. An explicit `origin` (§3.1 Rule N)
+  // wins over the centre default on SVG (fill-box still applies, so a
+  // percentage origin resolves against the shape, not the viewport),
+  // and is the only origin an HTML target gets — its defaults are
+  // already sane. Without a transform primitive the origin is inert,
+  // so an explicit origin on a non-transform animation is set and
+  // restored like any other inline style.
   const svg = el.namespaceURI === "http://www.w3.org/2000/svg";
+  const origin = cfg.origin;
   if (svg && keyframes.some((kf) => "transform" in kf)) {
     style.setProperty("transform-box", "fill-box");
-    style.setProperty("transform-origin", "center");
+    style.setProperty("transform-origin", origin ?? "center");
+  } else if (origin !== undefined) {
+    style.setProperty("transform-origin", origin);
   }
 
   // Draw-in length (§11): `stroke-dashoffset: "length"` is measured at
