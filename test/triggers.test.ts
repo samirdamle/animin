@@ -185,10 +185,11 @@ describe("in-view", () => {
     FakeIO.instances[0].fire([{ target: el, isIntersecting: false }]);
     expect(anim.playState).toBe("idle");
     expect(FakeIO.instances[0].disconnected).toBe(true);
-    // A cancelled animation rejects `finished` (spec §6 names the
-    // ANIMIN_UNSUPPORTED shape, which a native `Animation.finished`
-    // cannot express — see the PR body; the AbortError is the
-    // platform's own rejection for a cancel).
+    // A cancelled animation rejects `finished` with the platform
+    // AbortError (spec §6: removal cancels the animation and
+    // `finished` rejects with the platform's own AbortError — a
+    // native `Animation.finished` cannot express a library
+    // error shape, so no `ANIMIN_UNSUPPORTED` wrapper is used).
     await expect(anim.finished).rejects.toThrow();
   });
 
