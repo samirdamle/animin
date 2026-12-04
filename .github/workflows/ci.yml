@@ -18,6 +18,7 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm schema:check
       - run: pnpm test
       - run: pnpm size
       - run: pnpm build:demo
