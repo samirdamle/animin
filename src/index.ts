@@ -1,14 +1,12 @@
 // Animin — the most versatile, most powerful JS/CSS animation library,
 // with the smallest gzipped footprint.
 //
-// v0.1, step 7 (spec §18): SVG handling (§11) — transform-origin
-// normalisation, `draw-in` math, and `assemble` — in `src/playback.ts`.
-// A config carrying a trigger no longer plays immediately: `load`
-// plays at once, `manual` only when the caller starts it, and the
-// other five fire on their condition. Reduced motion (step 8) and
-// presets (step 9) land in later steps; what exists today is the
-// foundation they play through: the types, `validate()`, the error
-// class, the compiler (§4.3), the primitives table
+// v0.1, step 8 (spec §18): reduced motion (§12) — the compiler
+// degrades per the §12 table when the user prefers reduced motion
+// (`src/compile.ts`), and `assemble` forwards the mode to its
+// children. Presets (step 9) land in a later step; what exists today
+// is the foundation they play through: the types, `validate()`, the
+// error class, the compiler (§4.3), the primitives table
 // (`src/primitives.ts`), and the easing registry (`registerEasing`,
 // §9.3).
 export const VERSION = "0.1.0";

@@ -9,10 +9,10 @@
 // immediately — `load` plays at once, `manual` only when the caller
 // starts it, and the other five types fire on their condition.
 //
-// What this step does NOT do: reduced motion (§12, step 8) —
-// `reducedMotion` is validated but not yet honoured; `scan()` / the
-// declarative surface (step 10); the preset registry (step 9 —
-// `resolvePreset` stays injected, §4.3). SVG `transform-origin` /
+// What this step does NOT do: `scan()` / the declarative surface
+// (step 10); the preset registry (step 9 — `resolvePreset` stays
+// injected, §4.3). Reduced motion (§12, step 8) is honoured here: the
+// compiler degrades per the §12 table (see `src/compile.ts`). SVG `transform-origin` /
 // `fill-box` handling (§11) lives here because it needs the target
 // element, which the compiler never sees — and so does `assemble`
 // (§11), which expands over the target's children, which only
@@ -432,6 +432,12 @@ function assembleOn(
   if (config.direction !== undefined) childCfg.direction = config.direction;
   if (config.fill !== undefined) childCfg.fill = config.fill;
   if (config.interrupt !== undefined) childCfg.interrupt = config.interrupt;
+  // Reduced motion (§12) is a property of the animation, not of the
+  // composition: each child degrades by its own compile, so the
+  // parent's mode must reach the child configs — or an assemble would
+  // animate at full motion under a preference that asked for none.
+  if (config.reducedMotion !== undefined)
+    childCfg.reducedMotion = config.reducedMotion;
   const recs = children.map((child, i) =>
     makeAnim(child, childCfg, null, i * gap, true),
   );
