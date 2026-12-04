@@ -152,8 +152,12 @@ function checkUnknownFields(
   }
 }
 
-/** Parse a time value to ms; null when unparsable (Rule B). */
-function parseTime(v: unknown): number | null {
+/**
+ * Parse a time value to ms; null when unparsable (Rule B). Exported for
+ * the compiler (spec §4.3): timing resolution must be the same function
+ * the validator uses, not a copy.
+ */
+export function parseTime(v: unknown): number | null {
   if (isNum(v)) return v;
   if (isStr(v)) {
     const m = TIME_RE.exec(v.trim());
@@ -658,8 +662,12 @@ export function validate(config: unknown): ValidationResult {
   return { valid: errors.length === 0, errors };
 }
 
-/** Default duration in ms for one animation (Rule M + spec §8 defaults). */
-function defaultDuration(cfg: Rec): number {
+/**
+ * Default duration in ms for one animation (Rule M + spec §8 defaults).
+ * Exported for the compiler (spec §4.3): timing resolution must be the
+ * same function the validator's total-duration math uses, not a copy.
+ */
+export function defaultDuration(cfg: Rec): number {
   const presetName = isStr(cfg.preset) ? cfg.preset : null;
   const meta = presetName !== null ? PRESET_META[presetName] : undefined;
   if (meta === undefined) return cfg.mode === "out" ? 400 : 600;
