@@ -1,21 +1,29 @@
-// Animin — playback + composition (spec §5, §9.1, §9.2).
+// Animin — playback + composition (spec §5, §9.1, §9.2) + triggers (§6).
 //
 // First time Animin actually moves something on screen: the public
 // `animin()` entry point plus `sequence()` / `Timeline`. What exists:
-// validate (step 2) → compile (step 3) → play via WAAPI, returning the
-// native `Animation` (only `Timeline` is custom, §9.2).
+// validate (step 2) → compile (step 3) → triggers (§6, step 6) → play
+// via WAAPI, returning the native `Animation` (only `Timeline` is
+// custom, §9.2). A config carrying a trigger no longer plays
+// immediately — `load` plays at once, `manual` only when the caller
+// starts it, and the other five types fire on their condition.
 //
-// What this step does NOT do: triggers (§6, step 6) — a config carrying
-// one still plays immediately, and the trigger is wired in step 6;
-// reduced motion (§12, step 8) — `reducedMotion` is validated but not
-// yet honoured; `scan()` / the declarative surface (step 10); the
-// preset registry (step 9 — `resolvePreset` stays injected, §4.3).
-// SVG `transform-origin` / `fill-box` handling (§11) lives here because
-// it needs the target element, which the compiler never sees.
+// What this step does NOT do: reduced motion (§12, step 8) —
+// `reducedMotion` is validated but not yet honoured; `scan()` / the
+// declarative surface (step 10); the preset registry (step 9 —
+// `resolvePreset` stays injected, §4.3). SVG `transform-origin` /
+// `fill-box` handling (§11) lives here because it needs the target
+// element, which the compiler never sees.
 
 import { AniminError } from "./errors";
 import { compile } from "./compile";
 import { PRIMITIVES, primitiveByWaapi } from "./primitives";
+import {
+  mergeEventOverrides,
+  wireTrigger,
+  type TriggerActions,
+  type TriggerHandle,
+} from "./triggers";
 import type {
   AnimationConfig,
   SequenceConfig,
@@ -317,11 +325,19 @@ function makeAnim(
 
 /**
  * Play one animation (spec §9.1): validate (throw first error, §3.4) →
- * resolve targets → compile (§4.3) → play immediately for `load` /
- * `manual` — and, until step 6 wires triggers, for every other trigger
- * type too. Returns the native WAAPI `Animation` for a single target,
- * or the first animation when several targets share one config (each
- * target gets its own; multi-target control belongs to a sequence).
+ * resolve targets → compile (§4.3) → apply the trigger (§6) or play
+ * immediately for `load`. The animation is created paused and the
+ * trigger starts it: `load` fires at once, `manual` never fires on
+ * its own, and the other five types fire on their condition. The
+ * interruption (§5.3) happens at fire time, not at setup — a trigger
+ * that never fires must not cancel a running animation.
+ *
+ * Returns the native WAAPI `Animation` for a single target, or the
+ * first animation when several targets share one config (each target
+ * gets its own; multi-target control belongs to a sequence). An
+ * `event` run with overrides replaces the live animation with a fresh
+ * one for that run only, so the returned reference can go stale —
+ * the trigger, not the reference, owns the later runs.
  */
 export function animin(
   target: Element | Element[] | NodeListOf<Element> | string,
@@ -342,12 +358,96 @@ export function animin(
   }
   throwFirst(config);
   const els = resolveTargets(target, config.target);
+  const t = config.trigger ?? { type: "load" };
+  // Click/event re-fires restart from the `from` state (§6); the other
+  // triggers resume from the current position.
+  const restartOnRefire = t.type === "click" || t.type === "event";
   let first: Animation | undefined;
   for (const el of els) {
-    interruptFor(el, config, null);
-    const rec = makeAnim(el, config, null, 0, false);
-    active.set(el, { anim: rec.anim, owner: null });
-    first ??= rec.anim;
+    const rec = makeAnim(el, config, null, 0, true);
+    // `active` is written at fire time, not at setup: fire() tells a
+    // *different* animation apart from ours by what `active` holds, so
+    // registering ours early would hide the animation it must
+    // interrupt. The exception is `manual` — it never fires, so its
+    // animation is registered here, or a later call could never
+    // interrupt it (§5.3).
+    if (t.type === "manual") active.set(el, { anim: rec.anim, owner: null });
+    // Live state: the animation the trigger currently drives. An
+    // event run with overrides replaces it with a fresh animation.
+    const live = { anim: rec.anim, started: false };
+    const fire = (overrides?: unknown) => {
+      // Interrupt a *different* animation on this target (§5.3) — a
+      // finished/idle one is left alone, as in interruptFor.
+      const cur = active.get(el);
+      if (
+        cur !== undefined &&
+        cur.anim !== live.anim &&
+        (cur.anim.playState === "running" || cur.anim.playState === "paused")
+      ) {
+        if (config.interrupt === "finish") cur.anim.finish();
+        else cur.anim.cancel();
+        cleanups.get(cur.anim)?.();
+        active.delete(el);
+      }
+      if (overrides !== undefined) {
+        const eff = mergeEventOverrides(config, overrides);
+        if (eff !== config) {
+          // A fresh animation for this run only; retire the current
+          // one per the interrupt rule. Created paused — fire()
+          // starts it below, like every other run.
+          if (
+            live.anim.playState === "running" ||
+            live.anim.playState === "paused"
+          ) {
+            if (config.interrupt === "finish") live.anim.finish();
+            else live.anim.cancel();
+            cleanups.get(live.anim)?.();
+          }
+          const fresh = makeAnim(el, eff, null, 0, true);
+          live.anim = fresh.anim;
+        }
+      }
+      const a = live.anim;
+      // Restart via `currentTime = 0`, not cancel(): a cancel would
+      // fire the `cancel` event and disconnect an in-view observer
+      // (§6, §9.4), and the restart must keep the trigger wired.
+      // Only restart an animation that has actually started — a
+      // paused-but-never-played one just plays.
+      if (
+        restartOnRefire &&
+        live.started &&
+        (a.playState === "running" || a.playState === "paused")
+      ) {
+        if (config.interrupt === "finish") a.finish();
+        else a.currentTime = 0;
+      }
+      a.play();
+      live.started = true;
+      active.set(el, { anim: a, owner: null });
+    };
+    const actions: TriggerActions = {
+      fire,
+      reverse() {
+        if (live.started) live.anim.reverse();
+      },
+      reset() {
+        live.anim.pause();
+        live.anim.currentTime = 0;
+      },
+      cancel() {
+        live.anim.cancel();
+      },
+    };
+    const handle = wireTrigger(el, t, actions);
+    // §6 + §9.4: cancel() disconnects the in-view observer. (Hover /
+    // focus / click / event listeners stay wired: their own fire paths
+    // cancel the previous run as part of normal operation, so
+    // disconnecting there would make the trigger single-use.)
+    if (t.type === "in-view") {
+      rec.anim.addEventListener("cancel", () => handle.disconnect());
+    }
+    if (t.type === "load") fire();
+    first ??= live.anim;
   }
   return first as Animation;
 }
@@ -415,13 +515,21 @@ function scheduleSteps(
 
 /**
  * Build a timeline (spec §9.2): `sequence(steps, options?)`. The
- * animations are created paused — the caller starts the timeline with
- * `play()` — with each step's WAAPI delay set to its computed start
- * offset, so `play()` starts every clock at once and the delays do the
- * scheduling. `options.target` is the default target for steps that
- * omit one; `options.trigger` is the sequence trigger (only the
- * outermost is honoured, §5.4 — wired in step 6, played immediately
- * until then).
+ * animations are created paused — with each step's WAAPI delay set to
+ * its computed start offset, so `play()` starts every clock at once
+ * and the delays do the scheduling. `options.target` is the default
+ * target for steps that omit one; `options.trigger` is the sequence
+ * trigger (only the outermost is honoured, §5.4).
+ *
+ * Trigger behaviour: no trigger → paused, the caller starts it with
+ * `play()` (step-5 behaviour, pinned by tests); explicit `load` →
+ * auto-plays before returning (the page is loaded by the time JS
+ * calls `sequence()`); other triggers → wired to `options.target` if
+ * it is an element / selector, else the first step's first element.
+ * A sequence trigger fires / reverses / resets / cancels the whole
+ * timeline; `event` overrides are ignored for sequences (fire as-is).
+ * `tl.cancel()` disconnects the trigger (§9.4), and for `in-view` a
+ * leaf cancel disconnects the observer too (§6).
  */
 export function sequence(
   steps: Step[],
@@ -453,13 +561,26 @@ export function sequence(
   );
   const anims = recs.map((r) => r.anim);
   const serial = seq.mode !== "parallel";
-  return {
+  const t = seq.trigger;
+  // Click/event re-fires restart from the `from` state (§6); the other
+  // triggers resume from the current position.
+  const restartOnRefire = t !== undefined && (t.type === "click" || t.type === "event");
+  // Guard for trigger-driven reverse(): never reverse an idle timeline
+  // (a native Animation.reverse() on an idle animation is a no-op
+  // anyway, and reversing a never-started timeline would move it
+  // backwards from its `from` state). `tl.reverse()` itself stays
+  // unguarded — step-5 tests call it on a paused timeline and expect
+  // the leaf reverse() calls to happen.
+  let started = false;
+  let handle: TriggerHandle | undefined;
+  const tl: Timeline = {
     play() {
       for (const r of recs) {
         interruptFor(r.el, r.cfg, owner);
         r.anim.play();
         active.set(r.el, { anim: r.anim, owner });
       }
+      started = true;
     },
     pause() {
       for (const r of recs) r.anim.pause();
@@ -475,6 +596,7 @@ export function sequence(
         cleanups.get(r.anim)?.();
         if (active.get(r.el)?.anim === r.anim) active.delete(r.el);
       }
+      handle?.disconnect();
     },
     finish() {
       for (const r of recs) r.anim.finish();
@@ -488,4 +610,55 @@ export function sequence(
       anims.map((a) => a.finished.catch(() => undefined)),
     ).then(() => undefined),
   };
+  if (t !== undefined && t.type !== "load" && t.type !== "manual") {
+    // The trigger element: options.target when it names one, else the
+    // first step's first element.
+    let triggerEl: Element | undefined;
+    if (options?.target instanceof Element) triggerEl = options.target;
+    else if (typeof options?.target === "string")
+      triggerEl =
+        document.querySelector(options.target) ?? recs[0]?.el;
+    else triggerEl = recs[0]?.el;
+    if (triggerEl !== undefined) {
+      const fire = () => {
+        if (restartOnRefire && started) {
+          // Restart via `currentTime = 0`, not cancel(): a cancel
+          // would fire the `cancel` event and disconnect an in-view
+          // observer (§6, §9.4), and the restart must keep the
+          // trigger wired. Only restart a timeline that has actually
+          // started — a paused-but-never-played one just plays.
+          const interrupt = recs[0]?.cfg.interrupt ?? "cancel";
+          for (const r of recs) {
+            if (
+              r.anim.playState === "running" ||
+              r.anim.playState === "paused"
+            ) {
+              if (interrupt === "finish") r.anim.finish();
+              else r.anim.currentTime = 0;
+            }
+          }
+        }
+        tl.play();
+      };
+      handle = wireTrigger(triggerEl, t, {
+        fire,
+        reverse() {
+          if (started) tl.reverse();
+        },
+        reset() {
+          tl.pause();
+          for (const r of recs) r.anim.currentTime = 0;
+        },
+        cancel() {
+          tl.cancel();
+        },
+      });
+      if (t.type === "in-view") {
+        for (const r of recs)
+          r.anim.addEventListener("cancel", () => handle?.disconnect());
+      }
+    }
+  }
+  if (t?.type === "load") tl.play();
+  return tl;
 }

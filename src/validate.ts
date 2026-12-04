@@ -49,7 +49,10 @@ import type {
 const TIME_MAX = 60000;
 const TIME_RANGE = `a number of ms, 0–${TIME_MAX}`;
 
-const ANIMATION_FIELDS = [
+// AnimationConfig fields (spec §3.1) — exported for the trigger
+// module (§6), which needs to tell a config field from a preset
+// parameter when merging per-run event overrides.
+export const ANIMATION_FIELDS = [
   "preset", "effects", "duration", "delay", "easing", "iterations",
   "direction", "fill", "trigger", "mode", "interrupt", "reducedMotion", "target",
 ];
