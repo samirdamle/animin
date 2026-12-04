@@ -1,0 +1,554 @@
+# Animin Demo — Technical Specification (v0.1)
+
+- **Status:** Draft for review
+- **Date:** 2026-12-03
+- **Owner:** Samir Damle
+- **Author:** Neo (with Samir)
+- **Repo:** `samirdamle/animin` (public, MIT)
+- **Package:** `@samirdamle/animin`
+- **Tracking:** Issue [#10](https://github.com/samirdamle/animin/issues/10) (demo spec)
+- **Strategy:** [`docs/plans/demo-strategy.md`](https://github.com/samirdamle/animin/blob/develop/docs/plans/demo-strategy.md) (PR #9 merged into `develop` at `f96d3bd`)
+- **Library spec:** [`docs/prd/spec.md`](https://github.com/samirdamle/animin/blob/develop/docs/prd/spec.md) (§16.1 is the demo page; §18 step 11 is the demo build step)
+
+Conventions in this spec: **[Decided]** marks a settled decision (Samir, 2026-12-03, or locked here by the strategy). **[Proposal]** marks something this spec locks unless Samir objects — each carries a recommendation. Nothing is left as a bare open hole. Where a value is a number, it is the number: an engineer must be able to implement from this document without asking questions. Cross-references like "library §3.4" mean the library spec (`docs/prd/spec.md`); references without a qualifier mean this document.
+
+## 2. Goals / non-goals
+
+**Goals.** [Decided] One elegant page that *is* the evidence for the library: a great hero, a great slide build, a great explainer, and a great story — all built with Animin itself — so a visitor understands the library in 30 seconds and can copy a working config in under five minutes. The page informs (what can this do, exactly?) and inspires (what could *I* make with this?). Every act does at least one; the best do both.
+
+**The hard rule — no faked motion.** [Decided] The demo never fakes motion: no hand-written `@keyframes` standing in for an Animin effect, anywhere. If a scene needs an effect the library does not have yet, the scene waits — a demo that cheats is worse than a demo that is late. The rule is enforced, not aspirational: `demo/src/styles.css` (and every demo stylesheet) contains zero `@keyframes` rules, and CI fails the build if one appears (§7.4). Plain CSS may only change non-motion properties (colour, background, border) on state change; all movement goes through the library.
+
+**Non-goals (v0.1).** [Decided] No multi-page site (one page, six acts). No PR preview deployments (§8). No framework, no tracking, no hero video, no comments or analytics. No framework-binding demos (library §17 Q8 — out of scope). No scroll-linked scrubbing anywhere on the page (library v0.2) — the story scene paces itself with in-view triggers, not scroll position. No voiceover track for the 60-second explainer in v0.1 — timed captions stand in for the voiceover (§4.5, §11 Q7).
+
+## 3. Site structure — the six acts
+
+One page, six acts, in this order. Each act is a `<section>` with an `id` and a heading; the sticky header (§5.4) links to all six. Every act shows its configs — nothing on the page moves without its config visible or one click away.
+
+### 3.1 Act 1 — Hero
+
+**What the visitor sees.** Eyebrow, display headline, subcopy, two CTAs, a featured card with a mini code sample and the live size badge, and a ken-burns image panel. The whole act arrives on load as one sequence — it is the first thing the library ever does in front of a visitor, so it must be the best thing on the page.
+
+**Exact copy (locked).**
+
+- Eyebrow: `Animin — v0.1`
+- Headline (three lines, staggered): `Every animation.` / `Five kilobytes.`
+- Subcopy: `Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.`
+- Primary CTA: `See it move` (anchor to #gallery). Secondary CTA: `npm i @samirdamle/animin` (copies the install command, §6.4).
+- Featured card: a code sample (`import { animin } from "@samirdamle/animin"` + one `fade-up` call) above the size badge. The badge reads the measured core size, injected at build time (§7.3) — never a hardcoded number.
+- Image panel: a single image with a slow `ken-burns` drift (12 s, `alternate`). The image is the story-scene lead image (§4.4), reused so the page pays for one hero image, not two.
+
+**What it demonstrates.** Staggered entrances (`fade-up`, stagger gap 80, `from: "first"`), hero composition, image treatment (`ken-burns`), restraint (the badge pulses once — `pulse`, iterations 1 — and then stops; nothing loops on the hero).
+
+**What the visitor can do.** Watch it arrive; replay it (replay button re-runs the sequence from the top); open "View config" to see the exact timeline JSON.
+
+**Timeline (library §3.3 schema form, serial):**
+
+```json
+{ "mode": "serial", "steps": [
+  { "target": "#hero-eyebrow", "config": { "preset": "fade", "duration": 500 } },
+  { "target": "#hero-headline .word", "config": { "preset": "fade-up", "duration": 600, "stagger": { "gap": 80 } } },
+  { "target": "#hero-subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 100 } },
+  { "target": "#hero-ctas", "config": { "preset": "fade-up", "duration": 600, "delay": 150 } },
+  { "target": "#hero-card", "config": { "preset": "zoom-in", "duration": 600, "delay": 200 } },
+  { "target": "#hero-badge", "config": { "preset": "pulse", "duration": 500, "iterations": 1, "delay": 400 } }
+]}
+```
+
+Total duration is computed (§3.3 Rule L), never declared. Headline words are separate `<span class="word">` elements so the stagger has targets. **The ken-burns image is deliberately NOT a step in this sequence:** it runs as its own load-triggered animation (`{ "preset": "ken-burns", "duration": 12000 }` on `#hero-image`, started by its own `animin()` call, not by the sequence). A 12 s step inside a serial sequence would hold up every step after it — the badge pulse would not fire until the drift finished. The image drifts in parallel with the sequence from page load.
+
+### 3.2 Act 2 — Preset gallery
+
+**What the visitor sees.** All 25 presets (§8 of the library spec) as cards in a grid. Each card: preset name + family, a live sample element, a "Play" button, an in/out toggle (for enter/exit presets), the config as JSON in a `<pre>`, and a copy button.
+
+**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the in/out toggle replays the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
+
+**What the visitor can do.** Play any preset; flip in/out and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
+
+**Rules (locked).**
+
+- The gallery is generated from `presets.json` (library §14.2, §8.6) — the cards are rendered from the same data as the TypeScript registry, so the gallery can never drift from the catalogue. A preset missing from the gallery is a bug; a card for a preset that does not exist is impossible by construction.
+- Card sample elements are deliberately boring (a plain square / line of text) so the motion, not the prop, is what the visitor judges.
+- `mode` toggle appears only on enter/exit presets; emphasis/loop/SVG cards show no toggle (mode is ignored for them, library §8).
+- The gallery grid is 1 column on phones, 2 at ≥ 720 px, 3 at ≥ 1100 px (§5.5).
+
+### 3.3 Act 3 — Use-case scenes
+
+Five scenes, each a complete artefact (§4). Order on the page: website hero → presentation → explainer → story → UI micro-interactions. Each scene has a heading, a one-line "what this proves" caption, the live scene, a replay button, and a "View config" toggle showing the exact configs behind it.
+
+### 3.4 Act 4 — Playground
+
+**What the visitor sees.** A JSON config editor (a `<textarea>`, monospace, with the `fade-up` config as the starter text), a live preview element (a card with a headline and a line of body text), a "Run" button, and two copy buttons: "Copy JSON" and "Copy attributes".
+
+**What it demonstrates.** The config-is-data promise: the same JSON an agent generates is what a human pastes here, and it moves. Invalid input demonstrates the error format (library §3.4): the playground validates with `animin.validate()` and renders the error exactly as `AniminError: <field>: <problem>. <fix>.` — field named, fix concrete — never a bare "invalid config".
+
+**What the visitor can do.** Edit the JSON, run it, watch the preview, copy either spelling. The attribute form is generated from the config by the same field mapping as library §10.2 (one-to-one with §3.1 field names); if the config uses custom `effects` (not a preset), the attribute form shows `data-animin="custom"` with the JSON-encoded effects and a note that the JS API is the recommended path for custom effects (library §10.2).
+
+### 3.5 Act 5 — The 60-second explainer
+
+**What the visitor sees.** A player (play / pause / restart, progress bar, chapter markers) and a stage: an SVG diagram of "How Animin works" (config → compiler → browser) that builds itself, with captions timed to the build and one image treatment mid-way. Total runtime 60 s, computed from the steps (library §3.3 Rule L) — the player displays the computed total, and the spec locks the chapter plan in §4.5.
+
+**What it demonstrates.** The library spec §14.6 acceptance test, in public: a 60-second explainer sequence — SVG diagram builds, image treatment, text reveals, timed to a voiceover. The voiceover in v0.1 is timed captions (§2, §11 Q7); the timeline is the artefact an agent would generate.
+
+**What the visitor can do.** Play, pause, restart; click a chapter marker to jump to that chapter (the player seeks by finishing all steps before the chapter and playing from it — the Timeline has no seek, so jump = `finish()` up to the chapter boundary, then `play()`; §6.3).
+
+### 3.6 Act 6 — Principles & proof
+
+**What the visitor sees.** Four proof panels + the install block:
+
+1. **Size** — the live core-size badge (same injected value as the hero, §7.3) with the line "Core ≤ 5,120 bytes gzipped. Measured on every change; a stale figure is a bug."
+2. **Determinism** — "Same config, same motion, every time. No counters, no randomness, no time-of-day dependence." Beside it, the same config rendered twice, side by side, playing in sync.
+3. **Comparison** — the library §13 comparison table (numbers marked TBD-measured until measured; no invented competitor sizes, ever).
+4. **Reduced motion** — a live demo of the §12 degradation: the same animation twice, once normal and once with the toggle on.
+
+Then the install block: `npm install @samirdamle/animin` with a copy button, plus links to GitHub, the README, the product brief, and the library spec.
+
+**What it demonstrates.** That the claims on the rest of the page are checkable: size, determinism, honest comparison, motion that respects the user.
+
+## 4. Use-case scenes in full
+
+Each scene is a buildable unit: layout, real copy, the exact timeline config (library §3 schema form), and its dependency. All scene configs live as data in `demo/src/scenes/` (§7.1) — one module per scene, each exporting its timeline JSON and its wiring function. No scene hardcodes motion in JS that the config could express.
+
+### 4.1 Scene A — Website hero: "feature the thing"
+
+**Layout.** A self-contained hero inside a framed panel (so it reads as an example, not as the page itself): left column copy, right column featured card + image. Max width 960 px, panel background `--dm-panel`, 24 px radius, 1 px border.
+
+**Exact copy (locked).**
+
+- Eyebrow: `Nimbus — project management, minus the noise`
+- Headline: `Ship the week.` / `Not the status meeting.`
+- Subcopy: `Nimbus turns your team's scattered updates into one calm plan. No stand-ups, no status threads, no guessing what shipped.`
+- CTAs: `Start free` (primary) / `Watch it work` (secondary)
+- Featured card: `This week — 3 ships, 0 meetings` with three small rows: `Checkout redesign — shipped Tue`, `Onboarding flow — shipped Thu`, `Mobile nav — shipping Fri`.
+- Badge on the card: `New` (pulses once).
+
+**Timeline (serial; headline words stagger):**
+
+```json
+{ "mode": "serial", "steps": [
+  { "target": "#scene-hero .eyebrow", "config": { "preset": "fade", "duration": 500 } },
+  { "target": "#scene-hero .headline .word", "config": { "preset": "fade-up", "duration": 600, "stagger": { "gap": 70 } } },
+  { "target": "#scene-hero .subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 100 } },
+  { "target": "#scene-hero .ctas", "config": { "preset": "fade-up", "duration": 600, "delay": 150 } },
+  { "target": "#scene-hero .card", "config": { "preset": "zoom-in", "duration": 600, "delay": 200 } },
+  { "target": "#scene-hero .card .row", "config": { "preset": "fade-up", "duration": 500, "stagger": { "gap": 90 } } },
+  { "target": "#scene-hero .badge", "config": { "preset": "pulse", "duration": 500, "iterations": 1, "delay": 300 } },
+  { "target": "#scene-hero .image", "config": { "preset": "ken-burns", "duration": 12000 } }
+]}
+```
+
+**Depends on:** library steps 2–5 (schema, compiler, primitives, composition) + step 9 (presets). Attribute surface not required — this scene is wired in JS to show the JS spelling.
+
+### 4.2 Scene B — Presentation: "build the slide"
+
+**Layout.** A three-screen mini-deck in a 16:9 frame (max width 960 px). Screen indicator `1 / 3` top-right. Advance by click, ArrowRight/Space, or the "Next" button; ArrowLeft goes back. Each screen is a step in one serial sequence; going back replays the previous screen's entrance (cancel + replay, per `interrupt: "cancel"`).
+
+**Exact copy (locked).**
+
+- Screen 1 (title): eyebrow `Animin — why small wins` · headline `Small is a feature.` · subcopy `Not a limitation.`
+- Screen 2 (three panels, arriving one by one): `The browser is the engine` — `CSS and WAAPI do the moving. JS only configures.` · `Config is data` — `One JSON shape, from JS, HTML, or an AI agent.` · `Size is a feature` — `5,120 bytes, enforced by a test. Every byte earns its place.`
+- Screen 3 (closing): big number `5 kB` (emphasis: `pulse` + `heartbeat` on reveal) · headline `The smallest big animation library.` · subcopy `npm i @samirdamle/animin`
+
+**Timeline (one serial sequence per screen; screens are steps of a parent sequence):**
+
+```json
+{ "mode": "serial", "steps": [
+  { "target": "#deck-s1 .eyebrow", "config": { "preset": "fade", "duration": 500 } },
+  { "target": "#deck-s1 .headline", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#deck-s1 .subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 120 } },
+  { "target": "#deck-s2 .panel", "config": { "preset": "fade-up", "duration": 600, "stagger": { "gap": 150 } } },
+  { "target": "#deck-s3 .bignum", "config": { "preset": "zoom-in", "duration": 600 } },
+  { "target": "#deck-s3 .bignum", "config": { "preset": "heartbeat", "duration": 700, "delay": 100 } },
+  { "target": "#deck-s3 .headline", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#deck-s3 .subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 120 } },
+  { "target": "#deck-s3", "config": { "preset": "wipe-in", "duration": 500 } }
+]}
+```
+
+Note: the `wipe-in` on `#deck-s3` is the screen transition itself (the closing screen wipes in over screen 2); the deck's screen advance is manual, so the sequence is driven step-by-step with `trigger: { "type": "manual" }` on each screen's steps — the player is the visitor's click, not a clock.
+
+**Depends on:** library steps 2–6 (schema through triggers) + step 9 (presets). This scene is Animin-driven, Walkdown-inspired, not Walkdown itself (§11 Q4).
+
+### 4.3 Scene C — Explainer: "draw the diagram" (Confusion Matrix)
+
+**Layout.** Left: an SVG 2×2 confusion matrix (480 × 360 viewBox) with grid lines, row/column labels, and four cell labels. Right: a caption column where one caption at a time is visible, in step with the build. Play/pause/restart controls under the diagram.
+
+**Exact copy (locked).** The diagram labels are verbatim: rows `Actual: Yes` / `Actual: No`, columns `Predicted: Yes` / `Predicted: No`, cells `True Positive` / `False Negative` / `False Positive` / `True Negative`. Captions:
+
+1. `A confusion matrix sorts every prediction into one of four boxes.`
+2. `True Positive — the model said yes, and it was yes. The good kind of right.`
+3. `False Negative — the model said no, and it was yes. The miss that hurts most.`
+4. `False Positive — the model said yes, and it was no. A false alarm.`
+5. `True Negative — the model said no, and it was no. Quietly correct.`
+6. `Four boxes. Every classifier you will ever meet, graded the same way.`
+
+**Timeline (serial, `draw-in` + `assemble` + caption reveals):**
+
+```json
+{ "mode": "serial", "steps": [
+  { "target": "#cm-grid path", "config": { "preset": "draw-in", "duration": 1200, "stagger": { "gap": 120 } } },
+  { "target": "#cm-labels", "config": { "preset": "assemble", "duration": 600 } },
+  { "target": "#cm-cap-1", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#cm-cell-tp", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-2", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#cm-cell-fn", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-3", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#cm-cell-fp", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-4", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#cm-cell-tn", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-5", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#cm-cap-6", "config": { "preset": "fade-up", "duration": 600 } }
+]}
+```
+
+Captions cross-fade: each caption's `fade-up` is preceded by the previous caption's `fade-out` (`mode: "out"`, 400 ms) — the sequence shows one caption at a time. Cell `pulse` highlights the box the current caption is about. Grid lines are `SVGGeometryElement` paths, so `draw-in` applies (library §11); the group labels use `assemble`.
+
+**Depends on:** library steps 2–7 (schema through SVG handling) + step 9 (presets). This is the hardest SVG case on the page, deliberately: if `draw-in` + `assemble` work here, they work anywhere.
+
+### 4.4 Scene D — Story: "tell it in pictures"
+
+**Layout.** Three chapters, full-width within the page (max width 960 px). Each chapter: a full-bleed image (16:9, `ken-burns` drift), a chapter title wiping in, a caption fading up on scroll (in-view trigger, threshold 0.2, `once: true`).
+
+**Exact copy (locked).** A journey narrative — a day in a city:
+
+- Chapter 1 — title `Morning — the city wakes` · caption `The first light finds the river before the streets do.`
+- Chapter 2 — title `Midday — the work` · caption `By noon the city is all motion: hands, wheels, windows, weather.`
+- Chapter 3 — title `Evening — the return` · caption `The light goes gold, the streets slow down, and the day files itself away.`
+
+**Images [Proposal].** `picsum.photos` with fixed IDs (deterministic URLs, free to use, no generation cost, no licensing): chapter 1 `https://picsum.photos/id/1015/1200/675`, chapter 2 `https://picsum.photos/id/1016/1200/675`, chapter 3 `https://picsum.photos/id/1018/1200/675`. The builder must verify each URL returns 200 and swaps the ID if any 404s — the IDs are a proposal, not a guarantee. Images load lazily (`loading="lazy"`, excluded from the first-load budget, §10.2); if an image fails to load, the chapter still renders on a coloured panel and the `ken-burns` treatment applies to the panel — a missing photo never breaks the scene.
+
+**Timeline per chapter (attribute surface — declarative markup, not JS):**
+
+```html
+<figure data-animin="ken-burns" data-animin-duration="12000"
+        data-animin-trigger="in-view" data-animin-once="true">
+  <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn" loading="lazy">
+  <figcaption data-animin="fade-up" data-animin-trigger="in-view">…</figcaption>
+</figure>
+<h3 data-animin="wipe-in" data-animin-trigger="in-view">Morning — the city wakes</h3>
+```
+
+**Depends on:** library steps 2–10 (schema through attribute surfaces) — this scene is the attribute-surface showcase: its motion is declared in markup, and `animin.scan()` wires it.
+
+### 4.5 Scene E — The 60-second explainer: "how Animin works"
+
+**Layout.** A player above a stage. Stage: an SVG diagram of three nodes — `Config` (a JSON document), `Compiler` (an arrow), `Browser` (a window) — with a caption line beneath. Player: play / pause / restart, progress bar, chapter markers (5 chapters).
+
+**Chapters and captions (locked; total 60 s, computed from steps):**
+
+| # | Chapter | Time | Caption | Motion |
+|---|---|---|---|---|
+| 1 | The config | 0–10 s | `Everything starts as data. One JSON object says what moves, how, and when.` | `fade-up` on the Config node + caption |
+| 2 | The compiler | 10–25 s | `The compiler turns that config into native animation work — keyframes, variables, timing.` | `draw-in` on the arrow path; `assemble` on compiler labels |
+| 3 | The browser moves | 25–40 s | `Then it steps aside. CSS and the Web Animations API do the moving — no ticker, no per-frame JS.` | The Browser node `zoom-in`; a sample element loops `float` |
+| 4 | The diagram builds | 40–52 s | `The same engine draws diagrams, assembles groups, and staggers a hundred targets.` | `assemble` over the diagram children; `fade-up` captions |
+| 5 | The payoff | 52–60 s | `One tiny core. Every animation. Five kilobytes.` | Headline `fade-up`; size badge `pulse` once |
+
+**Timeline (serial, `at` offsets pin chapters; total computed = 60,000 ms):** chapter steps use `at` (0, 10000, 25000, 40000, 52000) with durations that sum to the chapter lengths above; every step is an `AnimationConfig` or nested `SequenceConfig` per library §3.3. The player seeks by chapter (§6.3). Captions are the voiceover stand-in in v0.1 (§2); a real voiceover track is a later addition (§11 Q7), not a v0.1 promise.
+
+**Depends on:** library steps 2–10 + the §14.6 acceptance test. This act *is* the acceptance test, played in public.
+
+### 4.6 Scene F — UI micro-interactions: "the small stuff, done right"
+
+**Layout.** A row of realistic controls in one panel: two buttons, a card, a toggle, a toast demo (button triggers the toast), a loading spinner. Each control is labelled with its two-line config.
+
+**Exact behaviours (locked).**
+
+- Primary button: hover lifts (`translate` y −2, 200 ms, `smooth`) and reverses on leave; press scales to 0.98 while held. Config: `{ "preset": "fade-up", "distance": 2, "duration": 200, "trigger": { "type": "hover" } }` — distance 2 px, not 24: micro-interactions use micro-distances.
+- Card: hover rises (`translate` y −4 + shadow via CSS colour change only, 200 ms) and settles on leave.
+- Toggle: the knob slides (`translate` x, 200 ms) on click; state is a real `aria-pressed` toggle, not a visual fake.
+- Toast: triggered by a button; enters with `fade-down` (400 ms), exits with `rise-out` (`mode: "out"`, 400 ms) after 3 s or on dismiss. Second trigger while the toast is showing uses `interrupt: "finish"` (the showing toast finishes, then the new one enters) — the two interrupt modes are demonstrated side by side with a toggle: `cancel` vs `finish`.
+- Spinner: `spin`, 1000 ms, `linear`, infinite — the one place a loop is honest, because the motion *is* the content (library §12 `reducedMotion: "off"` is *not* used here; under reduced motion the spinner renders statically, per the §12 default).
+
+**Depends on:** library steps 2–6 (schema through triggers) + step 9 (presets). Micro-distances and micro-durations are the point: the scene proves the library is precise at 200 ms, not only at 600 ms.
+
+## 5. Styling system
+
+### 5.1 Design tokens [Proposal — accent decided by the contrast computation below]
+
+Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light) and `[data-theme="dark"]`. All demo CSS uses tokens, never raw values. The library's own `--an-*` variables are separate and untouched.
+
+| Token | Light | Dark |
+|---|---|---|
+| `--dm-paper` (page background) | `#FAFAF7` | `#18181C` |
+| `--dm-panel` (cards, scenes) | `#FFFFFF` | `#202024` |
+| `--dm-ink` (primary text) | `#1B1B18` | `#F5F5F0` |
+| `--dm-ink-muted` (secondary text) | `#5C5C57` | `#9A9AA0` |
+| `--dm-line` (borders, dividers) | `#E6E4DC` | `#333338` |
+| `--dm-accent` | `#5B5BD6` | `#8B8BF0` (lightened — see below) |
+| `--dm-accent-ink` (text on accent) | `#FFFFFF` | `#18181C` |
+| `--dm-code-bg` | `#F0EEE6` | `#26262B` |
+| `--dm-radius` | `24px` (panels) / `12px` (cards) / `999px` (pills, buttons) |
+| `--dm-space` | `8px` base unit; section padding `clamp(48px, 8vw, 96px)` vertical |
+| `--dm-max` | `1080px` content max-width (the page is a reading experience, not full-bleed — contrast with Walkdown's full-width presenter rule, which does not apply here) |
+
+**Accent decision — computed, not claimed.** WCAG contrast ratios were computed from the hex values (relative-luminance formula, WCAG 2.1):
+
+| Pair | Ratio | Verdict |
+|---|---|---|
+| Iris `#5B5BD6` on paper `#FAFAF7` | **5.13:1** | Passes AA for normal text (4.5:1) and AAA for large text |
+| Iris `#5B5BD6` on white panel `#FFFFFF` | **5.37:1** | Passes AA |
+| Ink `#1B1B18` on paper `#FAFAF7` | **16.51:1** | AAA |
+| Muted `#5C5C57` on paper `#FAFAF7` | **6.43:1** | Passes AA |
+| Iris `#5B5BD6` on dark bg `#18181C` | **3.30:1** | **Fails AA for normal text** — iris cannot be the dark-theme accent as-is |
+| Lightened iris `#8B8BF0` on dark bg `#18181C` | **5.94:1** | Passes AA |
+| Lightened iris `#8B8BF0` on dark panel `#202024` | **5.45:1** | Passes AA |
+| Muted `#9A9AA0` on dark bg `#18181C` | **6.33:1** | Passes AA |
+
+**Decision: iris violet `#5B5BD6` is the accent — it passes AA on the light theme, so the strategy's proposal stands.** The dark theme uses the lightened `#8B8BF0` (same hue family, lifted until it passes AA on both dark surfaces). **The strategy's fallback is rejected for text: warm coral `#E85D3D` on paper computes to 3.31:1 — it fails AA for normal text** (it only passes the 3:1 large-text threshold). Coral may be used for large display text or non-text decoration only, never for body text, links, or buttons. If Samir prefers coral anyway, the spec must be amended to restrict it to large text and the button/ink colours reworked — the default stays iris.
+
+### 5.2 Type scale [Proposal]
+
+- **Display:** Fraunces, `clamp(44px, 8vw, 88px)`, weight 600, line-height 1.05, letter-spacing −0.02em. Hero headline only.
+- **Section headings:** Fraunces, `clamp(28px, 4vw, 40px)`, weight 600, line-height 1.1.
+- **Body:** Inter, `17px`, line-height 1.6. **Minimum body size 16 px** — nothing on the page renders below 16 px (small labels are 14 px only for `aria`-adjacent captions, never for reading copy; the 12 px floor from Walkdown does not apply to a reading page).
+- **Code/config:** `ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace`, `14px`, line-height 1.55.
+- **Fonts:** Google Fonts (Fraunces 600; Inter 400, 600) with `display=swap`, system fallback (`Georgia, serif` for display; system-ui for body). If fonts fail to load, the page is fully usable on fallbacks — no layout shift dependency: `font-display: swap` plus matching fallback metrics via `size-adjust` is out of scope for v0.1; a small shift on first load is accepted and documented.
+
+### 5.3 Themes
+
+- Default theme follows the OS (`prefers-color-scheme`); a theme toggle in the header switches light/dark and persists in `localStorage` (`animin-demo-theme`). The toggle is a plain `<button>` with `aria-pressed`.
+- The theme switch itself is instantaneous (no transition on theme change — a theme fade would fight the library's own motion story and is explicitly not an Animin effect).
+- The library's CSS-variable story is demonstrated, not just claimed: the accent token is a CSS variable, and the reduced-motion toggle (§6.5) is a CSS-variable-driven state change.
+
+### 5.4 Chrome
+
+- **Header (sticky, minimal):** wordmark `Animin` (Fraunces, accent dot) · anchor links (Hero, Gallery, Scenes, Playground, Explainer, Proof) · size badge · theme toggle · reduced-motion toggle. Height 64 px, backdrop blur, 1 px bottom border. On phones the anchor links collapse into a horizontal scroll row (no hamburger — six short links fit).
+- **Size badge:** `core — <n> B gzipped` where `<n>` is injected at build time (§7.3). Same value in the hero and the header; the two are rendered from one injected constant, so they cannot disagree.
+- **Copy buttons:** every config block and the install command has one (§6.4).
+- **Footer:** one line: `Animin v0.1.0 — MIT · Built with Animin · <GitHub link>`. No newsletter, no tracking notice (there is no tracking).
+
+### 5.5 Responsive behaviour (phone first — Samir reviews on his phone)
+
+- Base layout is single-column; breakpoints at 720 px and 1100 px only. No other breakpoints — two is enough for a reading page.
+- Hero stacks (copy above, card + image below) under 720 px; side-by-side above.
+- Gallery: 1 / 2 / 3 columns at <720 / ≥720 / ≥1100 px.
+- Playground: editor above preview under 720 px; side-by-side above.
+- Scene frames keep 16:9 where the scene needs it (deck, explainer stage); the story images are 16:9 at all widths.
+- Touch targets ≥ 44 px (all buttons, toggles, chapter markers). No hover-only information: every hover effect has a focus equivalent (library `focus` trigger), and every gallery card is fully operable by keyboard (button + toggle are native controls).
+- Type uses `clamp()` everywhere (§5.2) — no fixed px sizes above the base scale. Horizontal scrolling is a bug: the page must not scroll sideways at 360 px width.
+- The demo is tested at 390 × 844 (Samir's iPhone) as the primary viewport, then at 1280 × 800 desktop.
+
+## 6. Interactive elements
+
+### 6.1 Preset gallery mechanics
+
+- Cards are rendered from `presets.json` (library §8.6, §14.2) at build time — the demo build script generates the gallery markup from the same data file, so a preset added to the library appears in the gallery with no demo edit. Each card's sample element, config `<pre>`, Play button, and (where applicable) in/out toggle are generated from the same record.
+- Play: calls `animin(sampleEl, config)`; replay cancels the running animation first (`interrupt: "cancel"` default). The in/out toggle replays with `mode` flipped (library §3.1 Rule M) and updates the shown config to match — the config shown is always the config that last ran.
+- Cards are independent: playing one never cancels another (each card owns its instance; there is no shared timeline across cards).
+
+### 6.2 Playground
+
+- Editor: a `<textarea>` prefilled with `{ "preset": "fade-up", "duration": 600, "distance": 32 }`. "Run" validates with `animin.validate()` (library §9.3) and, if valid, runs the config on the preview element. If invalid, the error renders in the library §3.4 format — `AniminError: <field>: <problem>. <fix>.` — in a red-tinted error block (accent-free: `#B3261E` on light — 6.25:1 on paper, 5.63:1 on code bg, both AA, computed; `#FFB4A8` on dark — 10.41:1 on dark bg, 8.85:1 on dark code bg, both AA, computed) naming the field and the fix. The preview element does not move on an invalid run; the previous valid state stays visible.
+- "Copy JSON" copies the editor contents as-is. "Copy attributes" copies the equivalent `data-animin-*` markup, generated by the same field mapping as library §10.2. Both use §6.4.
+- The preview element is a card with a headline (`Preview headline`) and a line of body text (`This is what your config does.`), so entrances, exits, emphasis, and loops are all legible on it. A "Reset preview" button restores the preview to its pre-animation state (`cancel()`).
+
+### 6.3 Timeline player (Act 5)
+
+- Controls: Play, Pause, Restart — wired to the `Timeline` object (library §9.2). Progress bar: the demo polls with `requestAnimationFrame` (demo-only code — the library never runs a ticker, library §9.4; the demo is allowed its own rAF for the player UI) and computes progress from **elapsed wall-clock time since play** (a `performance.now()` timestamp taken at play, accumulated across pauses) against `timeline.totalDuration`, updating a `<progress>`-style bar plus a `mm:ss / 1:00` readout. It does NOT read any single animation's `currentTime` — in a serial sequence that measures only the current step, not the timeline.
+- Chapter markers: five buttons under the bar, labelled with the chapter names (§4.5). Clicking a marker seeks: `timeline.finish()` through all steps before the chapter, then `play()` from the chapter's first step (the Timeline has no seek — finish-then-play is the locked mechanism, stated here so nobody invents a seek API in the demo).
+- Pause freezes at the current position; Restart cancels and plays from 0. When the timeline finishes, the Play button becomes "Replay".
+- Keyboard: Space toggles play/pause when the player is focused; Left/Right arrows jump one chapter back/forward.
+
+### 6.4 Copy buttons
+
+- One helper, `copyText(text, button)`, used everywhere. Primary path: `navigator.clipboard.writeText`. Fallback (non-secure contexts): a temporary `<textarea>` + `document.execCommand("copy")`. Feedback: the button label changes to `Copied ✓` for 1.5 s, then reverts; `aria-live="polite"` announces it. A failed copy shows `Copy failed — select and copy manually` (never silent).
+- The install command (`npm install @samirdamle/animin`), every gallery config, every scene config, and both playground forms all copy with this helper — no second implementation.
+
+### 6.5 Reduced-motion toggle
+
+- A header toggle (`aria-pressed`, label `Reduce motion`). Default state follows the OS (`matchMedia("(prefers-reduced-motion: reduce)")`); the toggle overrides it and persists in `localStorage` (`animin-demo-motion`).
+- Semantics (locked): when on, the demo passes `reducedMotion: "instant"` to every `animin()` / `sequence()` call it makes (library §12), and adds `data-motion="reduced"` to `<html>` so CSS-path gallery cards skip their animation and render their end state. When off, the demo passes nothing (library default `auto`) and removes the attribute. The toggle affects the *next* run of each animation, not a running one (library §9.4 — the preference is read per run).
+- The Act 6 reduced-motion panel (§3.6) shows the same animation twice — toggle off vs on — so the degradation is inspectable without touching the header toggle.
+
+## 7. Tech + build
+
+### 7.1 Directory layout [Decided]
+
+```text
+demo/
+  index.html            # the page: six acts, content, chrome (no inline JS)
+  src/
+    main.ts             # entry: wires chrome, gallery, playground, player, scenes
+    tokens.css          # design tokens (§5.1)
+    styles.css          # layout + components; ZERO @keyframes rules (§2)
+    chrome.ts           # header, theme toggle, motion toggle, size badge, copy helper
+    gallery.ts          # renders cards from presets.json; play + in/out toggle
+    playground.ts       # editor, validate, run, copy JSON/attributes
+    player.ts           # timeline player (§6.3)
+    scenes/
+      hero.ts           # Act 3 scene A timeline + wiring
+      presentation.ts   # scene B (deck)
+      explainer.ts      # scene C (Confusion Matrix)
+      story.ts          # scene D (chapters, attribute surface)
+      ui.ts             # scene F (micro-interactions)
+  assets/               # reserved; v0.1 ships no local assets (story images are remote, §4.4)
+```
+
+`demo/src/scenes/` has no `explainer-60s.ts` — the Act 5 player lives in `player.ts` with its timeline data in `demo/src/scenes/explainer60.ts`. Naming is exact: scene modules are named for what they are, not numbered.
+
+### 7.2 Build wiring [Decided]
+
+- The demo consumes the library exactly as a user would: `demo/src/*.ts` imports `@samirdamle/animin` **by name**, resolved through the package's own exports map (self-reference — Node and esbuild both resolve it). The Pages/CI build therefore runs `pnpm build` (library → `dist/`) **before** `pnpm build:demo`. A demo that imports `../src/` directly is forbidden — it would hide packaging bugs from the very page meant to prove the package works.
+- `scripts/build-demo.mjs` (esbuild): entry `demo/src/main.ts` → `_site/demo.js` (bundled + minified, ESM); entry `demo/src/styles.css` (+ `tokens.css` imported from it) → `_site/demo.css` (minified). `demo/index.html` is copied to `_site/index.html` with two build-time replacements (string substitution, no templating engine): `{{ANIMIN_SIZE}}` → the measured core gzipped bytes (§7.3) and `{{ANIMIN_VERSION}}` → the package version from `package.json`.
+- `package.json` scripts (added by P1): `"build:demo": "pnpm build && node scripts/build-demo.mjs"`, `"demo:size": "node scripts/demo-size.mjs"`, `"dev:demo": "node scripts/build-demo.mjs --watch"` (esbuild watch + serve on localhost; the dev server serves `_site/` — same files as production, so dev and prod cannot drift).
+- Gallery generation: `scripts/build-demo.mjs` reads `presets.json` (generated by the library build, library §14.2) and renders the gallery cards into `_site/index.html` at the `{{GALLERY}}` placeholder. If `presets.json` is missing or stale, the build fails — a gallery that silently renders nothing is worse than a failed build.
+
+### 7.3 Size badge (injection, not hardcoding)
+
+- `scripts/build-demo.mjs` runs `gzip -9 -c dist/animin.min.js | wc -c` (the library §13 measurement, verbatim) and injects the number into both badge locations via the `{{ANIMIN_SIZE}}` replacement (§7.2). The badge text is `core — <n> B gzipped`. The injected number is the same one `pnpm size` prints; the two are produced by the same measurement, so they cannot disagree. A stale badge is a bug (library §13 standing rule) — the badge is never typed by hand, so it cannot go stale.
+
+### 7.4 The no-keyframes rule (enforced)
+
+- CI runs `grep -r "@keyframes" demo/src/` (and on `_site/demo.css`) and fails the build if it matches. The rule covers the demo's own stylesheets only — the library's *generated* `@keyframes` (emitted at runtime by the compiler, library §4.3) are the mechanism under test and are unaffected. The grep runs as a step in `ci.yml`, not as a separate workflow.
+
+### 7.5 What ships in the demo bundle vs the library bundle
+
+| Bundle | Contents | Budget (§10.2) |
+|---|---|---|
+| Library `dist/animin.min.js` | Core only (§13) | ≤ 5,120 B gzipped |
+| Demo `_site/demo.js` | Demo wiring + the library (bundled from `dist/` by self-reference) + gallery/playground/player/scene code | ≤ 100 kB gzipped (proposal, §10.2) |
+| Demo `_site/demo.css` | Tokens + layout + components | Included in the 100 kB demo figure (JS + CSS combined) |
+| Fonts (Google Fonts, latin subsets, woff2) | Fraunces 600, Inter 400/600 | ≤ 80 kB (proposal, §10.2) |
+| Story images (remote, lazy) | 3 × picsum 1200×675 | ≤ 150 kB each; excluded from first-load budget |
+
+No framework, no tracking script, no third-party JS of any kind. The only third-party requests on first load are the Google Fonts stylesheets + font files.
+
+## 8. Deployment
+
+### 8.1 Workflow [Decided] — split build + deploy jobs
+
+File: `.github/workflows/pages.yml`. The split is the point — it is the Walkdown lesson (2026-12-01), stated here as a requirement, not a preference: **a single-job workflow (build + upload + deploy in one job) can never be re-run**, because re-running it re-executes the upload and leaves two `github-pages` artifacts, which the `deploy-pages` step refuses. Splitting the jobs means a failed deploy can be re-run on its own: the deploy job reuses the artifact the build job already uploaded. A single-job `pages.yml` is rejected at review, even if it works the first time.
+
+```yaml
+name: Deploy demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]        # release branch only — merges to develop do NOT deploy
+  workflow_dispatch:        # manual re-deploy / recovery without a push
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false   # a deploy in flight is never cancelled by a newer push
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Node + pnpm setup: reuse the exact steps from .github/workflows/ci.yml
+      # (same Node 20, same pnpm version) — do not invent a second setup.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build        # library -> dist/
+      - run: pnpm build:demo   # demo -> _site/ (includes size injection, §7.3)
+      - run: pnpm demo:size    # fails the build over the §10.2 budget
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+```
+
+- **Trigger: push to `main` only, plus `workflow_dispatch`.** No `develop` trigger, no PR trigger, no `pull_request` trigger — the demo deploys when `develop` merges into `main`, and only then. `workflow_dispatch` exists for recovery (re-deploy the same commit after a Pages outage) and for Samir's manual deploys.
+- **Environment:** `github-pages` (the Pages environment, which allows `main` only — the deploy form must name `main` explicitly; the same constraint Walkdown hit).
+- **Artifact:** one `github-pages` artifact, uploaded once by the build job from `_site/`. The deploy job never builds, uploads, or touches source — it only deploys.
+- **Re-run behaviour (locked):** re-running the *deploy* job reuses the uploaded artifact. Re-running the *whole workflow* re-runs build (new artifact, replacing the old one — exactly one artifact exists at a time, because the upload step runs once per workflow run). This is what makes re-runs safe, and it is the reason for the split.
+
+### 8.2 URL and verification
+
+- **URL [Decided]: `https://samirdamle.github.io/animin/`** — the repo's Pages site root. The demo is the site for this repo.
+- Verification after the first deploy: fetch the URL and check (a) HTTP 200, (b) the size badge shows a number, (c) the hero animates, (d) the gallery has 25 cards. This is a manual check by Samir's eye on the live URL (the deploy cannot be verified from jsdom). A deploy that returns 200 but renders a blank page is a failed deploy.
+- The demo must work served from the `/animin/` subpath: all asset references are relative (`./demo.js`, `./demo.css`), never root-absolute (`/demo.js` would 404 under the subpath). CI checks this by grepping the built `_site/index.html` for `src="/` and `href="/` — any match fails the build.
+
+## 9. Phase plan P1–P5
+
+Each phase is one or more issues → branches → PRs to `develop` (SOP). A phase does not start until its entry criteria hold; it is not done until its exit criteria hold. P1 can start in parallel with library step 2; P2–P5 track the library steps.
+
+| Phase | Work | Entry (must be true to start) | Exit (done looks like) | Depends on (library §18) |
+|---|---|---|---|---|
+| **P1 — Pages infra** | `pages.yml` (split jobs, §8.1), `scripts/build-demo.mjs` skeleton (builds an empty shell page to `_site/`), `pnpm build:demo` + `pnpm demo:size` scripts, subpath grep check | Scaffold merged (step 1, done) | A push to `main` deploys a shell page at the URL; re-running the deploy job works; `pnpm build:demo` passes in CI | Step 1 (done) |
+| **P2 — Shell + styling system** | `tokens.css` + `styles.css` (all tokens §5.1, type scale §5.2, themes §5.3, chrome §5.4, responsive §5.5), header, footer, the six act shells with headings and copy (no motion yet — acts render statically), size-badge injection (§7.3) | Steps 2–5 merged (schema, compiler, primitives, composition) | The page reads correctly at 390 px and 1280 px with JS disabled for motion (static content legible); theme + motion toggles work; badge shows a real number | Steps 2–5 |
+| **P3 — Gallery + playground** | Gallery generation from `presets.json` (§6.1), playground (§6.2), copy helper (§6.4), in/out toggles, error rendering | Steps 6–9 merged (triggers, SVG, reduced motion, presets) | All 25 cards play + copy; playground runs valid configs and shows §3.4 errors for invalid ones; attribute form matches the JS config | Steps 6–9 |
+| **P4 — Use-case scenes** | Scenes A, B, C, D, F (§4.1–4.4, §4.6) — declarative where the scene calls for it (story uses attributes; hero/presentation use JS) | Step 10 merged (attribute + CSS surfaces) | Each scene replays, shows its config, and advances (deck) / triggers (in-view) as specified; story images verified loading | Step 10 |
+| **P5 — Explainer + polish** | Act 5 player + 60 s timeline (§4.5), Act 6 proof panels, comparison table (measured), demo size report in CI, reduced-motion panel, final eye pass | Step 11 (demo page) is this phase; step 12 (docs + measurement) supplies the comparison numbers | The 60 s explainer plays end-to-end; the page meets the §10.2 budget; Samir's eye test passes on phone + desktop | Steps 11–12 |
+
+**Phase discipline.** A phase that needs a library capability that has not landed yet waits — it does not hand-write the motion (§2). If a phase is blocked, the blocker is filed as a library issue, not worked around in the demo. The demo's `demo/` directory is never a place where library code is written by accident: `demo/src/` imports the library, it never re-implements it.
+
+## 10. Testing + acceptance
+
+### 10.1 What is pinned by tests (vitest + jsdom)
+
+- **Demo helpers:** gallery generation (every `presets.json` record renders a card with the right name, family, config, and toggle visibility); playground validation mapping (an invalid config renders the §3.4 error string with field + fix; a valid config runs); the copy-attributes generator (config → `data-animin-*` markup matches the library §10.2 mapping field-for-field); player progress math (chapter boundaries from computed step durations; jump = finish-then-play, §6.3).
+- **Build checks in CI (not unit tests — build steps that fail the PR):** `pnpm build:demo` passes; the no-`@keyframes` grep (§7.4) finds nothing; the subpath grep (§8.2) finds no root-absolute asset references; `pnpm demo:size` passes (§10.2); the gallery renders 25 cards (the build fails if the count is not 25 — the count is asserted from `presets.json`, not hardcoded in the test).
+- **Equivalence (demo-level, mirroring library §10.2):** every scene that exists in both spellings (story scene: attribute markup vs the same config as JSON) compiles to the identical keyframe set and name. A drift is a bug.
+
+### 10.2 Performance budget for the demo page [Proposal]
+
+The page that proves the smallest animation library must itself be light. Numbers are proposals with rationale — they are enforced by `pnpm demo:size` (build-time report) and CI, and raising them needs a spec amendment, never a quiet edit.
+
+| Item | Budget | Rationale |
+|---|---|---|
+| Demo JS + CSS (`_site/demo.js` + `_site/demo.css`, gzipped) | ≤ **100 kB** | The demo wiring is a thin layer over a ≤ 5,120 B core; 100 kB leaves ample room for gallery/playground/player/scene code while keeping the page fast on a phone. |
+| Fonts (woff2, latin subsets) | ≤ **80 kB** | Fraunces 600 + Inter 400/600, latin only. Subsetting is required — full font files would blow the budget alone. |
+| First-load transfer (gzipped, excluding lazy story images) | ≤ **250 kB** | Library + demo + CSS + fonts. At this size a 4G load stays near ~2 s; above it the demo's own weight contradicts its message. |
+| Each story image | ≤ **150 kB** (1200 × 675) | Picsum serves compressed JPEGs at this size; lazy-loaded, so outside the first-load budget. |
+| Total page weight incl. lazy images | No hard cap — but the build report prints it, and a PR that grows it by > 20% must carry a size note. | Images are content, not code; the discipline is visibility, not a cap. |
+
+`pnpm demo:size` prints the JS+CSS figure, the font figure (measured from the built HTML's font links — fetched at build time, cached in CI), and the first-load total. Fonts are fetched at build time for measurement only; the page itself loads them from Google Fonts at runtime.
+
+### 10.3 Acceptance — Samir's eye on the live demo
+
+jsdom pins wiring, not paint — a green suite never means "it looks right". The following are explicitly **not** pinned by tests and are Samir's eye checks on the live URL after a deploy to `main`:
+
+- Paint, smoothness, timing feel; whether each effect reads clearly at a glance.
+- Whether the hero feels elegant on his phone (390 × 844) and on desktop (1280 × 800).
+- SVG transform-origin rendering in the Confusion Matrix scene; whether `draw-in` reads as drawing, not wiping.
+- The 60-second explainer: does it hold attention for 60 seconds? Do the captions land on the motion?
+- The story scene: do the images and the slow `ken-burns` feel deliberate, or sleepy?
+- The reduced-motion toggle: does the degraded page still read as intentional?
+
+### 10.4 The §14.6 acceptance test (library spec)
+
+An agent that has only read the docs must be able to generate a 60-second animated explainer that plays correctly the first time. The demo makes this test public and repeatable: the Act 5 timeline JSON is published on the page (view-config), and the test is run by hand before v0.1 ships by asking an agent to generate an equivalent timeline from the docs alone and playing it in the playground. If the agent needs a human to fix its output, the docs (or the schema) are wrong, not the agent — and the demo spec, not just the library spec, is where that failure is recorded.
+
+## 11. Open questions
+
+Strategy §10 questions first (each with a recommendation — none left bare), then new ones found while drafting.
+
+- **Q1 — Accent + type: iris violet `#5B5BD6` + Fraunces/Inter? [Proposal: yes — decided by computation, §5.1.]** Iris passes AA on paper (5.13:1) and on white panels (5.37:1); the dark theme uses lightened `#8B8BF0` (5.94:1 on dark bg, 5.45:1 on dark panel). The coral fallback is rejected for text (3.31:1 — fails AA). Fraunces + Inter via Google Fonts with system fallbacks. If Samir prefers coral anyway, it is restricted to large display text and non-text decoration, and the spec must be amended.
+- **Q2 — URL at the Pages site root (`/animin/`)? [Proposal: yes — decided, §8.2.]** The demo is the site for this repo. Subpath-relative asset references are enforced by a CI grep.
+- **Q3 — Explainer reuses real content (Confusion Matrix / Santorini story)? [Proposal: yes — decided, §4.3 + §4.4.]** The explainer scene is the Confusion Matrix (Samir's own content, the hardest SVG case); the story scene is a city-day narrative with picsum photos. A Santorini image story is held as the v0.2 story content, not v0.1 — the shape is proven in v0.1, the content can swap.
+- **Q4 — Walkdown cross-over (a Walkdown deck animated by Animin)? [Proposal: yes, as the presentation scene — decided, §4.2.]** Animin-driven, Walkdown-inspired; Walkdown itself is not a dependency.
+- **Q5 — PR preview deployments? [Proposal: no for v0.1 — decided, §2 + §8.1.]** Main-only deploys; revisit after launch. A preview would need a second Pages environment or a bot, both out of scope for v0.1.
+- **Q6 — Story images: picsum with fixed IDs, or generated/curated photos? [Proposal: picsum, §4.4.]** Free, deterministic URLs, no generation cost, no licensing. The builder verifies each URL returns 200 and swaps IDs on failure; curated/generated photos are a v0.2 content swap, not a v0.1 blocker.
+- **Q7 — Voiceover for the 60-second explainer? [Proposal: timed captions only in v0.1, §4.5.]** A voiceover track (recorded or TTS) is a content asset with its own pipeline; captions prove the timing model now and the track can replace them without changing the timeline. If Samir wants a voice, it is a separate content issue, not a demo-spec change.
+- **Q8 — Performance budget (§10.2): 100 kB demo bundle / 250 kB first load — accept? [Proposal: yes.]** Rationale in the table. If the built demo cannot fit 100 kB, the answer is to cut demo code, not to raise the budget silently — raising it needs a spec amendment.
+- **Q9 — Should the demo include an interactive "compare" (same scene with/without Animin)? [Proposal: no in v0.1.]** The Act 6 determinism panel (same config twice, in sync) already proves the point cheaply. A with/without toggle is a nice v0.2 addition if the page feels like it needs one more proof.
+- **Q10 — Demo README: does `demo/` need its own README? [Proposal: yes, one short file.]** `demo/README.md`: how to run (`pnpm dev:demo`), how the build works, where the configs live, the no-keyframes rule. It is the first thing a contributor reads; the repo README links to it.
+
+## 12. Build order — issues-ready steps
+
+Each step is one issue → branch → code → PR to `develop` (SOP). Order matters: each step's tests must pass before the next starts. Steps D1–D8 map to phases P1–P5 (§9).
+
+1. **D1 — Pages infra (P1).** `pages.yml` (split jobs, §8.1), `scripts/build-demo.mjs` skeleton, `pnpm build:demo` / `pnpm demo:size` scripts, subpath grep. Exit: a shell page deploys from `main`; re-running the deploy job works.
+2. **D2 — Styling system (P2).** `tokens.css` + `styles.css`, themes, type scale, chrome (header, toggles, badge, footer), responsive shells for all six acts with final copy (no motion yet). Exit: page reads correctly at 390 px and 1280 px; badge shows a real number.
+3. **D3 — Chrome wiring (P2).** `chrome.ts`: theme toggle (+ persistence), motion toggle (+ persistence), copy helper (§6.4), size-badge injection (§7.3). Exit: toggles work and persist; copy works with fallback.
+4. **D4 — Gallery + playground (P3).** `gallery.ts` (generated from `presets.json`, §6.1), `playground.ts` (§6.2). Exit: 25 cards play + copy; playground runs valid configs and shows §3.4 errors.
+5. **D5 — Scenes A, B, F (P4).** `scenes/hero.ts`, `scenes/presentation.ts`, `scenes/ui.ts` (§4.1, §4.2, §4.6). Exit: each scene replays, shows its config, deck advances by click/keys.
+6. **D6 — Scenes C, D (P4).** `scenes/explainer.ts`, `scenes/story.ts` (§4.3, §4.4). Exit: matrix draws + assembles with captions in step; story images verified loading; attribute surface proven.
+7. **D7 — Explainer player + proof (P5).** `player.ts` + `scenes/explainer60.ts` (§4.5, §6.3), Act 6 proof panels (§3.6), comparison table (measured). Exit: the 60 s explainer plays end-to-end; §14.6 test run by hand.
+8. **D8 — Polish + launch (P5).** `demo/README.md` (Q10), `pnpm demo:size` enforcement in CI, full eye pass at 390 px and 1280 px, fix pass, merge `develop` → `main` (deploys the demo). Exit: live URL verified per §8.2; Samir's eye test passes.
