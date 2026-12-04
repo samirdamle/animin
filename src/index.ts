@@ -1,12 +1,11 @@
 // Animin — the most versatile, most powerful JS/CSS animation library,
 // with the smallest gzipped footprint.
 //
-// v0.1, step 6 (spec §18): triggers (§6) — the seven trigger types
-// wired into `animin()` / `sequence()` / `Timeline` via
-// `src/triggers.ts`. A config carrying a trigger no longer plays
-// immediately: `load` plays at once, `manual` only when the caller
-// starts it, and the other five fire on their condition. SVG handling
-// beyond play-time measurement (step 7), reduced motion (step 8), and
+// v0.1, step 7 (spec §18): SVG handling (§11) — transform-origin
+// normalisation, `draw-in` math, and `assemble` — in `src/playback.ts`.
+// A config carrying a trigger no longer plays immediately: `load`
+// plays at once, `manual` only when the caller starts it, and the
+// other five fire on their condition. Reduced motion (step 8) and
 // presets (step 9) land in later steps; what exists today is the
 // foundation they play through: the types, `validate()`, the error
 // class, the compiler (§4.3), the primitives table
