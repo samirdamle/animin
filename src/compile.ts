@@ -137,6 +137,22 @@ export function keyframeName(
   return `an-${fnv1aHex(canonicalJson({ keyframes, timing })).slice(0, 6)}`;
 }
 
+/**
+ * The OS reduced-motion preference, read at run time (§12, §9.4) —
+ * never at import time, so a mid-session OS toggle applies to the next
+ * animation. `matchMedia` is absent in non-browser runtimes (jsdom has
+ * none): no probe, no degradation. Exported for tests; the public
+ * surface stays minimal (§9).
+ */
+export function prefersReducedMotion(): boolean {
+  try {
+    if (typeof matchMedia !== "function") return false;
+    return matchMedia("(prefers-reduced-motion: reduce)").matches === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Preset-parameter substitution (the step-9 contract). A definition's
  * effect value that is a bare string naming a parameter — e.g. the
  * translate `y: "distance"` in `fade-up` — is replaced by the param's
@@ -467,8 +483,7 @@ export function compile(
     config.mode !== undefined &&
     config.mode !== natural;
 
-  const prims = effects.map((p) => primStops(p, inverted));
-  const keyframes = mergeStops(prims);
+  let prims = effects.map((p) => primStops(p, inverted));
 
   const timing: CompiledTiming = {
     duration: parseTime(config.duration) ?? defaultDuration(config),
@@ -480,6 +495,47 @@ export function compile(
     direction: config.direction ?? "normal",
     fill: config.fill ?? "both",
   };
+
+  // Reduced motion (§12): the compiler — not each preset — applies
+  // the degradation, so a custom effect and a built-in preset degrade
+  // identically. The preference is read per compile, i.e. per
+  // animation run (§9.4): a mid-session OS toggle applies to the next
+  // `animin()` / `sequence()` call. `off` ignores the preference
+  // entirely (discouraged — only for motion that *is* the content).
+  const rm = config.reducedMotion ?? "auto";
+  if (rm !== "off" && prefersReducedMotion()) {
+    if (rm === "instant") {
+      // Jump to the end state: [identity @ 0, end @ 1], duration 0.
+      // The identity stop keeps a trigger-gated animation in its
+      // natural state before it fires (fill backwards shows the first
+      // keyframe while paused); play() finishes the 0 ms run at once.
+      // Direction is forced `normal` and a `none` fill becomes
+      // `forwards`, or a reversed / unfilled run would land anywhere
+      // but the end state.
+      prims = prims.map((p) => ({
+        name: p.name,
+        stops: [
+          { offset: 0, value: PRIMITIVES[p.name].identity },
+          { offset: 1, value: valueAt(p.stops, 1) },
+        ],
+      }));
+      timing.duration = 0;
+      timing.iterations = 1;
+      timing.direction = "normal";
+      if (timing.fill === "none") timing.fill = "forwards";
+    } else {
+      // `auto` / `opacity`: only opacity survives, ≤ 200 ms, once.
+      // A loop renders its end state statically (one capped pass,
+      // held by the default `both` fill); an animation with no
+      // opacity primitive degrades to no keyframes at all — its end
+      // state is its natural state.
+      prims = prims.filter((p) => p.name === "opacity");
+      timing.duration = Math.min(timing.duration, 200);
+      timing.iterations = 1;
+    }
+  }
+
+  const keyframes = mergeStops(prims);
 
   const variables = buildVariables(prims, timing, params);
 
