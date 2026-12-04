@@ -531,6 +531,16 @@ export function clearCompileCache(): void {
 export function compile(
   config: AnimationConfig,
   resolvePreset?: ResolvePreset,
+  /**
+   * Force the reduced-motion degradation regardless of the OS
+   * preference (step 10): the scanner compiles each declarative
+   * animation a second time with the preference forced on, so the
+   * generated stylesheet can ship the degraded form under
+   * `@media (prefers-reduced-motion: reduce)` — a static `@keyframes`
+   * file cannot react to a mid-session toggle on its own. The WAAPI
+   * path never needs this: it re-reads the preference per run (§9.4).
+   */
+  forceReducedMotion = false,
 ): CompiledAnimation {
   const { effects, params, presetEasing, presetIterations, presetDirection, presetDuration } =
     resolveEffects(config, resolvePreset);
@@ -580,7 +590,7 @@ export function compile(
   // `animin()` / `sequence()` call. `off` ignores the preference
   // entirely (discouraged — only for motion that *is* the content).
   const rm = config.reducedMotion ?? "auto";
-  if (rm !== "off" && prefersReducedMotion()) {
+  if (rm !== "off" && (forceReducedMotion || prefersReducedMotion())) {
     if (rm === "instant") {
       // Jump to the end state: [identity @ 0, end @ 1], duration 0.
       // The identity stop keeps a trigger-gated animation in its
