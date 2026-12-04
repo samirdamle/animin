@@ -1,0 +1,196 @@
+// Animin — config schema types (spec §3, §9.5).
+//
+// One schema, three spellings (JS object, HTML attributes, JSON document).
+// The JS object is canonical. A config is always JSON-able: no functions,
+// no class instances, no DOM references inside the config itself.
+
+/** A CSS length: a number is pixels; a string is any CSS length. */
+export type Length = number | string;
+
+/** The seven primitives (spec §4). */
+export type PrimitiveName =
+  | "opacity"
+  | "translate"
+  | "scale"
+  | "rotate"
+  | "filter"
+  | "clip-path"
+  | "stroke-dashoffset";
+
+/** The ~25 v0.1 presets (spec §8). `(string & {})` keeps autocomplete for
+ *  the known names while still accepting registered custom names. */
+export type PresetName =
+  | "fade"
+  | "fade-up"
+  | "fade-down"
+  | "fade-left"
+  | "fade-right"
+  | "zoom-in"
+  | "blur-in"
+  | "wipe-in"
+  | "fade-out"
+  | "rise-out"
+  | "slide-out"
+  | "zoom-out"
+  | "blur-out"
+  | "wipe-out"
+  | "pulse"
+  | "shake"
+  | "bounce"
+  | "wiggle"
+  | "heartbeat"
+  | "float"
+  | "spin"
+  | "marquee"
+  | "ken-burns"
+  | "draw-in"
+  | "assemble"
+  | (string & {});
+
+/** The built-in easings (spec §7). Custom registered names are accepted
+ *  at runtime; the JSON Schema lists only the built-ins. */
+export type EasingName =
+  | "linear"
+  | "ease"
+  | "ease-in"
+  | "ease-out"
+  | "ease-in-out"
+  | "smooth"
+  | "overshoot"
+  | (string & {});
+
+export interface TranslateValue {
+  x?: Length;
+  y?: Length;
+}
+
+export interface ScaleValue {
+  x?: number;
+  y?: number;
+}
+
+export interface FilterValue {
+  blur?: Length;
+  brightness?: number;
+}
+
+/**
+ * Clip-path value. `from` / `to` are the inset strings themselves —
+ * the primitive's `from`/`to` fields carry them, so there is no nested
+ * `from` inside `from` (spec §4.1's `{ shape, from, to }` notation read
+ * as the from/to pair plus the shape constraint, not a nested object).
+ */
+export interface ClipPathValue {
+  shape: "inset";
+  from: string;
+  to: string;
+  direction?: "top" | "bottom" | "left" | "right";
+}
+
+export type PrimitiveValue =
+  | number
+  | string
+  | TranslateValue
+  | ScaleValue
+  | FilterValue
+  | ClipPathValue;
+
+export interface KeyframeEntry {
+  value: PrimitiveValue;
+  offset: number;
+}
+
+/** One primitive motion (spec §3.2). */
+export interface PrimitiveConfig {
+  name: PrimitiveName;
+  from?: PrimitiveValue;
+  to?: PrimitiveValue;
+  keyframes?: Array<PrimitiveValue | KeyframeEntry>;
+}
+
+/** Trigger config (spec §6). Only the params for the chosen `type` apply. */
+export interface TriggerConfig {
+  type: "load" | "in-view" | "hover" | "focus" | "click" | "event" | "manual";
+  threshold?: number;
+  rootMargin?: string;
+  once?: boolean;
+  reverse?: boolean;
+  name?: string;
+  target?: "self" | "document";
+}
+
+/** A single animation (spec §3.1). */
+export interface AnimationConfig {
+  preset?: PresetName;
+  effects?: PrimitiveConfig[];
+  duration?: number | string;
+  delay?: number | string;
+  easing?: EasingName | string;
+  iterations?: number | "infinite";
+  direction?: "normal" | "reverse" | "alternate" | "alternate-reverse";
+  fill?: "none" | "forwards" | "backwards" | "both";
+  trigger?: TriggerConfig;
+  /** Rule M: inverts the preset/effects at compile time (spec §3.1). */
+  mode?: "in" | "out";
+  interrupt?: "cancel" | "finish";
+  reducedMotion?: "auto" | "opacity" | "instant" | "off";
+  target?: string | string[];
+  /**
+   * Preset parameters (spec §3.1 Rule E): plain fields on the same object,
+   * e.g. `distance` for `fade-up`. Only the current preset's named
+   * parameters are allowed — anything else fails validation.
+   */
+  [param: string]: unknown;
+}
+
+export interface StaggerConfig {
+  gap?: number | string;
+  from?: "first" | "last" | "center" | "edges";
+}
+
+/** One step of a sequence (spec §3.3). */
+export interface Step {
+  target?: string | string[];
+  config: AnimationConfig | SequenceConfig;
+  at?: number | string;
+}
+
+/** A sequence / timeline config (spec §3.3). */
+export interface SequenceConfig {
+  steps: Step[];
+  mode?: "serial" | "parallel";
+  stagger?: StaggerConfig;
+  trigger?: TriggerConfig;
+}
+
+/** A preset definition — data, not code (spec §8, §9.5). Filled in step 9. */
+export interface PresetDefinition {
+  name: string;
+  effects: PrimitiveConfig[];
+  defaults: { duration: number; easing: EasingName; [param: string]: unknown };
+}
+
+export type AniminErrorCode =
+  | "ANIMIN_INVALID_CONFIG"
+  | "ANIMIN_UNKNOWN_PRESET"
+  | "ANIMIN_UNKNOWN_TARGET"
+  | "ANIMIN_UNSUPPORTED";
+
+/** One validation failure (spec §3.4). */
+export interface AniminErrorFields {
+  code: AniminErrorCode;
+  /** Dotted path, e.g. "steps[1].config.duration". */
+  field: string;
+  /** JSON-able rendering of the bad value. */
+  received: unknown;
+  /** What was expected, e.g. "a number of ms, 0–60000". */
+  expected: string;
+  /** The concrete correction, e.g. "Use duration: 600." */
+  fix: string;
+}
+
+/** The result of `validate()` — pure, never throws (spec §3.4). */
+export interface ValidationResult {
+  valid: boolean;
+  errors: import("./errors").AniminError[];
+}

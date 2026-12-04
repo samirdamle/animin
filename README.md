@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-70%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-4879%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -13,9 +13,10 @@ SVG elements, and images — from JS, HTML attributes, CSS, or plain JSON,
 so human authors and AI coding agents target the same vocabulary.
 
 **Status: v0.1 in development — not yet published to npm.** This repo
-currently holds the scaffold only (package, build, tests, size harness,
-CI). Library behaviour lands step by step per
-[`docs/prd/spec.md`](docs/prd/spec.md) §18.
+currently holds the scaffold plus step 2 (config schema + validation:
+`validate()`, `totalDuration()`, `AniminError`, the TypeScript types,
+and the generated JSON Schema). Library behaviour lands step by step
+per [`docs/prd/spec.md`](docs/prd/spec.md) §18.
 
 ## Install
 
@@ -34,12 +35,21 @@ import { animin } from "@samirdamle/animin";
 animin(".hero-title", { preset: "fade-up" });
 ```
 
-The API above is the v0.1 shape from the spec (§9) — it arrives with
-step 2 (config schema + validation). What works today is the scaffold
-entry point:
+The API above is the v0.1 shape from the spec (§9) — `animin()` itself
+arrives with the compiler in a later step. What works today is the
+config schema and validation:
 
 ```ts
-import { VERSION } from "@samirdamle/animin";
+import { validate, totalDuration, AniminError } from "@samirdamle/animin";
+
+const result = validate({ preset: "fade-up", duration: 800 });
+// { valid: true, errors: [] }
+
+const bad = validate({ preset: "fade-upp" });
+// { valid: false, errors: [AniminError: preset: ... Did you mean "fade-up"?] }
+
+totalDuration({ steps: [{ config: { preset: "fade-up" } }, { config: { preset: "fade-out" } }] });
+// 1000
 ```
 
 See the [product brief](docs/prd/product-brief.md) for the goal and the
@@ -50,7 +60,7 @@ build order.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 70 bytes gzipped** (minified 36 bytes), measured 2026-12-03
+- **Core: 4,879 bytes gzipped** (minified 11,967 bytes), measured 2026-12-04
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 10,240 bytes gzipped** (spec §13). The harness fails
   the build over budget; raising the budget is a spec change, never a
@@ -65,10 +75,12 @@ update — a stale size figure is a bug.
 ## Development
 
 ```sh
-pnpm install   # install dependencies
-pnpm build     # bundle + type declarations into dist/
-pnpm test      # vitest
-pnpm size      # rebuild + report the gzipped core size (fails over budget)
+pnpm install      # install dependencies
+pnpm build        # regenerate schema + bundle + type declarations into dist/
+pnpm test         # vitest
+pnpm size         # rebuild + report the gzipped core size (fails over budget)
+pnpm schema       # regenerate schema/animin.schema.json from src/types.ts
+pnpm schema:check # fail if the checked-in schema is stale (CI runs this)
 ```
 
 Requires Node ≥ 20 and pnpm 10 (pinned via `packageManager`).
