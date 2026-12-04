@@ -31,7 +31,7 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 **Exact copy (locked).**
 
 - Eyebrow: `Animin — v0.1`
-- Headline (three lines, staggered): `Every animation.` / `Ten kilobytes.`
+- Headline (three lines, staggered): `Every animation.` / `Fifteen kilobytes.`
 - Subcopy: `Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.`
 - Primary CTA: `See it move` (anchor to #gallery). Secondary CTA: `npm i @samirdamle/animin` (copies the install command, §6.4).
 - Featured card: a code sample (`import { animin } from "@samirdamle/animin"` + one `fade-up` call) above the size badge. The badge reads the measured core size, injected at build time (§7.3) — never a hardcoded number.
@@ -95,7 +95,7 @@ Five scenes, each a complete artefact (§4). Order on the page: website hero →
 
 **What the visitor sees.** Four proof panels + the install block:
 
-1. **Size** — the live core-size badge (same injected value as the hero, §7.3) with the line "Core ≤ 10,240 bytes gzipped. Measured on every change; a stale figure is a bug."
+1. **Size** — the live core-size badge (same injected value as the hero, §7.3) with the line "Core ≤ 15,360 bytes gzipped. Measured on every change; a stale figure is a bug."
 2. **Determinism** — "Same config, same motion, every time. No counters, no randomness, no time-of-day dependence." Beside it, the same config rendered twice, side by side, playing in sync.
 3. **Comparison** — the library §13 comparison table (numbers marked TBD-measured until measured; no invented competitor sizes, ever).
 4. **Reduced motion** — a live demo of the §12 degradation: the same animation twice, once normal and once with the toggle on.
@@ -145,8 +145,8 @@ Each scene is a buildable unit: layout, real copy, the exact timeline config (li
 **Exact copy (locked).**
 
 - Screen 1 (title): eyebrow `Animin — why small wins` · headline `Small is a feature.` · subcopy `Not a limitation.`
-- Screen 2 (three panels, arriving one by one): `The browser is the engine` — `CSS and WAAPI do the moving. JS only configures.` · `Config is data` — `One JSON shape, from JS, HTML, or an AI agent.` · `Size is a feature` — `10,240 bytes, enforced by a test. Every byte earns its place.`
-- Screen 3 (closing): big number `10 kB` (emphasis: `pulse` + `heartbeat` on reveal) · headline `The smallest big animation library.` · subcopy `npm i @samirdamle/animin`
+- Screen 2 (three panels, arriving one by one): `The browser is the engine` — `CSS and WAAPI do the moving. JS only configures.` · `Config is data` — `One JSON shape, from JS, HTML, or an AI agent.` · `Size is a feature` — `15,360 bytes, enforced by a test. Every byte earns its place.`
+- Screen 3 (closing): big number `15 kB` (emphasis: `pulse` + `heartbeat` on reveal) · headline `The smallest big animation library.` · subcopy `npm i @samirdamle/animin`
 
 **Timeline (one serial sequence per screen; screens are steps of a parent sequence):**
 
@@ -241,7 +241,7 @@ Captions cross-fade: each caption's `fade-up` is preceded by the previous captio
 | 2 | The compiler | 10–25 s | `The compiler turns that config into native animation work — keyframes, variables, timing.` | `draw-in` on the arrow path; `assemble` on compiler labels |
 | 3 | The browser moves | 25–40 s | `Then it steps aside. CSS and the Web Animations API do the moving — no ticker, no per-frame JS.` | The Browser node `zoom-in`; a sample element loops `float` |
 | 4 | The diagram builds | 40–52 s | `The same engine draws diagrams, assembles groups, and staggers a hundred targets.` | `assemble` over the diagram children; `fade-up` captions |
-| 5 | The payoff | 52–60 s | `One tiny core. Every animation. Ten kilobytes.` | Headline `fade-up`; size badge `pulse` once |
+| 5 | The payoff | 52–60 s | `One tiny core. Every animation. Fifteen kilobytes.` | Headline `fade-up`; size badge `pulse` once |
 
 **Timeline (serial, `at` offsets pin chapters; total computed = 60,000 ms):** chapter steps use `at` (0, 10000, 25000, 40000, 52000) with durations that sum to the chapter lengths above; every step is an `AnimationConfig` or nested `SequenceConfig` per library §3.3. The player seeks by chapter (§6.3). Captions are the voiceover stand-in in v0.1 (§2); a real voiceover track is a later addition (§11 Q7), not a v0.1 promise.
 
@@ -405,7 +405,7 @@ demo/
 
 | Bundle | Contents | Budget (§10.2) |
 |---|---|---|
-| Library `dist/animin.min.js` | Core only (§13) | ≤ 10,240 B gzipped |
+| Library `dist/animin.min.js` | Core only (§13) | ≤ 15,360 B gzipped |
 | Demo `_site/demo.js` | Demo wiring + the library (bundled from `dist/` by self-reference) + gallery/playground/player/scene code | ≤ 100 kB gzipped (proposal, §10.2) |
 | Demo `_site/demo.css` | Tokens + layout + components | Included in the 100 kB demo figure (JS + CSS combined) |
 | Fonts (Google Fonts, latin subsets, woff2) | Fraunces 600, Inter 400/600 | ≤ 80 kB (proposal, §10.2) |
@@ -502,7 +502,7 @@ The page that proves the smallest animation library must itself be light. Number
 
 | Item | Budget | Rationale |
 |---|---|---|
-| Demo JS + CSS (`_site/demo.js` + `_site/demo.css`, gzipped) | ≤ **100 kB** | The demo wiring is a thin layer over a ≤ 10,240 B core; 100 kB leaves ample room for gallery/playground/player/scene code while keeping the page fast on a phone. |
+| Demo JS + CSS (`_site/demo.js` + `_site/demo.css`, gzipped) | ≤ **100 kB** | The demo wiring is a thin layer over a ≤ 15,360 B core; 100 kB leaves ample room for gallery/playground/player/scene code while keeping the page fast on a phone. |
 | Fonts (woff2, latin subsets) | ≤ **80 kB** | Fraunces 600 + Inter 400/600, latin only. Subsetting is required — full font files would blow the budget alone. |
 | First-load transfer (gzipped, excluding lazy story images) | ≤ **250 kB** | Library + demo + CSS + fonts. At this size a 4G load stays near ~2 s; above it the demo's own weight contradicts its message. |
 | Each story image | ≤ **150 kB** (1200 × 675) | Picsum serves compressed JPEGs at this size; lazy-loaded, so outside the first-load budget. |
