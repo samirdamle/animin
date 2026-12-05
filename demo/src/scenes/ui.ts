@@ -1,15 +1,14 @@
 // Scene F — UI micro-interactions (demo spec §4.6).
 //
 // Precise at 200 ms, not only at 600 ms. The button lift and card rise
-// use explicit translate-only effects, NOT the fade-up preset — the
-// spec's §4.6 config spells `{ preset: "fade-up", distance: 2, ...,
-// trigger: { type: "hover" } }`, but a hover-triggered animation is
-// created paused at time 0 with fill "both", so the button would show
-// its from-state (opacity 0) at rest — invisible until hovered. The
+// use explicit translate-only effects, NOT the fade-up preset — a
+// hover-triggered animation is created paused at time 0 with fill
+// "both", so the button would show fade-up's from-state (opacity 0) at
+// rest — invisible until hovered. The spec §4.6 now spells the
+// translate-only config (amended to match this implementation). The
 // prose locks the MOTION (translate y −2, 200 ms, smooth, reverses on
-// leave); the config spelling is wrong for hover. The translate-only
-// effects have a from-state of y 0, so the controls sit naturally at
-// rest. Flagged in the PR body; the spec needs a §4.6 amendment.
+// leave); the translate-only effects have a from-state of y 0, so the
+// controls sit naturally at rest.
 //
 // Every hover lift also has a focus twin (§5.5: no hover-only
 // information): the same translate effect with `trigger: { type:

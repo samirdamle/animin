@@ -253,7 +253,7 @@ Captions cross-fade: each caption's `fade-up` is preceded by the previous captio
 
 **Exact behaviours (locked).**
 
-- Primary button: hover lifts (`translate` y −2, 200 ms, `smooth`) and reverses on leave; press scales to 0.98 while held. Config: `{ "preset": "fade-up", "distance": 2, "duration": 200, "trigger": { "type": "hover" } }` — distance 2 px, not 24: micro-interactions use micro-distances.
+- Primary button: hover lifts (`translate` y −2, 200 ms, `smooth`) and reverses on leave; press scales to 0.98 while held. Config: `{ "effects": [{ "name": "translate", "from": { "y": 0 }, "to": { "y": -2 } }], "duration": 200, "trigger": { "type": "hover" } }` — a translate-only effect, not the `fade-up` preset: a hover-triggered animation is created paused at time 0 with fill `both`, so `fade-up`'s from-state (opacity 0) would leave the button invisible at rest. The translate-only effect's from-state is y 0, so the button sits naturally at rest. The same effect runs with a `focus` twin (`trigger`: `{ "type": "focus" }`) — §5.5, no hover-only information. Micro-distances are the point: 2 px, not 24.
 - Card: hover rises (`translate` y −4 + shadow via CSS colour change only, 200 ms) and settles on leave.
 - Toggle: the knob slides (`translate` x, 200 ms) on click; state is a real `aria-pressed` toggle, not a visual fake.
 - Toast: triggered by a button; enters with `fade-down` (400 ms), exits with `rise-out` (`mode: "out"`, 400 ms) after 3 s or on dismiss. Second trigger while the toast is showing uses `interrupt: "finish"` (the showing toast finishes, then the new one enters) — the two interrupt modes are demonstrated side by side with a toggle: `cancel` vs `finish`.
