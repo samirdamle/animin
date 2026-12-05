@@ -46,7 +46,12 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 ```json
 { "mode": "serial", "steps": [
   { "target": "#hero-eyebrow", "config": { "preset": "fade", "duration": 500 } },
-  { "target": "#hero-headline .word", "config": { "preset": "fade-up", "duration": 600, "stagger": { "gap": 80 } } },
+  { "config": { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
+    { "target": "#hero-headline .word:nth-of-type(1)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#hero-headline .word:nth-of-type(2)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#hero-headline .word:nth-of-type(3)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#hero-headline .word:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 600 } }
+  ] } },
   { "target": "#hero-subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 100 } },
   { "target": "#hero-ctas", "config": { "preset": "fade-up", "duration": 600, "delay": 150 } },
   { "target": "#hero-card", "config": { "preset": "zoom-in", "duration": 600, "delay": 200 } },
@@ -54,7 +59,7 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 ]}
 ```
 
-Total duration is computed (§3.3 Rule L), never declared. Headline words are separate `<span class="word">` elements so the stagger has targets. **The ken-burns image is deliberately NOT a step in this sequence:** it runs as its own load-triggered animation (`{ "preset": "ken-burns", "duration": 12000 }` on `#hero-image`, started by its own `animin()` call, not by the sequence). A 12 s step inside a serial sequence would hold up every step after it — the badge pulse would not fire until the drift finished. The image drifts in parallel with the sequence from page load.
+Total duration is computed (§3.3 Rule L), never declared. Headline words are separate `<span class="word">` elements so the stagger has targets. The staggered words are a nested parallel sequence — one step per word, with the stagger on the nested sequence (library §3.3): stagger is sequence-level, never a step-config field, so a step config carrying `stagger` would fail validation. **The ken-burns image is deliberately NOT a step in this sequence:** it runs as its own load-triggered animation (`{ "preset": "ken-burns", "duration": 12000 }` on `#hero-image`, started by its own `animin()` call, not by the sequence). A 12 s step inside a serial sequence would hold up every step after it — the badge pulse would not fire until the drift finished. The image drifts in parallel with the sequence from page load.
 
 ### 3.2 Act 2 — Preset gallery
 
@@ -126,15 +131,29 @@ Each scene is a buildable unit: layout, real copy, the exact timeline config (li
 ```json
 { "mode": "serial", "steps": [
   { "target": "#scene-hero .eyebrow", "config": { "preset": "fade", "duration": 500 } },
-  { "target": "#scene-hero .headline .word", "config": { "preset": "fade-up", "duration": 600, "stagger": { "gap": 70 } } },
+  { "config": { "mode": "parallel", "stagger": { "gap": 70 }, "steps": [
+    { "target": "#scene-hero .headline .word:nth-of-type(1)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#scene-hero .headline .word:nth-of-type(2)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#scene-hero .headline .word:nth-of-type(3)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#scene-hero .headline .word:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#scene-hero .headline .word:nth-of-type(5)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#scene-hero .headline .word:nth-of-type(6)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#scene-hero .headline .word:nth-of-type(7)", "config": { "preset": "fade-up", "duration": 600 } }
+  ] } },
   { "target": "#scene-hero .subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 100 } },
   { "target": "#scene-hero .ctas", "config": { "preset": "fade-up", "duration": 600, "delay": 150 } },
   { "target": "#scene-hero .card", "config": { "preset": "zoom-in", "duration": 600, "delay": 200 } },
-  { "target": "#scene-hero .card .row", "config": { "preset": "fade-up", "duration": 500, "stagger": { "gap": 90 } } },
+  { "config": { "mode": "parallel", "stagger": { "gap": 90 }, "steps": [
+    { "target": "#scene-hero .card .row:nth-of-type(2)", "config": { "preset": "fade-up", "duration": 500 } },
+    { "target": "#scene-hero .card .row:nth-of-type(3)", "config": { "preset": "fade-up", "duration": 500 } },
+    { "target": "#scene-hero .card .row:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 500 } }
+  ] } },
   { "target": "#scene-hero .badge", "config": { "preset": "pulse", "duration": 500, "iterations": 1, "delay": 300 } },
   { "target": "#scene-hero .image", "config": { "preset": "ken-burns", "duration": 12000 } }
 ]}
 ```
+
+Both staggered groups are nested parallel sequences (library §3.3), one step per element with the stagger on the nested sequence — stagger is sequence-level, never a step-config field. The card rows start at `:nth-of-type(2)`: they follow the card title, which is the first of its type among its siblings.
 
 **Depends on:** library steps 2–5 (schema, compiler, primitives, composition) + step 9 (presets). Attribute surface not required — this scene is wired in JS to show the JS spelling.
 
@@ -155,7 +174,11 @@ Each scene is a buildable unit: layout, real copy, the exact timeline config (li
   { "target": "#deck-s1 .eyebrow", "config": { "preset": "fade", "duration": 500 } },
   { "target": "#deck-s1 .headline", "config": { "preset": "fade-up", "duration": 600 } },
   { "target": "#deck-s1 .subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 120 } },
-  { "target": "#deck-s2 .panel", "config": { "preset": "fade-up", "duration": 600, "stagger": { "gap": 150 } } },
+  { "config": { "mode": "parallel", "stagger": { "gap": 150 }, "steps": [
+    { "target": "#deck-s2 .panel:nth-of-type(1)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#deck-s2 .panel:nth-of-type(2)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#deck-s2 .panel:nth-of-type(3)", "config": { "preset": "fade-up", "duration": 600 } }
+  ] } },
   { "target": "#deck-s3 .bignum", "config": { "preset": "zoom-in", "duration": 600 } },
   { "target": "#deck-s3 .bignum", "config": { "preset": "heartbeat", "duration": 700, "delay": 100 } },
   { "target": "#deck-s3 .headline", "config": { "preset": "fade-up", "duration": 600 } },
@@ -185,8 +208,12 @@ Note: the `wipe-in` on `#deck-s3` is the screen transition itself (the closing s
 
 ```json
 { "mode": "serial", "steps": [
-  { "target": "#cm-grid path", "config": { "preset": "draw-in", "duration": 1200, "stagger": { "gap": 120 } } },
-  { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
+  { "config": { "mode": "parallel", "stagger": { "gap": 120 }, "steps": [
+    { "target": "#cm-grid path:nth-of-type(1)", "config": { "preset": "draw-in", "duration": 1200 } },
+    { "target": "#cm-grid path:nth-of-type(2)", "config": { "preset": "draw-in", "duration": 1200 } },
+    { "target": "#cm-grid path:nth-of-type(3)", "config": { "preset": "draw-in", "duration": 1200 } }
+  ] } },
+  { "config": { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
     { "target": "#cm-label-col-yes", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#cm-label-col-no", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#cm-label-row-yes", "config": { "preset": "fade-up", "duration": 600 } },
@@ -195,7 +222,7 @@ Note: the `wipe-in` on `#deck-s3` is the screen transition itself (the closing s
     { "target": "#cm-cell-fn", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#cm-cell-fp", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#cm-cell-tn", "config": { "preset": "fade-up", "duration": 600 } }
-  ] },
+  ] } },
   { "target": "#cm-cap-1", "config": { "preset": "fade-up", "duration": 600 } },
   { "target": "#cm-cell-tp", "config": { "preset": "pulse", "duration": 500 } },
   { "target": "#cm-cap-2", "config": { "preset": "fade-up", "duration": 600 } },

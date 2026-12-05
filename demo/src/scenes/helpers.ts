@@ -5,12 +5,13 @@
 //
 // 1. Stagger is a SEQUENCE-level field (library §3.3): a step config
 //    carrying `stagger` fails validation (it is not in
-//    ANIMATION_FIELDS). The demo spec writes the stagger inside the
-//    step config (§3.1, §4.1–4.3), so a scene that staggers N elements
-//    expresses it as a nested parallel sequence — one step per element,
-//    each targeting `:nth-of-type(n)`, with the stagger on the nested
-//    sequence. The timing is exactly the spec's: element i starts at
-//    i × gap, and the nested sequence's total is (n−1) × gap + duration.
+//    ANIMATION_FIELDS). The demo spec writes the stagger on a nested
+//    parallel sequence (§3.1, §4.1–4.3), so a scene that staggers N
+//    elements expresses it as a nested parallel sequence — one step
+//    per element, each targeting `:nth-of-type(n)`, with the stagger
+//    on the nested sequence. The timing is exactly the spec's:
+//    element i starts at i × gap, and the nested sequence's total
+//    is (n−1) × gap + duration.
 // 2. The reduced-motion toggle is a runtime override (§6.5): it is
 //    spread into each step config at BUILD time, never into the
 //    exported timeline JSON — the "View config" block shows the scene's

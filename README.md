@@ -132,8 +132,7 @@ tl.play();
 
 Stagger is sequence-level: it lives on the `sequence()` options (or on
 a step's targets), not inside a step's config — a step config carrying
-`stagger` fails validation. See "Known limitations" below for the
-spec wording this differs from.
+`stagger` fails validation (spec §3.3 Rule K, §5.2).
 
 `at` places a step at an absolute offset from the sequence start —
 but in a **serial** sequence a step never starts before the previous
@@ -235,10 +234,6 @@ describe the current behaviour as it is:
   container's children (gap 80), as the demo does. A core follow-up
   (runtime expansion in the scheduler + Rule L counting the children)
   is the proposed fix.
-- **Stagger is sequence-level, not step-level.** The spec's in-step
-  spelling of stagger fails validation; sequences carry `stagger` in
-  their options. A spec amendment to match the implementation is
-  proposed.
 - **The §4.6 hover example is wrong for hover.** A fade-up on a hover
   trigger leaves the button invisible at rest; the demo implements a
   translate-only lift instead. A spec amendment to §4.6 is proposed.
