@@ -18,6 +18,26 @@
   --dm-radius-pill: 999px;
   --dm-space: 8px;
   --dm-max: 1080px;
+  --dm-error: #b3261e;
+  --dm-error-bg: #fbeae9;
+}
+
+/* OS dark is the default before the theme toggle loads (demo spec §5.3):
+   the toggle writes data-theme on <html> and persists the choice, so
+   this media rule only applies with no stored preference. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --dm-paper: #18181c;
+    --dm-panel: #202024;
+    --dm-ink: #f5f5f0;
+    --dm-ink-muted: #9a9aa0;
+    --dm-line: #333338;
+    --dm-accent: #8b8bf0;
+    --dm-accent-ink: #18181c;
+    --dm-code-bg: #26262b;
+    --dm-error: #ffb4a8;
+    --dm-error-bg: #3a1d1a;
+  }
 }
 
 [data-theme="dark"] {
@@ -29,4 +49,6 @@
   --dm-accent: #8b8bf0;
   --dm-accent-ink: #18181c;
   --dm-code-bg: #26262b;
+  --dm-error: #ffb4a8;
+  --dm-error-bg: #3a1d1a;
 }

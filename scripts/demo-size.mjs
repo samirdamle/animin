@@ -72,9 +72,35 @@ async function measureFonts(html) {
   let files = 0;
   for (const link of links) {
     const css = (await fetchCached(link)).toString("utf8");
-    const urls = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]*?\.woff2)\)/g)].map(
-      (m) => m[1],
-    );
+    // The css2 response carries one @font-face block per unicode-range
+    // subset (/* latin */, /* latin-ext */, /* vietnamese */, ...).
+    // The budget (§10.2) is for the latin subsets — what the browser
+    // downloads for this page's text — so only /* latin */ blocks count.
+    // If the response ever stops labelling subsets, fall back to counting
+    // every URL rather than silently under-measuring; if it labels them
+    // but has no latin block, fail loudly — the format changed.
+    const parts = css.split(/\/\*\s*([a-z-]+)\s*\*\//);
+    const sawSubsets = parts.length > 1;
+    let urls;
+    if (sawSubsets) {
+      urls = [];
+      for (let i = 1; i + 1 < parts.length; i += 2) {
+        if (parts[i] !== "latin") continue;
+        const m = /url\((https:\/\/fonts\.gstatic\.com\/[^)]*?\.woff2)\)/.exec(
+          parts[i + 1],
+        );
+        if (m) urls.push(m[1]);
+      }
+      if (urls.length === 0) {
+        throw new Error(
+          "no /* latin */ subsets in the Google Fonts CSS — the response format may have changed",
+        );
+      }
+    } else {
+      urls = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]*?\.woff2)\)/g)].map(
+        (m) => m[1],
+      );
+    }
     for (const url of new Set(urls)) {
       bytes += (await fetchCached(url)).length;
       files += 1;
@@ -109,7 +135,7 @@ console.log(
 console.log(
   fonts.unmeasured
     ? "  fonts: unmeasured (fetch failed — see warning above)"
-    : `  fonts (${fonts.files} woff2 files): ${format(fonts.bytes)}  (budget: ${format(FONTS_BUDGET)})`,
+    : `  fonts (latin, ${fonts.files} woff2 files): ${format(fonts.bytes)}  (budget: ${format(FONTS_BUDGET)})`,
 );
 console.log(
   `  first load (excl. lazy images): ${format(firstLoad)}  (budget: ${format(FIRST_LOAD_BUDGET)})`,
