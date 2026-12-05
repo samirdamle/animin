@@ -4,11 +4,11 @@
 // they share this module and the stagger helper. The timelines are
 // exported as data: the "View config" block shows exactly what runs.
 //
-// Stagger note (see scenes/helpers.ts): the spec writes the stagger
-// inside the word step's config, but the library only accepts stagger
-// at the sequence level — so each staggered group is a nested parallel
-// sequence, one step per word/row, `:nth-of-type(n)`. The timing is
-// the spec's: word i starts at i × gap.
+// Stagger note (see scenes/helpers.ts): stagger is sequence-level
+// (library §3.3) — the spec writes it on a nested parallel sequence,
+// so each staggered group is a nested parallel sequence, one step per
+// word/row, `:nth-of-type(n)`. The timing is the spec's: word i starts
+// at i × gap.
 
 import {
   animin,
