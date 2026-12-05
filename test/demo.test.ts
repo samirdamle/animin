@@ -1347,3 +1347,43 @@ describe("player wiring", () => {
     expect(document.querySelector("#player-time")?.textContent).toMatch(/^0:25 /);
   });
 });
+
+describe("title face (issue #62)", () => {
+  const html = readFileSync(join(process.cwd(), "demo", "index.html"), "utf8");
+  const css = readFileSync(
+    join(process.cwd(), "demo", "src", "styles.css"),
+    "utf8",
+  );
+  const spec = readFileSync(
+    join(process.cwd(), "docs", "demo", "spec.md"),
+    "utf8",
+  );
+
+  it("requests Bricolage Grotesque 600 only — never a variable range", () => {
+    expect(html).toContain("family=Bricolage+Grotesque:wght@600");
+    expect(html).not.toMatch(/Bricolage\+Grotesque:wght@\d+\.\.\d+/);
+    expect(html).not.toContain("Fraunces");
+  });
+
+  it("every title rule uses the Bricolage stack with a sans fallback", () => {
+    const titleFaces = [...css.matchAll(/font-family: [^;]+;/g)]
+      .map((m) => m[0])
+      .filter((rule) => rule.includes("Bricolage"));
+    // h1/h2/h3, .wordmark, .hero-scene .headline, .deck-screen .headline,
+    // .deck-screen .bignum, .preview-headline, #e60 .node-title,
+    // .explainer-payoff — eight rules, no stragglers.
+    expect(titleFaces).toHaveLength(8);
+    for (const rule of titleFaces) {
+      expect(rule).toBe(
+        'font-family: "Bricolage Grotesque", system-ui, sans-serif;',
+      );
+    }
+    expect(css).not.toContain("Fraunces");
+    expect(css).not.toContain("Georgia");
+  });
+
+  it("the demo spec names Bricolage, never Fraunces", () => {
+    expect(spec).toContain("Bricolage Grotesque");
+    expect(spec).not.toContain("Fraunces");
+  });
+});

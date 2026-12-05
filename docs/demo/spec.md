@@ -351,11 +351,11 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 
 ### 5.2 Type scale [Proposal]
 
-- **Display:** Fraunces, `clamp(44px, 8vw, 88px)`, weight 600, line-height 1.05, letter-spacing −0.02em. Hero headline only.
-- **Section headings:** Fraunces, `clamp(28px, 4vw, 40px)`, weight 600, line-height 1.1.
+- **Display:** Bricolage Grotesque, `clamp(44px, 8vw, 88px)`, weight 600, line-height 1.05, letter-spacing −0.02em. Hero headline only.
+- **Section headings:** Bricolage Grotesque, `clamp(28px, 4vw, 40px)`, weight 600, line-height 1.1.
 - **Body:** Inter, `17px`, line-height 1.6. **Minimum body size 16 px** — nothing on the page renders below 16 px (small labels are 14 px only for `aria`-adjacent captions, never for reading copy; the 12 px floor from Walkdown does not apply to a reading page).
 - **Code/config:** `ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace`, `14px`, line-height 1.55.
-- **Fonts:** Google Fonts (Fraunces 600; Inter 400, 600) with `display=swap`, system fallback (`Georgia, serif` for display; system-ui for body). If fonts fail to load, the page is fully usable on fallbacks — no layout shift dependency: `font-display: swap` plus matching fallback metrics via `size-adjust` is out of scope for v0.1; a small shift on first load is accepted and documented.
+- **Fonts:** Google Fonts (Bricolage Grotesque 600; Inter 400, 600) with `display=swap`, system fallback (`system-ui, sans-serif` for display; system-ui for body). If fonts fail to load, the page is fully usable on fallbacks — no layout shift dependency: `font-display: swap` plus matching fallback metrics via `size-adjust` is out of scope for v0.1; a small shift on first load is accepted and documented.
 
 ### 5.3 Themes
 
@@ -365,7 +365,7 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 
 ### 5.4 Chrome
 
-- **Header (sticky, minimal):** wordmark `Animin` (Fraunces, accent dot) · anchor links (Hero, Gallery, Scenes, Playground, Explainer, Proof) · size badge · theme toggle · reduced-motion toggle. Height 64 px, backdrop blur, 1 px bottom border. On phones the anchor links collapse into a horizontal scroll row (no hamburger — six short links fit).
+- **Header (sticky, minimal):** wordmark `Animin` (Bricolage Grotesque, accent dot) · anchor links (Hero, Gallery, Scenes, Playground, Explainer, Proof) · size badge · theme toggle · reduced-motion toggle. Height 64 px, backdrop blur, 1 px bottom border. On phones the anchor links collapse into a horizontal scroll row (no hamburger — six short links fit).
 - **Size badge:** `core — <n> B gzipped` where `<n>` is injected at build time (§7.3). Same value in the hero and the header; the two are rendered from one injected constant, so they cannot disagree.
 - **Copy buttons:** every config block and the install command has one (§6.4).
 - **Footer:** one line: `Animin v0.1.0 — MIT · Built with Animin · <GitHub link>`. No newsletter, no tracking notice (there is no tracking).
@@ -485,7 +485,7 @@ demo/
 | Library `dist/animin.min.js` | Core only (§13) | ≤ 15,360 B gzipped |
 | Demo `_site/demo.js` | Demo wiring + the library (bundled from `dist/` by self-reference) + gallery/playground/player/scene code | ≤ 100 kB gzipped (proposal, §10.2) |
 | Demo `_site/demo.css` | Tokens + layout + components | Included in the 100 kB demo figure (JS + CSS combined) |
-| Fonts (Google Fonts, latin subsets, woff2) | Fraunces 600, Inter 400/600 | ≤ 80 kB (proposal, §10.2) |
+| Fonts (Google Fonts, latin subsets, woff2) | Bricolage Grotesque 600, Inter 400/600 | ≤ 80 kB (proposal, §10.2) |
 | Story images (remote, lazy) | 3 × picsum 1200×675 | ≤ 150 kB each; excluded from first-load budget |
 
 No framework, no tracking script, no third-party JS of any kind. The only third-party requests on first load are the Google Fonts stylesheets + font files.
@@ -581,7 +581,7 @@ The page that proves the smallest animation library must itself be light. Number
 | Item | Budget | Rationale |
 |---|---|---|
 | Demo JS + CSS (`_site/demo.js` + `_site/demo.css`, gzipped) | ≤ **100 kB** | The demo wiring is a thin layer over a ≤ 15,360 B core; 100 kB leaves ample room for gallery/playground/player/scene code while keeping the page fast on a phone. |
-| Fonts (woff2, latin subsets) | ≤ **80 kB** | Fraunces 600 + Inter 400/600, latin only. Subsetting is required — full font files would blow the budget alone. |
+| Fonts (woff2, latin subsets) | ≤ **80 kB** | Bricolage Grotesque 600 + Inter 400/600, latin only, measured 70,712 B (Bricolage 600 latin 22,456 B + Inter latin 48,256 B). Subsetting is required — full font files would blow the budget alone. |
 | First-load transfer (gzipped, excluding lazy story images) | ≤ **250 kB** | Library + demo + CSS + fonts. At this size a 4G load stays near ~2 s; above it the demo's own weight contradicts its message. |
 | Each story image | ≤ **150 kB** (1200 × 675) | Picsum serves compressed JPEGs at this size; lazy-loaded, so outside the first-load budget. |
 | Total page weight incl. lazy images | No hard cap — but the build report prints it, and a PR that grows it by > 20% must carry a size note. | Images are content, not code; the discipline is visibility, not a cap. |
@@ -607,7 +607,7 @@ An agent that has only read the docs must be able to generate a 60-second animat
 
 Strategy §10 questions first (each with a recommendation — none left bare), then new ones found while drafting.
 
-- **Q1 — Accent + type: iris violet `#5B5BD6` + Fraunces/Inter? [Proposal: yes — decided by computation, §5.1.]** Iris passes AA on paper (5.13:1) and on white panels (5.37:1); the dark theme uses lightened `#8B8BF0` (5.94:1 on dark bg, 5.45:1 on dark panel). The coral fallback is rejected for text (3.31:1 — fails AA). Fraunces + Inter via Google Fonts with system fallbacks. If Samir prefers coral anyway, it is restricted to large display text and non-text decoration, and the spec must be amended.
+- **Q1 — Accent + type: iris violet `#5B5BD6` + Bricolage Grotesque/Inter? [Proposal: yes — decided by computation, §5.1; title face amended from the original serif to Bricolage Grotesque by #62 (Samir, 2026-12-05).]** Iris passes AA on paper (5.13:1) and on white panels (5.37:1); the dark theme uses lightened `#8B8BF0` (5.94:1 on dark bg, 5.45:1 on dark panel). The coral fallback is rejected for text (3.31:1 — fails AA). Bricolage Grotesque + Inter via Google Fonts with system fallbacks. If Samir prefers coral anyway, it is restricted to large display text and non-text decoration, and the spec must be amended.
 - **Q2 — URL at the Pages site root (`/animin/`)? [Proposal: yes — decided, §8.2.]** The demo is the site for this repo. Subpath-relative asset references are enforced by a CI grep.
 - **Q3 — Explainer reuses real content (Confusion Matrix / Santorini story)? [Proposal: yes — decided, §4.3 + §4.4.]** The explainer scene is the Confusion Matrix (Samir's own content, the hardest SVG case); the story scene is a city-day narrative with picsum photos. A Santorini image story is held as the v0.2 story content, not v0.1 — the shape is proven in v0.1, the content can swap.
 - **Q4 — Walkdown cross-over (a Walkdown deck animated by Animin)? [Proposal: yes, as the presentation scene — decided, §4.2.]** Animin-driven, Walkdown-inspired; Walkdown itself is not a dependency.
