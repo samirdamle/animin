@@ -59,10 +59,21 @@ export const HERO_TIMELINE: TimelineJson = {
 
 /** The ken-burns image is deliberately NOT a step (demo spec §3.1): a
  *  12 s serial step would delay the badge pulse 12 s. It runs as its
- *  own parallel load-triggered animation. */
+ *  own parallel load-triggered animation — and the hero's shown config
+ *  lists it alongside the timeline as the parallel animation it is
+ *  (spec §3.1), so the effect appears in the code the visitor reads.
+ *  The `alternate` direction and infinite iterations are the preset's
+ *  defaults (library §8.4) and are not spelled out. */
 export const HERO_IMAGE_CONFIG: AnimationConfig = {
   preset: "ken-burns",
   duration: 12000,
+};
+
+/** What the hero's "View config" block shows: the timeline plus the
+ *  parallel ken-burns animation on the image (spec §3.1). */
+export const HERO_SHOWN_CONFIG = {
+  timeline: HERO_TIMELINE,
+  parallel: [{ target: "#hero-image", config: HERO_IMAGE_CONFIG }],
 };
 
 /** Scene A timeline (demo spec §4.1). Total computed 17,250 ms.
@@ -118,7 +129,7 @@ export const SCENE_A_TIMELINE: TimelineJson = {
 
 export function wireHero(root: ParentNode = document): void {
   // Act 1 — plays on load; Replay rebuilds and plays again.
-  showConfig("#hero-config", HERO_TIMELINE);
+  showConfig("#hero-config", HERO_SHOWN_CONFIG);
   let heroTl: Timeline | null = null;
   let heroKb: Animation | null = null;
   const playHero = (): void => {
