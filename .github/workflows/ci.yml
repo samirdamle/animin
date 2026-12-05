@@ -22,6 +22,12 @@ jobs:
       - run: pnpm presets:check
       - run: pnpm test
       - run: pnpm size
+      # Spec §13: the comparison figures in the README, the spec, and
+      # the demo must be re-measured, not stale. Runs after `pnpm
+      # size`, which builds dist/ (compare re-measures Animin's own
+      # bundle with the same method). Downloads the competitor
+      # tarballs, so it needs network — same as `pnpm install`.
+      - run: pnpm compare:check
       # Spec §15: importing one preset from ./presets must not pull in
       # the catalogue — the probe bundles a single-preset import and
       # fails over core + one preset. Runs after `pnpm size`, which
@@ -35,6 +41,10 @@ jobs:
       # tests passed), so the smoke test loads the built _site in
       # jsdom and fails on a load-time throw or a missing scene.
       - run: pnpm smoke:demo
+      # Spec §14.6: the acceptance explainer must keep passing — the
+      # docs alone have to stay enough to produce a working 60-second
+      # piece. Runs after the demo build (it needs dist/ built).
+      - run: pnpm acceptance
       # Demo spec §7.4: no hand-written keyframe rules in the demo's own
       # styles. The grep matches an actual at-rule definition (name +
       # opening brace), not the bare word — a comment that merely names

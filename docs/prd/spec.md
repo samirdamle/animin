@@ -485,12 +485,16 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 - **Per-module accounting:** `scripts/size.mjs` reads the esbuild metafile and prints each module's gzipped contribution. No per-module hard cap in v0.1 — but a PR that grows any single module by > 10% must carry a size note in its description, and the total is the gate.
 - **CI enforcement:** the size check runs on every PR (GitHub Actions, Node 20). It fails the PR if the total exceeds 15360 bytes. Raising the budget is a spec change: it needs Samir's decision and an update to this section, never a quiet edit to the check.
 - **Published figures:** the README, `docs/prd/spec.md`, and the demo hero all show the measured core size, refreshed from `pnpm size` after every update. A stale size figure is a bug (standing rule, as with nano-charts).
-- **Honest comparison table** (carried in the README and the demo; numbers marked TBD-measured until measured — **do not invent competitor byte sizes**):
+- **Honest comparison table** (carried in the README and the demo; measured 2026-12-04 with `scripts/compare.mjs`, which re-measures from the published npm tarballs — `pnpm compare:check` fails CI if the table goes stale. **Do not invent competitor byte sizes**):
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | TBD | `dist/animin.min.js` | TBD-measured | TBD-measured | TBD | minify + gzip -9, core entry only |
-| *(libraries developers actually compare against)* | TBD | *(their core/min entry)* | TBD-measured | TBD-measured | same day | same method, from the published npm tarball |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39353 | 13653 | 2026-12-04 | minify + gzip -9, core entry only |
+| GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
+| Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
+| Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
+
+  Bundle boundaries (what each "core entry" is — the entry file is the claim): GSAP's entry is the standard core + CSSPlugin bundle (plugins such as ScrollTrigger are separate files, not included). Motion's entry re-exports `framer-motion/dom` (the DOM engine — verified: no React string in the bundle; the `./mini` reduced build is not the core entry). Anime.js v5's main entry aggregates all built-in modules (timeline, draggable, scroll observer, text, svg, spring); v5 ships no smaller core entry. Full per-row notes live in `docs/comparison.json`, the single source of truth the tables are checked against.
 
   Measurement rules: same day, same method (minify + gzip -9), core entry only (no presets, no plugins, no framework bindings), taken from the published npm tarball — never from a dev build or a CDN bundle with extra wrappers. If a competitor has no separable core entry, that is stated in the table instead of a number.
 

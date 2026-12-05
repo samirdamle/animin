@@ -12,12 +12,12 @@ orchestrates it. One declarative, JSON-able config animates HTML elements,
 SVG elements, and images — from JS, HTML attributes, CSS, or plain JSON,
 so human authors and AI coding agents target the same vocabulary.
 
-**Status: v0.1 in development — not yet published to npm.** This repo
-currently holds the scaffold plus steps 2–10 (config schema +
-validation, compiler, primitives + easing, playback + composition,
-triggers, SVG handling, reduced motion, the preset catalogue, and the
-attribute + CSS surfaces). Library behaviour lands step by step
-per [`docs/prd/spec.md`](docs/prd/spec.md) §18.
+**Status: v0.1 in development — not yet published to npm.** The library
+(steps 2–10) and the demo page (step 11) are merged to `develop`; the
+docs and measured comparison table land in step 12. See the
+[product brief](docs/prd/product-brief.md) for the goal and the
+[spec](docs/prd/spec.md) for the full API, the preset catalogue, and the
+build order.
 
 ## Install
 
@@ -28,38 +28,31 @@ npm install @samirdamle/animin
 (Package name reserved by the project; no published version yet. Until
 the first release, work from a checkout: `pnpm install && pnpm build`.)
 
-## Usage
+## Quick start — presets first
+
+**Presets must be imported before use.** The core alone resolves no
+preset names — including `assemble` (§15) — so the presets entry is
+part of every example below, not an optional extra:
 
 ```ts
 import { animin } from "@samirdamle/animin";
+import "@samirdamle/animin/presets";
+
+animin(".hero-title", { preset: "fade-up" });
+animin(".hero-title", { preset: "fade-up", mode: "out" }); // the same preset, reversed (Rule M)
+```
+
+Need one preset only? Import it by name and the rest tree-shakes away
+(a single-preset import measures 1,238 B gzipped on top of core):
+
+```ts
+import { animin } from "@samirdamle/animin";
+import { fadeUp } from "@samirdamle/animin/presets";
 
 animin(".hero-title", { preset: "fade-up" });
 ```
 
-The API above is the v0.1 shape from the spec (§9). What works today is
-the config schema and validation, the compiler, playback, triggers,
-SVG handling, reduced motion, and the preset catalogue:
-
-```ts
-import { validate, totalDuration, AniminError } from "@samirdamle/animin";
-
-const result = validate({ preset: "fade-up", duration: 800 });
-// { valid: true, errors: [] }
-
-const bad = validate({ preset: "fade-upp" });
-// { valid: false, errors: [AniminError: preset: ... Did you mean "fade-up"?] }
-
-totalDuration({ steps: [{ config: { preset: "fade-up" } }, { config: { preset: "fade-out" } }] });
-// 1000
-```
-
-## Declarative surface (no build)
-
-The same config, spelled in markup — `scan()` wires it. Attributes
-map one-to-one to config fields (§10.2); `.an-<preset>` classes apply
-a preset with defaults from the generated stylesheet (§10.3). Presets
-must be imported first — the core alone resolves no preset names (§15),
-so the presets entry is part of the no-build story too:
+The same config in markup — `scan()` wires it, no build step:
 
 ```html
 <script type="module">
@@ -79,9 +72,205 @@ For a custom (non-preset) animation in markup, the escape hatch is
 JSON-encoded `PrimitiveConfig[]` — documented, but the JS API is the
 recommended path for custom effects.
 
-See the [product brief](docs/prd/product-brief.md) for the goal and the
-[spec](docs/prd/spec.md) for the full API, the preset catalogue, and the
-build order.
+## API
+
+### `animin(target, config): Animation`
+
+Plays one animation and returns the native Web Animations `Animation`
+— `play()`, `pause()`, `reverse()`, `cancel()`, `finish()`,
+`finished`. `target` is a selector, an element, an array, or a
+`NodeList`. A config is `{ preset }`, `{ effects: [...] }`, or both:
+
+```ts
+import { animin } from "@samirdamle/animin";
+import "@samirdamle/animin/presets";
+
+// A preset, with overrides — duration/easing always win over the preset's.
+animin(".card", { preset: "fade-up", duration: 800, easing: "smooth" });
+
+// A custom effect, no preset: translate + fade, from explicit stops.
+animin(".card", {
+  effects: [{ name: "translate", from: { y: 24 }, to: { y: 0 } }],
+  duration: 600,
+});
+
+// A named origin: rotate a gauge needle from its base, not its centre.
+animin(".needle", { preset: "rotate-in", origin: "50% 100%" });
+```
+
+Seven primitives (`opacity`, `translate`, `scale`, `rotate`, `filter`,
+`clip-path`, `stroke-dashoffset`), applied in the order
+translate → rotate → scale. Every preset works in both directions via
+`mode: "in" | "out"` (Rule M): the duration default follows the
+effective mode (in 600 ms / out 400 ms), and there are no mirrored
+preset names. See [docs/presets.md](docs/presets.md) for the full
+catalogue — 25 presets, each with its config, CSS-variable form, and
+rendered result — or read it as data in
+[`presets.json`](presets.json).
+
+### `sequence(steps, options?): Timeline`
+
+Serial or parallel composition, with stagger, offsets, and a trigger.
+`Timeline` has `play()`, `pause()`, `reverse()`, `cancel()`,
+`finish()`, `finished`, and `totalDuration` (computed from the config,
+Rule L):
+
+```ts
+import { sequence } from "@samirdamle/animin";
+import "@samirdamle/animin/presets";
+
+const tl = sequence(
+  [
+    { target: ".eyebrow", config: { preset: "fade", duration: 500 } },
+    { target: ".headline", config: { preset: "fade-up" } },
+    { target: ".subcopy", config: { preset: "fade-up", delay: 100 } },
+  ],
+  { mode: "serial" },
+);
+tl.play();
+```
+
+Stagger is sequence-level: it lives on the `sequence()` options (or on
+a step's targets), not inside a step's config — a step config carrying
+`stagger` fails validation. See "Known limitations" below for the
+spec wording this differs from.
+
+`at` places a step at an absolute offset from the sequence start —
+but in a **serial** sequence a step never starts before the previous
+step finishes: an `at` earlier than the running cursor is clamped to
+it, so serial steps never overlap. Steps that must overlap — a chapter
+image treatment running under its text reveals, for instance — need
+a **parallel** sequence with an explicit `at` on every step. The
+acceptance explainer (`docs/acceptance/explainer.html`) is built
+exactly that way.
+
+### Triggers
+
+A config with a trigger does not play immediately — `load` plays at
+once, `manual` only when the caller starts it:
+
+| Trigger | Fires when |
+|---|---|
+| `load` | At once (the default) |
+| `manual` | Never on its own — the caller plays the returned animation |
+| `in-view` | The element enters view (threshold 0.2, `once: true` by default; `once: false` replays on entry and resets to `from` on exit) |
+| `hover` / `focus` | On enter/focus, reversing on leave/blur by default |
+| `click` | On click (re-fire restarts) |
+| `event` | On a DOM event named by `name`, with `event.detail.animin` merged as validated per-run overrides |
+
+```ts
+animin(".card", { preset: "fade-up", trigger: { type: "in-view" } });
+animin(".card", { preset: "fade-up", trigger: { type: "hover" } });
+```
+
+### Reduced motion
+
+Honoured, not just validated. `prefers-reduced-motion` is read per
+animation run, so a mid-session OS toggle applies to the next run:
+
+| `reducedMotion` | Behaviour when the user prefers reduced motion |
+|---|---|
+| `auto` (default) / `opacity` | Drop all primitives except `opacity`; force `duration = min(duration, 200)`; force `iterations = 1` |
+| `instant` | Jump to the end state immediately — no animation at all |
+| `off` | Ignore the preference entirely (discouraged — only for motion that *is* the content) |
+
+The compiler — not each preset — applies the degradation, so a custom
+effect and a built-in preset degrade identically. The declarative path
+ships the degraded form under
+`@media (prefers-reduced-motion: reduce)`.
+
+### SVG
+
+SVG targets get fill-box + centred origin by default (`origin` overrides
+it), `draw-in` measures the path with `getTotalLength()` at play time,
+and `assemble` expands a container into a parallel `fade-up` stagger
+over its element children:
+
+```ts
+animin("#diagram path", { preset: "draw-in", duration: 1200 });
+animin("#takeaways", { preset: "assemble" });
+```
+
+### Validation and errors
+
+`validate()` never throws — it returns `{ valid, errors }`, and every
+error names the field, what was expected, and the fix (with a
+did-you-mean for mistyped preset names). `totalDuration()` computes a
+config's or sequence's duration without playing it:
+
+```ts
+import { validate, totalDuration, AniminError } from "@samirdamle/animin";
+
+const result = validate({ preset: "fade-up", duration: 800 });
+// { valid: true, errors: [] }
+
+const bad = validate({ preset: "fade-upp" });
+// { valid: false, errors: [AniminError: preset: ... Did you mean "fade-up"?] }
+
+totalDuration({ steps: [{ config: { preset: "fade-up" } }, { config: { preset: "fade-out" } }] });
+// 1000
+```
+
+A config's timing and parameters are checked against the JSON Schema
+([`schema/animin.schema.json`](schema/animin.schema.json), generated
+from the TypeScript types — the schema and the types can never drift).
+`animin()` itself throws the same `AniminError` objects `validate()`
+returns, so check-then-run works in a loop.
+
+### Easing
+
+Built-ins: `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`,
+`smooth` (the default — `cubic-bezier(0.22, 1, 0.36, 1)`),
+`overshoot`. Raw `cubic-bezier(...)` / `steps(...)` values pass
+through, and `registerEasing()` adds names of your own.
+
+## Known limitations
+
+Honest gaps, not hidden ones — each awaits a ruling, and the docs
+describe the current behaviour as it is:
+
+- **`assemble` is not a `sequence()` step.** `sequence()` throws on an
+  `assemble` step; only `animin()` expands it. Inside a sequence,
+  spell the expansion out — a parallel `fade-up` stagger over the
+  container's children (gap 80), as the demo does. A core follow-up
+  (runtime expansion in the scheduler + Rule L counting the children)
+  is the proposed fix.
+- **Stagger is sequence-level, not step-level.** The spec's in-step
+  spelling of stagger fails validation; sequences carry `stagger` in
+  their options. A spec amendment to match the implementation is
+  proposed.
+- **The §4.6 hover example is wrong for hover.** A fade-up on a hover
+  trigger leaves the button invisible at rest; the demo implements a
+  translate-only lift instead. A spec amendment to §4.6 is proposed.
+- **`totalDuration()` does not reflect reduced-motion degradation or
+  preset default iterations/durations.** A 5 s timeline under `auto`
+  reduced motion finishes in ≤ 200 ms per step, and `pulse ×2` /
+  `float ∞` count as their configured durations. The validator is pure
+  and never reads `matchMedia`; the demo player computes degraded
+  progress at runtime instead.
+
+## Comparison — measured, not claimed
+
+Same day, same method (esbuild bundle + minify, `gzip -9`), core entry
+only, from the published npm tarball. Measured 2026-12-04 with
+`scripts/compare.mjs` (`pnpm compare:check` fails CI if the table goes
+stale). Full per-row notes — including what each "core entry" is — live
+in [`docs/comparison.json`](docs/comparison.json).
+
+| Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
+|---|---|---|---|---|---|---|
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39353 | 13653 | 2026-12-04 | minify + gzip -9, core entry only |
+| GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
+| Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
+| Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
+
+GSAP's entry is the standard core + CSSPlugin bundle (plugins such as
+ScrollTrigger are separate files, not included). Motion's entry
+re-exports `framer-motion/dom` — the DOM engine, no React (verified:
+no `react` string in the bundle; the `./mini` reduced build is not the
+core entry). Anime.js v5's main entry aggregates all built-in modules
+(timeline, draggable, scroll observer, text, svg, spring); v5 ships no
+smaller core entry.
 
 ## Size
 
@@ -94,7 +283,8 @@ The core is the whole point, so it is measured, not claimed:
   quiet edit.
 - Measured exactly as the spec defines it: esbuild bundle + minify,
   then `gzip -9`. The preset catalogue is counted separately and
-  tree-shaken.
+  tree-shaken — importing one preset measures 1,238 B gzipped on top
+  of core (probe-measured, `pnpm probe:presets`).
 
 The size figure on this page is refreshed from `pnpm size` after every
 update — a stale size figure is a bug.
@@ -108,6 +298,10 @@ pnpm test         # vitest
 pnpm size         # rebuild + report the gzipped core size (fails over budget)
 pnpm schema       # regenerate schema/animin.schema.json from src/types.ts
 pnpm schema:check # fail if the checked-in schema is stale (CI runs this)
+pnpm compare      # re-measure the comparison table (docs/comparison.json)
+pnpm compare:check # fail if the comparison table is stale (CI runs this)
+pnpm build:demo   # build the library + the demo page into _site/
+pnpm smoke:demo   # load the built demo in jsdom, fail on a load-time throw
 ```
 
 Requires Node ≥ 20 and pnpm 10 (pinned via `packageManager`).
