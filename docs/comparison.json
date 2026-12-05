@@ -1,0 +1,50 @@
+{
+  "method": "Same day, same method (esbuild bundle + minify, gzip -9), core entry only, from the published npm tarball. Never from a dev build or a CDN bundle with extra wrappers. If a competitor has no separable core entry, that is stated in the table instead of a number (spec §13).",
+  "measuredOn": "2026-12-04",
+  "rows": [
+    {
+      "library": "@samirdamle/animin",
+      "package": "@samirdamle/animin",
+      "version": "0.1.0",
+      "file": "dist/animin.min.js",
+      "minified": 39353,
+      "gzipped": 13653,
+      "measuredOn": "2026-12-04",
+      "method": "esbuild bundle + minify, gzip -9, core entry only",
+      "note": "Core entry: everything `import { animin }` pulls in. Preset catalogue excluded (separate entry, tree-shaken — spec §13)."
+    },
+    {
+      "library": "GSAP",
+      "package": "gsap",
+      "version": "3.15.1",
+      "file": "index.js",
+      "minified": 71451,
+      "gzipped": 27815,
+      "measuredOn": "2026-12-04",
+      "method": "esbuild bundle + minify, gzip -9, core entry only, published npm tarball",
+      "note": "Core + CSSPlugin (the standard gsap bundle). Plugins such as ScrollTrigger are separate files and are not included."
+    },
+    {
+      "library": "Motion",
+      "package": "motion",
+      "version": "15.0.1",
+      "file": "dist/es/index.mjs",
+      "minified": 203236,
+      "gzipped": 72604,
+      "measuredOn": "2026-12-04",
+      "method": "esbuild bundle + minify, gzip -9, core entry only, published npm tarball",
+      "note": "Main entry re-exports framer-motion/dom (the DOM engine, no React — verified: no react string in the bundle). The ./mini reduced build is not the core entry."
+    },
+    {
+      "library": "Anime.js",
+      "package": "animejs",
+      "version": "5.0.0",
+      "file": "./dist/modules/index.js",
+      "minified": 136426,
+      "gzipped": 47973,
+      "measuredOn": "2026-12-04",
+      "method": "esbuild bundle + minify, gzip -9, core entry only, published npm tarball",
+      "note": "Main entry aggregates all built-in modules (timeline, draggable, scroll observer, text, svg, spring). v5 ships no smaller core entry."
+    }
+  ]
+}

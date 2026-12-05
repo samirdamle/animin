@@ -393,16 +393,14 @@ animin(el, { preset: "fade-up" });</code></pre>
       </div>
 
       <h3>Comparison</h3>
-      <p>The library spec §13 comparison table. Competitor figures are measured in step 12 — no invented sizes, ever.</p>
+      <p>The library spec §13 comparison table. Competitor figures measured with the same method, same day — no invented sizes, ever. Full per-row notes in <code>docs/comparison.json</code>.</p>
       <table class="comparison">
         <thead>
           <tr><th>Library</th><th>Version</th><th>Core file measured</th><th>Minified (bytes)</th><th>Gzipped (bytes)</th><th>Measured on</th><th>Method</th></tr>
         </thead>
         <tbody>
           <tr><td>@samirdamle/animin</td><td>{{ANIMIN_VERSION}}</td><td>dist/animin.min.js</td><td>{{ANIMIN_MIN}}</td><td>{{ANIMIN_SIZE}}</td><td>{{ANIMIN_DATE}}</td><td>minify + gzip -9, core entry only</td></tr>
-          <tr><td>GSAP</td><td>TBD</td><td>TBD</td><td>TBD-measured</td><td>TBD-measured</td><td>TBD</td><td>same method, from the published npm tarball</td></tr>
-          <tr><td>Motion</td><td>TBD</td><td>TBD</td><td>TBD-measured</td><td>TBD-measured</td><td>TBD</td><td>same method, from the published npm tarball</td></tr>
-          <tr><td>Anime.js</td><td>TBD</td><td>TBD</td><td>TBD-measured</td><td>TBD-measured</td><td>TBD</td><td>same method, from the published npm tarball</td></tr>
+          {{COMPARISON_ROWS}}
         </tbody>
       </table>
 

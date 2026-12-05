@@ -12,6 +12,11 @@
 //     {{ANIMIN_DATE}}    -> build date (YYYY-MM-DD), for the comparison
 //                           table's "Measured on" column.
 //     {{ANIMIN_VERSION}} -> package version from package.json.
+//     {{COMPARISON_ROWS}} -> competitor rows for the §3.6 comparison
+//                           table, rendered from docs/comparison.json
+//                           (scripts/compare.mjs, step 12). The build
+//                           fails loudly if the file is missing — the
+//                           table must never render stale or empty.
 //     {{GALLERY}}        -> gallery markup generated from presets.json
 //                           (scripts/gallery.mjs).
 //
@@ -103,6 +108,34 @@ function galleryHtml() {
   return html;
 }
 
+// Comparison table (§3.6, library §13, step 12): competitor rows come
+// from docs/comparison.json — the single source of truth, written by
+// `pnpm compare` and checked by `pnpm compare:check`. The Animin row
+// is rendered from the live build above ({{ANIMIN_*}}), never from the
+// JSON, so the table can never disagree with the built bundle.
+function comparisonRows() {
+  const file = join(ROOT, "docs", "comparison.json");
+  if (!existsSync(file)) {
+    fail(
+      "docs/comparison.json is missing — run `pnpm compare` first " +
+        "(`pnpm compare:check` verifies it stays fresh).",
+    );
+  }
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  const competitors = data.rows.filter(
+    (row) => row.library !== "@samirdamle/animin",
+  );
+  if (competitors.length === 0) {
+    fail("docs/comparison.json has no competitor rows — run `pnpm compare`.");
+  }
+  return competitors
+    .map(
+      (row) =>
+        `          <tr><td>${row.library}</td><td>${row.version}</td><td>${row.file}</td><td>${row.minified}</td><td>${row.gzipped}</td><td>${row.measuredOn}</td><td>same method, from the published npm tarball</td></tr>`,
+    )
+    .join("\n");
+}
+
 function renderIndexHtml() {
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   const html = readFileSync(join(ROOT, "demo", "index.html"), "utf8")
@@ -110,6 +143,7 @@ function renderIndexHtml() {
     .replaceAll("{{ANIMIN_MIN}}", String(statSync(BUNDLE).size))
     .replaceAll("{{ANIMIN_DATE}}", new Date().toISOString().slice(0, 10))
     .replaceAll("{{ANIMIN_VERSION}}", pkg.version)
+    .replaceAll("{{COMPARISON_ROWS}}", comparisonRows())
     .replaceAll("{{GALLERY}}", galleryHtml());
   const leftover = html.match(/\{\{[A-Z_]+\}\}/);
   if (leftover) {
