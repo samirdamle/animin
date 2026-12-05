@@ -168,6 +168,25 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-card .card-actions { display: flex; gap: calc(var(--dm-space) * 1); flex-wrap: wrap; margin-top: auto; }
 .gallery-card .card-actions button { padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.5); font-size: 0.875rem; }
 
+/* --- Gallery control panel (demo spec §6.1, #60) ------------------------ */
+/* Sliders + push buttons, one panel per card. Rows are flex so the
+ * slider takes whatever width the label/value leave — the panel stacks
+ * vertically and the card never overflows at 360 px. Every target is
+ * ≥ 44 px (§5.5); the pressed state reuses the global
+ * `button[aria-pressed="true"]` rule. */
+.gallery-card .card-controls { display: flex; flex-direction: column; gap: calc(var(--dm-space) * 0.5); }
+.gallery-card .control-row { display: flex; align-items: center; gap: calc(var(--dm-space) * 1); min-height: 44px; }
+.gallery-card .control-row > label,
+.gallery-card .control-row > .control-label { flex: 0 0 92px; font-size: 0.875rem; color: var(--dm-ink-muted); }
+.gallery-card .control-row input[type="range"] { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--dm-accent); }
+.gallery-card .control-row output { flex: 0 0 60px; font-size: 0.875rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gallery-card .control-row input[type="range"]:disabled { opacity: 0.4; }
+.gallery-card .control-row input[type="range"]:disabled + output { opacity: 0.4; }
+.gallery-card .control-row:has(> input[type="range"]:disabled) > label { opacity: 0.4; }
+.gallery-card .control-buttons { flex-wrap: wrap; row-gap: calc(var(--dm-space) * 0.5); }
+.gallery-card .control-buttons button { min-height: 44px; padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.25); font-size: 0.875rem; }
+.gallery-card .control-buttons button:disabled { opacity: 0.4; }
+
 /* --- Scenes (Act 3, demo spec §3.3) ------------------------------------- */
 .scene { margin-top: calc(var(--dm-space) * 6); }
 .scene-proves { color: var(--dm-ink-muted); font-size: 0.875rem; }
