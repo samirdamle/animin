@@ -5,11 +5,27 @@
 // load — the visitor presses Play; Pause freezes it; Restart cancels,
 // rebuilds (re-reading the motion toggle), and plays from the top.
 //
-// Cross-fade (spec §4.3 prose, not in the JSON): each caption's fade-up
-// is preceded by the previous caption's fade-out (`fade-out`, mode
-// "out", 400 ms), so one caption is visible at a time. The pulse for a
-// cell comes before its caption (the JSON's order): the box highlights,
+// Cross-fade (demo spec §4.3): each caption's fade-up is followed
+// by its fade-out (`fade-out`, mode "out", 400 ms, `fill: "forwards"`),
+// so one caption is visible at a time. The `fill: "forwards"` is
+// load-bearing: with the default `both` fill a fade-out's from-state
+// (opacity 1) applies backwards during its delay, and the
+// later-created animation wins the composite — so at rest captions
+// 1–5 all read visible. With `forwards` the fade-out contributes
+// nothing before it runs and the fade-up's backwards fill (opacity 0)
+// holds each caption hidden until its turn. The pulse for a cell
+// comes before its caption (the JSON's order): the box highlights,
 // then the caption explains it.
+//
+// Resting state (spec §4.3): the wire function builds the paused
+// timeline and then finishes the starting-frame animations (the 3
+// grid draw-ins, the 8 label fade-ups, caption 1's fade-up — the
+// first 12 animations in schedule order), so at rest the stage shows
+// the completed diagram and caption 1 instead of a blank stage with
+// stacked captions. Play restarts finished animations (the platform
+// contract — `play()` on a finished animation seeks to the start),
+// so the diagram redraws from the top exactly as the visitor
+// expects. Restart rebuilds and re-applies the same finish.
 
 import { sequence, type Timeline } from "@samirdamle/animin";
 import { showConfig } from "../chrome";
@@ -56,46 +72,58 @@ export const CM_TIMELINE: TimelineJson = {
     { target: "#cm-cell-tp", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-1",
-      config: { preset: "fade-out", mode: "out", duration: 400 },
+      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
     },
     { target: "#cm-cap-2", config: { preset: "fade-up", duration: 600 } },
     { target: "#cm-cell-fn", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-2",
-      config: { preset: "fade-out", mode: "out", duration: 400 },
+      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
     },
     { target: "#cm-cap-3", config: { preset: "fade-up", duration: 600 } },
     { target: "#cm-cell-fp", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-3",
-      config: { preset: "fade-out", mode: "out", duration: 400 },
+      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
     },
     { target: "#cm-cap-4", config: { preset: "fade-up", duration: 600 } },
     { target: "#cm-cell-tn", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-4",
-      config: { preset: "fade-out", mode: "out", duration: 400 },
+      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
     },
     { target: "#cm-cap-5", config: { preset: "fade-up", duration: 600 } },
     {
       target: "#cm-cap-5",
-      config: { preset: "fade-out", mode: "out", duration: 400 },
+      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
     },
     { target: "#cm-cap-6", config: { preset: "fade-up", duration: 600 } },
   ],
 };
 
+// Starting frame (demo spec §4.3): the first 12 animations in
+// schedule order — 3 grid draw-ins, 8 label fade-ups, caption 1's
+// fade-up. The count is pinned by the timeline's step structure in
+// tests, so reordering the timeline fails loudly instead of
+// silently finishing the wrong animations.
+const STARTING_FRAME_ANIMS = 12;
+
 export function wireExplainer(root: ParentNode = document): void {
   showConfig("#cm-config", CM_TIMELINE);
 
-  // Built paused (no trigger) — the visitor presses Play. The leaf
-  // animations hold their from-states (fill "both"), so the captions
-  // start hidden and the grid starts undrawn.
+  // Built paused (no trigger) — the visitor presses Play. The build
+  // finishes the starting frame (see the module header), so the stage
+  // shows the completed diagram and caption 1 at rest.
   let tl: Timeline | null = null;
-  const build = (): Timeline =>
-    sequence(applyMotionToSteps(CM_TIMELINE.steps), {
+  const build = (): Timeline => {
+    const timeline = sequence(applyMotionToSteps(CM_TIMELINE.steps), {
       mode: CM_TIMELINE.mode,
     });
+    timeline.animations
+      .slice(0, STARTING_FRAME_ANIMS)
+      .forEach((a) => a.finish());
+    return timeline;
+  };
   tl = build();
 
   root.querySelector("#cm-play")?.addEventListener("click", () => tl?.play());

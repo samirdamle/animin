@@ -12,14 +12,22 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   compile,
+  EASING_VALUES,
   resolvePreset,
   totalDuration,
   validate,
+  type AnimationConfig,
+  type SequenceConfig,
 } from "@samirdamle/animin";
 import "@samirdamle/animin/presets";
 import { parseAttributes } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
-import { renderGallery, renderCard } from "../scripts/gallery.mjs";
+import {
+  EASING_BUTTONS,
+  renderGallery,
+  renderCard,
+  usesDistance,
+} from "../scripts/gallery.mjs";
 import {
   configToAttributes,
   parseEditor,
@@ -53,6 +61,7 @@ const PRESETS = (
       description: string;
       natural: "in" | "out" | null;
       defaults: Record<string, unknown>;
+      effects: unknown[];
     }[];
   }
 ).presets;
@@ -129,13 +138,122 @@ describe("gallery generation", () => {
       for (const [key, value] of Object.entries(record.defaults)) {
         expect(config?.[key]).toEqual(value);
       }
-      const toggle = card.querySelector(
-        "[data-gallery-direction]",
+      // At-rest identity (§6.1): the shown config is exactly
+      // `{ preset, ...defaults }` — no extra keys at rest.
+      expect(config).toEqual({ preset: record.name, ...record.defaults });
+      // Mode group: present on every card, live only where `mode` has
+      // an effect (direction-neutral presets ignore it at compile time).
+      const modeIn = card.querySelector(
+        '[data-gallery-mode="in"]',
       ) as HTMLButtonElement;
+      const modeOut = card.querySelector(
+        '[data-gallery-mode="out"]',
+      ) as HTMLButtonElement;
+      expect(modeIn).not.toBeNull();
+      expect(modeOut).not.toBeNull();
       if (record.natural === "in" || record.natural === "out") {
-        expect(toggle.hidden).toBe(false);
+        expect(modeIn.disabled).toBe(false);
+        expect(modeOut.disabled).toBe(false);
+        expect(modeIn.getAttribute("aria-pressed")).toBe(
+          record.natural === "in" ? "true" : "false",
+        );
+        expect(modeOut.getAttribute("aria-pressed")).toBe(
+          record.natural === "out" ? "true" : "false",
+        );
       } else {
-        expect(toggle.hidden).toBe(true);
+        expect(modeIn.disabled).toBe(true);
+        expect(modeOut.disabled).toBe(true);
+      }
+    }
+  });
+
+  it("every card renders four sliders with the spec ranges; inapplicable ones disabled", () => {
+    for (const record of PRESETS) {
+      const host = document.createElement("div");
+      host.innerHTML = renderCard(record);
+      const card = host.firstElementChild as Element;
+      const sliders = Array.from(
+        card.querySelectorAll('input[type="range"]'),
+      ) as HTMLInputElement[];
+      expect(sliders.map((s) => s.dataset.control)).toEqual([
+        "duration",
+        "distance",
+        "gap",
+        "delay",
+      ]);
+      const byKey = (key: string) =>
+        card.querySelector(
+          `[data-control="${key}"]`,
+        ) as HTMLInputElement;
+      const duration = byKey("duration");
+      expect([
+        duration.min,
+        duration.max,
+        duration.step,
+        duration.value,
+        duration.disabled,
+      ]).toEqual([
+        "100",
+        String(Math.max(2000, Number(record.defaults.duration))),
+        "50",
+        String(record.defaults.duration),
+        false,
+      ]);
+      expect(
+        card.querySelector('[data-value="duration"]')?.textContent,
+      ).toBe(`${record.defaults.duration} ms`);
+      const distance = byKey("distance");
+      expect([distance.min, distance.max, distance.step]).toEqual([
+        "0",
+        "96",
+        "4",
+      ]);
+      expect(distance.disabled).toBe(!usesDistance(record));
+      expect(card.querySelector('[data-value="distance"]')?.textContent).toBe(
+        usesDistance(record) ? "24 px" : "—",
+      );
+      const gap = byKey("gap");
+      expect([gap.min, gap.max, gap.step]).toEqual(["0", "400", "10"]);
+      expect(gap.disabled).toBe(record.defaults.gap === undefined);
+      expect(card.querySelector('[data-value="gap"]')?.textContent).toBe(
+        record.defaults.gap === undefined ? "—" : "80 ms",
+      );
+      const delay = byKey("delay");
+      expect([delay.min, delay.max, delay.step, delay.value]).toEqual([
+        "0",
+        "2000",
+        "50",
+        "0",
+      ]);
+      expect(delay.disabled).toBe(false);
+      expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
+        "0 ms",
+      );
+    }
+  });
+
+  it("every card renders the seven easing buttons in spec order, pressed = default", () => {
+    for (const record of PRESETS) {
+      const host = document.createElement("div");
+      host.innerHTML = renderCard(record);
+      const card = host.firstElementChild as Element;
+      const buttons = Array.from(
+        card.querySelectorAll("[data-gallery-easing]"),
+      ) as HTMLButtonElement[];
+      expect(buttons.map((b) => b.dataset.galleryEasing)).toEqual(
+        EASING_BUTTONS,
+      );
+      // The rendered list is the library's locked easing set (§7) —
+      // drift between the two fails loudly here.
+      expect(new Set(buttons.map((b) => b.dataset.galleryEasing))).toEqual(
+        new Set(Object.keys(EASING_VALUES)),
+      );
+      for (const button of buttons) {
+        expect(button.getAttribute("aria-pressed")).toBe(
+          button.dataset.galleryEasing === record.defaults.easing
+            ? "true"
+            : "false",
+        );
       }
     }
   });
@@ -158,7 +276,7 @@ describe("gallery generation", () => {
     }
   });
 
-  it("Play runs the card's shown config on its sample; the toggle flips mode and replays", () => {
+  it("Play runs the card's shown config on its sample; the mode buttons flip mode and replay", () => {
     document.body.innerHTML = renderGallery(PRESETS);
     wireGallery();
     const card = document.querySelector(
@@ -167,21 +285,149 @@ describe("gallery generation", () => {
     const play = card.querySelector(
       "[data-gallery-play]",
     ) as HTMLButtonElement;
-    const toggle = card.querySelector(
-      "[data-gallery-direction]",
+    const modeIn = card.querySelector(
+      '[data-gallery-mode="in"]',
+    ) as HTMLButtonElement;
+    const modeOut = card.querySelector(
+      '[data-gallery-mode="out"]',
     ) as HTMLButtonElement;
     play.click();
     expect(animateCalls).toHaveLength(1);
     expect(animateCalls[0].target).toBe(sampleElement(card));
     expect(animateCalls[0].options.duration).toBe(600);
     const before = animateCalls.length;
-    toggle.click();
-    expect(toggle.textContent).toBe("Out");
+    modeOut.click();
+    expect(modeOut.getAttribute("aria-pressed")).toBe("true");
+    expect(modeIn.getAttribute("aria-pressed")).toBe("false");
     expect(cardShownConfig(card)?.mode).toBe("out");
     expect(animateCalls.length).toBeGreaterThan(before);
-    toggle.click();
-    expect(toggle.textContent).toBe("In");
+    modeIn.click();
+    expect(modeIn.getAttribute("aria-pressed")).toBe("true");
     expect(cardShownConfig(card)?.mode).toBeUndefined();
+  });
+
+  it("mode buttons are dead on direction-neutral cards: disabled, clicking changes nothing", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const modeOut = card.querySelector(
+      '[data-gallery-mode="out"]',
+    ) as HTMLButtonElement;
+    expect(modeOut.disabled).toBe(true);
+    const before = animateCalls.length;
+    const shownBefore = card.querySelector(".card-config")?.textContent;
+    modeOut.click();
+    expect(card.querySelector(".card-config")?.textContent).toBe(shownBefore);
+    expect(animateCalls.length).toBe(before);
+  });
+
+  it("slider input updates the shown code immediately and does not replay; Play then runs the new value", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const slider = card.querySelector(
+      '[data-control="duration"]',
+    ) as HTMLInputElement;
+    const play = card.querySelector(
+      "[data-gallery-play]",
+    ) as HTMLButtonElement;
+    const before = animateCalls.length;
+    slider.value = "1500";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(cardShownConfig(card)?.duration).toBe(1500);
+    expect(card.querySelector('[data-value="duration"]')?.textContent).toBe(
+      "1500 ms",
+    );
+    expect(animateCalls.length).toBe(before);
+    play.click();
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls.at(-1)?.options.duration).toBe(1500);
+  });
+
+  it("delay 0 removes the key; above 0 adds it; returning to 0 removes it again — never replaying", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const slider = card.querySelector(
+      '[data-control="delay"]',
+    ) as HTMLInputElement;
+    const before = animateCalls.length;
+    expect(cardShownConfig(card)?.delay).toBeUndefined();
+    slider.value = "500";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(cardShownConfig(card)?.delay).toBe(500);
+    expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
+      "500 ms",
+    );
+    slider.value = "0";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(cardShownConfig(card)?.delay).toBeUndefined();
+    expect(animateCalls.length).toBe(before);
+  });
+
+  it("easing button updates the code + pressed state and replays", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const linear = card.querySelector(
+      '[data-gallery-easing="linear"]',
+    ) as HTMLButtonElement;
+    const smooth = card.querySelector(
+      '[data-gallery-easing="smooth"]',
+    ) as HTMLButtonElement;
+    const before = animateCalls.length;
+    linear.click();
+    expect(cardShownConfig(card)?.easing).toBe("linear");
+    expect(linear.getAttribute("aria-pressed")).toBe("true");
+    expect(smooth.getAttribute("aria-pressed")).toBe("false");
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls.at(-1)?.options.easing).toBe("linear");
+  });
+
+  it("configs still validate after sweeping every control to its extremes", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    // jsdom has no SVG geometry API: draw-in measures the path with
+    // getTotalLength(), so stub it as the other draw-in tests do.
+    const drawIn = document.querySelector(
+      '.gallery-card[data-preset="draw-in"] .sample-svg path',
+    ) as unknown as { getTotalLength: () => number };
+    if (drawIn) drawIn.getTotalLength = () => 100;
+    for (const card of Array.from(
+      document.querySelectorAll(".gallery-card"),
+    )) {
+      const setSlider = (key: string, value: string): void => {
+        const slider = card.querySelector(
+          `[data-control="${key}"]`,
+        ) as HTMLInputElement;
+        if (slider.disabled) return;
+        slider.value = value;
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      setSlider("duration", "2000");
+      setSlider("distance", "96");
+      setSlider("gap", "400");
+      setSlider("delay", "2000");
+      const overshoot = card.querySelector(
+        '[data-gallery-easing="overshoot"]',
+      ) as HTMLButtonElement;
+      overshoot.click();
+      const modeOut = card.querySelector(
+        '[data-gallery-mode="out"]',
+      ) as HTMLButtonElement;
+      if (!modeOut.disabled) modeOut.click();
+      const config = cardShownConfig(card);
+      expect(config).not.toBeNull();
+      expect(validate(config).valid).toBe(true);
+    }
   });
 
   it("every card config validates", () => {
@@ -346,6 +592,81 @@ describe("scene timelines", () => {
     }
   });
 
+  it("every caption fade-out carries fill: forwards (#61)", () => {
+    // The fill is load-bearing (demo spec §4.3): a fade-out with the
+    // default `both` fill applies its from-state (opacity 1)
+    // backwards during its delay and wins the composite, so captions
+    // yet to fade out read visible before their turn.
+    for (const timeline of [CM_TIMELINE, EXPLAINER60_TIMELINE]) {
+      const fadeOuts = timeline.steps.filter(
+        (s) => (s.config as AnimationConfig).preset === "fade-out",
+      );
+      expect(fadeOuts.length).toBeGreaterThan(0);
+      expect(
+        fadeOuts.every(
+          (s) => (s.config as AnimationConfig).fill === "forwards",
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("the CM starting frame is grid + labels + caption 1 (#61)", () => {
+    // The wire function finishes the first 12 animations in schedule
+    // order; this pins what those 12 are, so reordering the timeline
+    // fails here instead of silently finishing the wrong animations.
+    const grid = CM_TIMELINE.steps[0].config as SequenceConfig;
+    expect(grid.steps).toHaveLength(3);
+    const labels = CM_TIMELINE.steps[1].config as SequenceConfig;
+    expect(labels.steps).toHaveLength(8);
+    expect(CM_TIMELINE.steps[2].target).toBe("#cm-cap-1");
+  });
+
+  it("chapter 5 fades caption 5 out before the payoff (#61)", () => {
+    const cap5Up = EXPLAINER60_TIMELINE.steps.findIndex(
+      (s) =>
+        s.target === "#e60-cap-5" &&
+        (s.config as AnimationConfig).preset === "fade-up",
+    );
+    const cap5Out = EXPLAINER60_TIMELINE.steps[cap5Up + 1];
+    expect(cap5Out.target).toBe("#e60-cap-5");
+    expect((cap5Out.config as AnimationConfig).preset).toBe("fade-out");
+    expect((cap5Out.config as AnimationConfig).fill).toBe("forwards");
+    // The badge delay drops 5,900 → 5,500 ms so the total stays
+    // exactly 60,000 ms with the added 400 ms fade-out.
+    const badge = EXPLAINER60_TIMELINE.steps.find(
+      (s) => s.target === "#e60-badge",
+    );
+    expect((badge?.config as AnimationConfig).delay).toBe(5500);
+  });
+
+  it("chapter 4's assemble split keeps the same stagger slots (#61)", () => {
+    const ch4 = EXPLAINER60_TIMELINE.steps.find((s) => s.at === 40000);
+    const nested = ch4?.config as SequenceConfig;
+    expect(nested.mode).toBe("parallel");
+    expect(nested.steps).toHaveLength(2);
+    // The five already-shown children fade up with fill: forwards
+    // (stagger 80, offsets 0–320); the dots keep the default fill at
+    // offset 400. Same slots, same 1,000 ms total.
+    const shown = nested.steps[0].config as SequenceConfig;
+    expect(shown.mode).toBe("parallel");
+    expect(shown.stagger).toEqual({ gap: 80 });
+    expect(shown.steps.map((s) => s.target)).toEqual([
+      "#e60-config",
+      "#e60-compiler-labels",
+      "#e60-arrow",
+      "#e60-arrow-2",
+      "#e60-browser",
+    ]);
+    expect(
+      shown.steps.every(
+        (s) => (s.config as AnimationConfig).fill === "forwards",
+      ),
+    ).toBe(true);
+    expect(nested.steps[1].target).toBe("#e60-dots");
+    expect(nested.steps[1].at).toBe(400);
+    expect((nested.steps[1].config as AnimationConfig).fill).toBeUndefined();
+  });
+
   it("hero totals are computed, never declared", () => {
     expect(totalDuration(HERO_TIMELINE)).toBe(4490);
     expect(totalDuration(SCENE_A_TIMELINE)).toBe(17250);
@@ -382,13 +703,15 @@ describe("explainer player math", () => {
 
   it("degraded totals mirror the compiler's §12 rules", () => {
     // instant: every duration 0, delays survive — the closing badge
-    // delay (5,900 ms) is the only duration left, and it starts at
+    // delay (5,500 ms) is the only duration left, and it starts at
     // 52,000 (the chapter-5 `at`, since every earlier step is 0 ms),
-    // so the total is 57,900 ms.
-    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "instant")).toBe(57900);
+    // so the total is 57,500 ms.
+    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "instant")).toBe(57500);
     // auto: every duration capped at 200 ms, iterations forced to 1.
     // The float step (3,000 ms x 4) degrades to a single 200 ms pass.
-    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "auto")).toBe(58700);
+    // Chapter 5 is four 200 ms steps + the badge (200 ms + 5,500 ms
+    // delay) from 52,000, so the total is 58,500 ms.
+    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "auto")).toBe(58500);
     expect(degradedTotalDuration(EXPLAINER60_TIMELINE, null)).toBe(60000);
   });
 
@@ -502,6 +825,22 @@ describe("confusion matrix", () => {
     const before = animateCalls.length;
     (document.querySelector("#cm-restart") as HTMLButtonElement).click();
     expect(animateCalls.length).toBeGreaterThan(before);
+  });
+
+  it("at rest the starting frame is finished: grid + labels + caption 1 (#61)", () => {
+    mountCm();
+    // The first 12 animations in schedule order (3 grid draw-ins,
+    // 8 label fade-ups, caption 1's fade-up) are finished at build,
+    // so the stage shows the completed diagram and caption 1 before
+    // Play. The 13th (the TP cell pulse) is not.
+    expect(animateCalls).toHaveLength(26);
+    expect(
+      animateCalls
+        .slice(0, 12)
+        .every((c) => c.anim.calls.includes("finish")),
+    ).toBe(true);
+    expect(animateCalls[12].anim.calls).not.toContain("finish");
+    expect(animateCalls[12].target.id).toBe("cm-cell-tp");
   });
 });
 
@@ -635,6 +974,14 @@ describe("hero", () => {
     expect(imageCalls).toHaveLength(1);
     expect(imageCalls[0].options.duration).toBe(12000);
     expect(PRESET_NAMES.has("ken-burns")).toBe(true);
+    // The shown config lists the parallel ken-burns animation
+    // alongside the timeline (demo spec §3.1, #61) — the effect
+    // appears in the code the visitor reads.
+    const configText =
+      document.querySelector("#hero-config")?.textContent ?? "";
+    expect(configText).toContain("ken-burns");
+    expect(configText).toContain("#hero-image");
+    expect(configText).toContain("12000");
     warn.mockRestore();
   });
 });
@@ -676,6 +1023,20 @@ describe("player wiring", () => {
     const markers = document.querySelectorAll("#player-chapters button");
     expect(markers).toHaveLength(5);
     expect(document.querySelector("#player-time")?.textContent).toBe("0:00 / 1:00");
+  });
+
+  it("at rest the starting frame is finished: Config node + caption 1 (#61)", () => {
+    mountPlayer();
+    // The first 2 animations in schedule order are finished at build,
+    // so the stage shows the Config node and caption 1 before Play.
+    // The 3rd (the arrow draw-in) is not.
+    expect(
+      animateCalls
+        .slice(0, 2)
+        .every((c) => c.anim.calls.includes("finish")),
+    ).toBe(true);
+    expect(animateCalls[2].anim.calls).not.toContain("finish");
+    expect(animateCalls[2].target.id).toBe("e60-arrow");
   });
 
   it("seeking to a chapter finishes the prefix and plays the suffix", () => {

@@ -118,13 +118,26 @@ header .size-badge { margin-left: calc(var(--dm-space) * 1); }
   padding: calc(var(--dm-space) * 2);
 }
 .featured-card pre { margin: 0 0 calc(var(--dm-space) * 2); }
-.hero-image-wrap, .hero-scene-image-wrap { margin: calc(var(--dm-space) * 2) 0 0; }
+/* The wraps clip (demo spec §3.1, #61): the ken-burns drift scales
+   the image to 1.15×, and without the clip the zoom spills past the
+   frame — measured at 360 px, it covered the top ~20 px of the
+   Replay button below for the second half of each drift. */
+.hero-image-wrap, .hero-scene-image-wrap { margin: calc(var(--dm-space) * 2) 0 0; overflow: hidden; border-radius: var(--dm-radius-card); }
 .hero-image-wrap img, .hero-scene-image-wrap img {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: var(--dm-radius-card);
 }
+.hero-image-wrap figcaption { padding-top: calc(var(--dm-space) * 1); font-size: 0.875rem; font-style: italic; color: var(--dm-ink-muted); }
+
+/* Grid blowout guard (demo spec §5.5, #61): grid items default to
+   min-width: auto, so an intrinsically-wide child (the 1200 px hero
+   image) forces its track wider and the page scrolls sideways at
+   360 px — measured scrollWidth 1226 at a 360 px viewport. min-width:
+   0 lets the track shrink to the container; the fluid children
+   (width: 100%) do the rest. */
+.hero-grid > *, .hero-scene > *, .playground-grid > *, .cm-frame > * { min-width: 0; }
 .scene-actions { margin-top: calc(var(--dm-space) * 3); }
 
 /* --- Config disclosure (demo spec §6.1) --------------------------------- */
@@ -167,6 +180,25 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-card .card-config { font-size: 0.75rem; white-space: pre-wrap; word-break: break-word; margin: 0; }
 .gallery-card .card-actions { display: flex; gap: calc(var(--dm-space) * 1); flex-wrap: wrap; margin-top: auto; }
 .gallery-card .card-actions button { padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.5); font-size: 0.875rem; }
+
+/* --- Gallery control panel (demo spec §6.1, #60) ------------------------ */
+/* Sliders + push buttons, one panel per card. Rows are flex so the
+ * slider takes whatever width the label/value leave — the panel stacks
+ * vertically and the card never overflows at 360 px. Every target is
+ * ≥ 44 px (§5.5); the pressed state reuses the global
+ * `button[aria-pressed="true"]` rule. */
+.gallery-card .card-controls { display: flex; flex-direction: column; gap: calc(var(--dm-space) * 0.5); }
+.gallery-card .control-row { display: flex; align-items: center; gap: calc(var(--dm-space) * 1); min-height: 44px; }
+.gallery-card .control-row > label,
+.gallery-card .control-row > .control-label { flex: 0 0 92px; font-size: 0.875rem; color: var(--dm-ink-muted); }
+.gallery-card .control-row input[type="range"] { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--dm-accent); }
+.gallery-card .control-row output { flex: 0 0 60px; font-size: 0.875rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gallery-card .control-row input[type="range"]:disabled { opacity: 0.4; }
+.gallery-card .control-row input[type="range"]:disabled + output { opacity: 0.4; }
+.gallery-card .control-row:has(> input[type="range"]:disabled) > label { opacity: 0.4; }
+.gallery-card .control-buttons { flex-wrap: wrap; row-gap: calc(var(--dm-space) * 0.5); }
+.gallery-card .control-buttons button { min-height: 44px; padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.25); font-size: 0.875rem; }
+.gallery-card .control-buttons button:disabled { opacity: 0.4; }
 
 /* --- Scenes (Act 3, demo spec §3.3) ------------------------------------- */
 .scene { margin-top: calc(var(--dm-space) * 6); }
@@ -358,6 +390,11 @@ html[data-motion="reduced"] [data-animin-wired] { animation: none !important; }
      hamburger; six short links fit by scrolling. */
   header nav { flex-wrap: nowrap; overflow-x: auto; }
   header .size-badge { display: none; }
+  /* The header row (wordmark + nav + two buttons) is wider than
+     360 px at the default padding/gap, and the last button sticks
+     out 8 px — the page's last horizontal overflow (#61). Tighter
+     padding and gap buy back 40 px; the nav still scrolls. */
+  header { padding: 0 calc(var(--dm-space) * 1.5); gap: calc(var(--dm-space) * 1); }
   header button { padding-left: calc(var(--dm-space) * 1.25); padding-right: calc(var(--dm-space) * 1.25); white-space: nowrap; }
   .hero-grid, .hero-scene, .playground-grid, .cm-frame { grid-template-columns: 1fr; }
   #deck-s2 { grid-template-columns: 1fr; }

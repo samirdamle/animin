@@ -35,7 +35,7 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 - Subcopy: `Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.`
 - Primary CTA: `See it move` (anchor to #gallery). Secondary CTA: `npm i @samirdamle/animin` (copies the install command, §6.4).
 - Featured card: a code sample (`import { animin } from "@samirdamle/animin"` + one `fade-up` call) above the size badge. The badge reads the measured core size, injected at build time (§7.3) — never a hardcoded number.
-- Image panel: a single image with a slow `ken-burns` drift (12 s, `alternate`). The image is the story-scene lead image (§4.4), reused so the page pays for one hero image, not two.
+- Image panel: a single image with a slow `ken-burns` drift (12 s, `alternate`). The image is the story-scene lead image (§4.4), reused so the page pays for one hero image, not two. The panel carries a visible label naming the effect and its config (see the ken-burns paragraph below) — an unlabelled drifting photo reads as a static picture, and the label is what makes the treatment legible.
 
 **What it demonstrates.** Staggered entrances (`fade-up`, stagger gap 80, `from: "first"`), hero composition, image treatment (`ken-burns`), restraint (the badge pulses once — `pulse`, iterations 1 — and then stops; nothing loops on the hero).
 
@@ -61,20 +61,22 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 
 Total duration is computed (§3.3 Rule L), never declared. Headline words are separate `<span class="word">` elements so the stagger has targets. The staggered words are a nested parallel sequence — one step per word, with the stagger on the nested sequence (library §3.3): stagger is sequence-level, never a step-config field, so a step config carrying `stagger` would fail validation. **The ken-burns image is deliberately NOT a step in this sequence:** it runs as its own load-triggered animation (`{ "preset": "ken-burns", "duration": 12000 }` on `#hero-image`, started by its own `animin()` call, not by the sequence). A 12 s step inside a serial sequence would hold up every step after it — the badge pulse would not fire until the drift finished. The image drifts in parallel with the sequence from page load.
 
+**Labelling (added #61).** The image panel carries a visible `<figcaption>`: `ken-burns — a slow zoom and pan · 12 s, alternate, looping`, and the hero's shown config lists the parallel animation alongside the timeline (`{ "target": "#hero-image", "config": { "preset": "ken-burns", "duration": 12000 } }` — the `alternate` direction and infinite iterations are the preset's defaults, library §8.4). The label and the listing are the same fact in two places: the effect is named where it is seen and where its config is read. The story chapter images (§4.4) carry no such label — their figcaptions are the narrative, and the drift there is ambient, not the demonstration. **Clipping.** The image wrapper clips (`overflow: hidden`): the drift scales the image to 1.15×, and without the clip the zoom spills past the frame — measured at 360 px, it covered the top ~20 px of the Replay button below for the second half of each drift (peak overlap ≈ 1,800 px²). The same clip applies to every animated image wrapper (`.hero-scene-image-wrap`; `.story-chapter` already clips).
+
 ### 3.2 Act 2 — Preset gallery
 
-**What the visitor sees.** All 25 presets (§8 of the library spec) as cards in a grid. Each card: preset name + family, a live sample element, a "Play" button, an in/out toggle (for enter/exit presets), the config as JSON in a `<pre>`, and a copy button.
+**What the visitor sees.** All 25 presets (§8 of the library spec) as cards in a grid. Each card: preset name + family, a live sample element, a control panel (four sliders + easing and mode push buttons, §6.1), a "Play" button, the config as JSON in a `<pre>`, and a copy button.
 
-**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the in/out toggle replays the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
+**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the In/Out buttons replay the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
 
-**What the visitor can do.** Play any preset; flip in/out and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
+**What the visitor can do.** Play any preset; tune its parameters on the card's sliders and push buttons and watch the shown config update live, then Play to see the new values run; flip in/out and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
 
 **Rules (locked).**
 
 - The gallery is generated from `presets.json` (library §14.2, §8.6) — the cards are rendered from the same data as the TypeScript registry, so the gallery can never drift from the catalogue. A preset missing from the gallery is a bug; a card for a preset that does not exist is impossible by construction.
 - Card sample elements are deliberately boring (a plain square / line of text) so the motion, not the prop, is what the visitor judges.
-- `mode` toggle appears only on enter/exit presets; emphasis/loop/SVG cards show no toggle (mode is ignored for them, library §8).
 - The gallery grid is 1 column on phones, 2 at ≥ 720 px, 3 at ≥ 1100 px (§5.5).
+- Every card carries the same control panel (§6.1): four sliders (duration, distance, stagger gap, delay) and two push-button groups (easing, mode). A control that cannot change what the card does is rendered disabled, never omitted — the panel is uniform across cards, and a disabled control is itself the statement that the parameter does not apply to this preset.
 
 ### 3.3 Act 3 — Use-case scenes
 
@@ -225,20 +227,29 @@ Note: the `wipe-in` on `#deck-s3` is the screen transition itself (the closing s
   ] } },
   { "target": "#cm-cap-1", "config": { "preset": "fade-up", "duration": 600 } },
   { "target": "#cm-cell-tp", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-1", "config": { "preset": "fade-out", "mode": "out", "duration": 400, "fill": "forwards" } },
   { "target": "#cm-cap-2", "config": { "preset": "fade-up", "duration": 600 } },
   { "target": "#cm-cell-fn", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-2", "config": { "preset": "fade-out", "mode": "out", "duration": 400, "fill": "forwards" } },
   { "target": "#cm-cap-3", "config": { "preset": "fade-up", "duration": 600 } },
   { "target": "#cm-cell-fp", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-3", "config": { "preset": "fade-out", "mode": "out", "duration": 400, "fill": "forwards" } },
   { "target": "#cm-cap-4", "config": { "preset": "fade-up", "duration": 600 } },
   { "target": "#cm-cell-tn", "config": { "preset": "pulse", "duration": 500 } },
+  { "target": "#cm-cap-4", "config": { "preset": "fade-out", "mode": "out", "duration": 400, "fill": "forwards" } },
   { "target": "#cm-cap-5", "config": { "preset": "fade-up", "duration": 600 } },
+  { "target": "#cm-cap-5", "config": { "preset": "fade-out", "mode": "out", "duration": 400, "fill": "forwards" } },
   { "target": "#cm-cap-6", "config": { "preset": "fade-up", "duration": 600 } }
 ]}
 ```
 
-The labels step is the assemble expansion, not an `assemble` step: `sequence()` throws on an `assemble` step — only `animin()` expands it (library §11; core follow-up #49, deferred past v0.1). The expansion is a nested parallel `fade-up` stagger over the container's eight element children (the four row/column labels and the four cell labels), gap 80, 600 ms each — exactly what `assemble` does, same effect, same timing. The step totals 7 × 80 + 600 = 1,160 ms, so the scene total is 10,200 ms, not the 9,640 ms a bare `assemble` step would count.
+The labels step is the assemble expansion, spelled out by hand: `sequence()` now expands an `assemble` step at runtime (library §11; core follow-up #49, merged as PR #55), so the demo could write it as a single `assemble` step — the hand-spelled form below stays as it is. The expansion is a nested parallel `fade-up` stagger over the container's eight element children (the four row/column labels and the four cell labels), gap 80, 600 ms each — exactly what `assemble` does, same effect, same timing. The step totals 7 × 80 + 600 = 1,160 ms, so the scene total is 10,200 ms, not the 9,640 ms a bare `assemble` step would count.
 
 Captions cross-fade: each caption's `fade-up` is preceded by the previous caption's `fade-out` (`mode: "out"`, 400 ms) — the sequence shows one caption at a time. Cell `pulse` highlights the box the current caption is about. Grid lines are `SVGGeometryElement` paths, so `draw-in` applies (library §11); the group labels use the assemble expansion.
+
+**Fill rule (added #61).** Every caption fade-out step carries `fill: "forwards"`. A fade-out with the default `both` fill applies its from-state (opacity 1) backwards during its delay — and a later-created animation wins the composite, so the fade-out un-hides the caption before its turn: measured at rest, captions 1–5 were all visible (opacity 1.00), and mid-run every not-yet-faded caption stayed visible alongside the current one. With `fill: "forwards"` the fade-out contributes nothing before it runs, the fade-up's backwards fill (opacity 0) holds the caption hidden, and exactly one caption is visible at a time.
+
+**Resting state (added #61).** A stage never presents empty or with overlapping text. At rest (before Play) the CM stage shows the completed diagram — grid drawn, labels shown — and caption 1 only. Mechanism: the wire function builds the paused timeline, then finishes the starting-frame animations (the 3 grid draw-ins, the 8 label fade-ups, caption 1's fade-up — the first 12 animations in schedule order). Play restarts them: a WAAPI `play()` on a finished animation seeks it back to the start, so the diagram redraws from the top exactly as the visitor expects. Restart rebuilds and re-applies the same finish. The count is pinned in tests by the timeline's step structure, so reordering the timeline fails loudly instead of silently finishing the wrong animations.
 
 **Depends on:** library steps 2–7 (schema through SVG handling) + step 9 (presets). This is the hardest SVG case on the page, deliberately: if `draw-in` + the assemble expansion work here, they work anywhere.
 
@@ -279,9 +290,13 @@ Captions cross-fade: each caption's `fade-up` is preceded by the previous captio
 | 2 | The compiler | 10–25 s | `The compiler turns that config into native animation work — keyframes, variables, timing.` | `draw-in` on the arrow path; the assemble expansion on the compiler labels (three `<text>` children, `fade-up` 600 ms, staggered 80 ms) |
 | 3 | The browser moves | 25–40 s | `Then it steps aside. CSS and the Web Animations API do the moving — no ticker, no per-frame JS.` | The Browser node `zoom-in`; a sample element loops `float` |
 | 4 | The diagram builds | 40–52 s | `The same engine draws diagrams, assembles groups, and staggers a hundred targets.` | the assemble expansion over the diagram's six children (`fade-up` 600 ms, staggered 80 ms); `fade-up` captions |
-| 5 | The payoff | 52–60 s | `One tiny core. Every animation. Fifteen kilobytes.` | Headline `fade-up`; size badge `pulse` once |
+| 5 | The payoff | 52–60 s | `One tiny core. Every animation. Fifteen kilobytes.` | Caption 5 fades out before the payoff fades up (the payoff replaces it — same words, larger type — so the two must never share the stage); headline `fade-up`; size badge `pulse` once |
 
 **Timeline (serial, `at` offsets pin chapters; total computed = 60,000 ms):** chapter steps use `at` (0, 10000, 25000, 40000, 52000) with durations that sum to the chapter lengths above; every step is an `AnimationConfig` or nested `SequenceConfig` per library §3.3. The player seeks by chapter (§6.3). Captions are the voiceover stand-in in v0.1 (§2); a real voiceover track is a later addition (§11 Q7), not a v0.1 promise.
+
+**One caption at a time (added #61).** The caption fade-out steps all carry `fill: "forwards"` (the rule in §4.3 — same composite mechanism). Chapter 5 gains the fade-out the timeline was missing: caption 5 fades out (400 ms) before the payoff fades up, and the closing badge delay drops 5,900 → 5,500 ms, so the total stays exactly 60,000 ms. Chapter 4's assemble expansion is split in two inside one nested parallel sequence: the five already-shown children fade up with `fill: "forwards"` (stagger 80, offsets 0–320), and the dots fade up with the default fill at offset 400. The split keeps the same stagger slots and the same 1,000 ms total — but without it, the assemble step's backwards fill (opacity 0, delay 40 s) masks the completed chapters 1–3 and the stage stays blank until 0:40 (measured: every diagram group read opacity 0.00 at 0:10 and 0:25, and the diagram only appeared at 0:40). With the split, the diagram builds progressively from 0 s and re-assembles at 0:40 as the chapter's beat.
+
+**Resting state (added #61).** Same rule as §4.3: at rest the stage shows the Config node and caption 1 only. The wire function finishes the first two animations (Config fade-up, caption 1 fade-up) after building the paused timeline; Play restarts them. The player's seek and restart paths rebuild through the same helper, so the rest state is re-applied on every rebuild.
 
 **Depends on:** library steps 2–10 + the §14.6 acceptance test. This act *is* the acceptance test, played in public.
 
@@ -364,15 +379,33 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 - Scene frames keep 16:9 where the scene needs it (deck, explainer stage); the story images are 16:9 at all widths.
 - Touch targets ≥ 44 px (all buttons, toggles, chapter markers). No hover-only information: every hover effect has a focus equivalent (library `focus` trigger), and every gallery card is fully operable by keyboard (button + toggle are native controls).
 - Type uses `clamp()` everywhere (§5.2) — no fixed px sizes above the base scale. Horizontal scrolling is a bug: the page must not scroll sideways at 360 px width.
+- **No horizontal overflow, ever (added #61).** At 360 px and 390 px, `document.documentElement.scrollWidth` equals the viewport width — verified in a real browser, not by inspection. The rule that makes it hold: every grid child carries `min-width: 0`. Grid items default to `min-width: auto`, so an intrinsically-wide child forces its track wider: measured before the fix, the hero image's intrinsic 1200 px width blew the single-column hero track to 1200 px and the page scrolled sideways (scrollWidth 1226 at 360 px). The rule applies to the children of `.hero-grid`, `.hero-scene`, `.playground-grid`, and `.cm-frame` — never a `width` on the image, which must stay fluid. **Animated image wrappers clip** (`overflow: hidden` on `.hero-image-wrap` and `.hero-scene-image-wrap`; `.story-chapter` already clips): a scaling drift must never paint outside its frame, whatever the viewport — see §3.1.
 - The demo is tested at 390 × 844 (Samir's iPhone) as the primary viewport, then at 1280 × 800 desktop.
 
 ## 6. Interactive elements
 
 ### 6.1 Preset gallery mechanics
 
-- Cards are rendered from `presets.json` (library §8.6, §14.2) at build time — the demo build script generates the gallery markup from the same data file, so a preset added to the library appears in the gallery with no demo edit. Each card's sample element, config `<pre>`, Play button, and (where applicable) in/out toggle are generated from the same record.
-- Play: calls `animin(sampleEl, config)`; replay cancels the running animation first (`interrupt: "cancel"` default). The in/out toggle replays with `mode` flipped (library §3.1 Rule M) and updates the shown config to match — the config shown is always the config that last ran.
+- Cards are rendered from `presets.json` (library §8.6, §14.2) at build time — the demo build script generates the gallery markup from the same data file, so a preset added to the library appears in the gallery with no demo edit. Each card's sample element, config `<pre>`, Play button, and control panel are generated from the same record.
+- Play: calls `animin(sampleEl, config)`; replay cancels the running animation first (`interrupt: "cancel"` default). The In/Out buttons replay with `mode` flipped (library §3.1 Rule M) and update the shown config to match — the config shown is always the config that last ran.
 - Cards are independent: playing one never cancels another (each card owns its instance; there is no shared timeline across cards).
+- **Per-card controls (#60).** One control panel per card, rendered server-side from the same `presets.json` record as the card (so the controls exist from first paint, like Play). Control inventory, locked:
+  - **Sliders** (native `<input type="range">`, each with a visible value readout): duration, distance, stagger gap, delay.
+    - Duration: 100–`max(2000, default)` ms, step 50, starting at the preset's default duration (600 / 400 / 500 / 700 / 1200 / 2000 / 3000 / 8000 / 12000). The 2000 ms floor is what makes the issue's example reachable — duration 1500 on a 600 ms preset must be settable.
+    - Distance: 0–96 px, step 4, starting at the preset's default distance (24). Applies only where the preset's effects reference `distance` (fade-up/down/left/right, rise-out — computed from the record's effects at render time); otherwise disabled, value readout "—".
+    - Stagger gap: 0–400 ms, step 10, starting at the preset's default gap (80). Applies only to `assemble` (the only preset whose defaults carry `gap`); otherwise disabled, value readout "—".
+    - Delay: 0–2000 ms, step 50, starting at 0. Delay is a universal config field; it applies to every preset. At 0 the `delay` key is absent from the shown config; above 0 it is present.
+  - **Push buttons** (native `<button>`, `aria-pressed` for the active choice):
+    - Easing: one button per built-in easing (library §7) — smooth, linear, ease, ease-in, ease-out, ease-in-out, overshoot, in that order (smooth first: it is the signature default). The list is the library's locked set; there is no `spring` easing in the library, so there is no spring button. The rendered list is cross-checked against `EASING_VALUES` in tests, so drift fails loudly. Applies to every preset (all carry an easing).
+    - Mode: two buttons, In / Out. Applies only where `mode` has an effect — enter/exit presets and draw-in (natural `in`/`out`). Direction-neutral presets (emphasis, loop, assemble) ignore `mode` at compile time (library §8.5, compile Rule M), so their mode group is rendered disabled: a live button that wrote a key the compiler ignores would lie about what runs. This replaces the old single in/out toggle — the toggle is gone.
+    - Replay is **not** a separate button: Play replays on every tap, including after a control change. The issue's "Replay" action is Play itself; a duplicate button would be a second control for one behaviour.
+  - **Code sync, one-way (controls → code).** The shown config `<pre>` is the source of truth — Play parses it and runs exactly what it shows. Every control change rewrites the `<pre>` text immediately (compact JSON, as today). The code is a live read-out, never a second editor: hand-editing the code is out of scope.
+  - **At-rest identity.** With every control at its starting position, the shown config is exactly `{ preset, ...defaults }` (plus `mode` only when flipped from natural, `delay` only when above 0). A control that returns to its starting value removes the key it added — the card never shows a config that differs from the defaults without a visible reason.
+  - **No replay on drag.** A slider move updates the code and the value readout only — it never replays. The user taps Play to see the new values. Push-button taps (easing, mode) update the code AND replay immediately: buttons act, sliders set. This is what keeps a drag from becoming a storm of replays while keeping discrete choices instantly visible.
+  - **Defaults untouched.** The controls are demo-side overrides of the shown config. They never write to `presets.json`, the preset registry, or the library's shipped defaults. Gallery cards only — the hero and the Act 5 player get no controls in this issue.
+  - **Early clicks (#59).** The control buttons are ordinary `<button>`s, so the early-click buffer covers them exactly as it covers Play. A slider drag landing before wiring is not buffered (range inputs are not clicks); the window is sub-second and the slider's value persists visually, so the user nudges it — recorded as a limitation, not fixed here.
+  - **Touch + layout.** Every control meets the §5.5 touch rule (targets ≥ 44 px); the panel stacks vertically inside the card and the card never overflows horizontally at 360 px.
+- **Early-click buffer (#59):** the buttons are server-rendered and clickable before `demo.js` wires them (a module script runs after parsing), so a click landing in that window was silently lost — zero pixel change, no error. An inline script in `demo/index.html` buffers such clicks on every `<button>` except copy buttons (clipboard writes need a user gesture, which a replayed click no longer carries); `drainEarlyClicks()` in `demo/src/early-clicks.ts`, called at the end of `main.ts` once every listener exists, replays each buffered click in order. A click is therefore either fully before wiring (queued, replayed once) or fully after it (handled live, never queued) — the wiring calls run synchronously in one task, so no click can land half-wired.
 
 ### 6.2 Playground
 
@@ -385,6 +418,7 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 - Controls: Play, Pause, Restart — wired to the `Timeline` object (library §9.2). Progress bar: the demo polls with `requestAnimationFrame` (demo-only code — the library never runs a ticker, library §9.4; the demo is allowed its own rAF for the player UI) and computes progress from **elapsed wall-clock time since play** (a `performance.now()` timestamp taken at play, accumulated across pauses) against `timeline.totalDuration`, updating a `<progress>`-style bar plus a `mm:ss / 1:00` readout. It does NOT read any single animation's `currentTime` — in a serial sequence that measures only the current step, not the timeline.
 - Chapter markers: five buttons under the bar, labelled with the chapter names (§4.5). Clicking a marker seeks: `timeline.finish()` through all steps before the chapter, then `play()` from the chapter's first step (the Timeline has no seek — finish-then-play is the locked mechanism, stated here so nobody invents a seek API in the demo).
 - Pause freezes at the current position; Restart cancels and plays from 0. When the timeline finishes, the Play button becomes "Replay".
+- **Resting state (added #61).** The player builds the paused timeline and then finishes its starting-frame animations (Config node + caption 1 — §4.5), so the stage shows the opening frame before Play instead of a blank stage. Play restarts finished animations (the platform contract — `play()` on a finished animation seeks to the start), so the opening replays from the top. Seek and Restart rebuild through the same helper, so the rest state is re-applied on every rebuild.
 - Keyboard: Space toggles play/pause when the player is focused; Left/Right arrows jump one chapter back/forward.
 
 ### 6.4 Copy buttons
@@ -410,7 +444,7 @@ demo/
     tokens.css          # design tokens (§5.1)
     styles.css          # layout + components; ZERO @keyframes rules (§2)
     chrome.ts           # header, theme toggle, motion toggle, size badge, copy helper
-    gallery.ts          # renders cards from presets.json; play + in/out toggle
+    gallery.ts          # renders cards from presets.json; play + per-card controls (§6.1)
     playground.ts       # editor, validate, run, copy JSON/attributes
     player.ts           # timeline player (§6.3)
     scenes/
@@ -531,6 +565,7 @@ Each phase is one or more issues → branches → PRs to `develop` (SOP). A phas
 ### 10.1 What is pinned by tests (vitest + jsdom)
 
 - **Demo helpers:** gallery generation (every `presets.json` record renders a card with the right name, family, config, and toggle visibility); playground validation mapping (an invalid config renders the §3.4 error string with field + fix; a valid config runs); the copy-attributes generator (config → `data-animin-*` markup matches the library §10.2 mapping field-for-field); player progress math (chapter boundaries from computed step durations; jump = finish-then-play, §6.3).
+- **Resting states + one-caption rule (#61):** every caption fade-out step in `CM_TIMELINE` and `EXPLAINER60_TIMELINE` carries `fill: "forwards"`; the explainer timeline has a fade-out for caption 5 and the badge delay is 5500 (total still exactly 60,000 ms; degraded totals 57,500 / 58,500); the wire functions finish the starting-frame animations after building (CM: first 12 in schedule order — 3 grid draw-ins, 8 label fade-ups, caption 1; Act 5: first 2 — Config node, caption 1), pinned by asserting `finish` was called on exactly those animations; the hero's shown config lists the parallel ken-burns animation.
 - **Build checks in CI (not unit tests — build steps that fail the PR):** `pnpm build:demo` passes; the no-`@keyframes` grep (§7.4) finds nothing; the subpath grep (§8.2) finds no root-absolute asset references; `pnpm demo:size` passes (§10.2); the gallery renders 25 cards (the build fails if the count is not 25 — the count is asserted from `presets.json`, not hardcoded in the test).
 - **Equivalence (demo-level, mirroring library §10.2):** every scene that exists in both spellings (story scene: attribute markup vs the same config as JSON) compiles to the identical keyframe set and name. A drift is a bug.
 

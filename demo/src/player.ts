@@ -119,6 +119,18 @@ export function effectiveTotal(): number {
   );
 }
 
+// Resting state (demo spec §4.5, §6.3): the build finishes the
+// starting-frame animations (the Config node + caption 1 — the first
+// 2 animations in schedule order), so at rest the stage shows the
+// opening frame instead of a blank stage. Play restarts finished
+// animations (the platform contract — `play()` on a finished
+// animation seeks to the start), so the opening replays from the
+// top. The finish is applied on every build (initial, restart, seek
+// suffix): a suffix timeline's first steps are its chapter's
+// opening, and the `play()` that follows the build restarts them
+// immediately, in the same task, so nothing paints in between.
+const STARTING_FRAME_ANIMS = 2;
+
 export function wirePlayer(root: ParentNode = document): void {
   const player = root.querySelector<HTMLElement>("#explainer-player");
   const playBtn = root.querySelector<HTMLButtonElement>("#player-play");
@@ -150,8 +162,13 @@ export function wirePlayer(root: ParentNode = document): void {
   let playing = false;
   let raf = 0;
 
-  const build = (steps: Step[]): Timeline =>
-    sequence(applyMotionToSteps(steps), { mode: "serial" });
+  const build = (steps: Step[]): Timeline => {
+    const timeline = sequence(applyMotionToSteps(steps), { mode: "serial" });
+    timeline.animations
+      .slice(0, STARTING_FRAME_ANIMS)
+      .forEach((a) => a.finish());
+    return timeline;
+  };
 
   const update = (now: number): void => {
     const total = effectiveTotal();
