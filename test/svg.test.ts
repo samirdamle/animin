@@ -11,7 +11,7 @@
 // live demo, per §16.2.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { animin } from "../src/index";
+import { animin, sequence, totalDuration } from "../src/index";
 import { AniminError } from "../src/index";
 // Side-effect import: assemble expands through the `fade-up` preset,
 // so the built-ins must be registered in this worker before the
@@ -445,5 +445,195 @@ describe("assemble (§11, §8.5)", () => {
     animin(el("g"), { preset: "assemble" });
     expect(animateCalls).toHaveLength(3);
     expect(animateCalls[0].anim.calls).toContain("cancel");
+  });
+});
+
+describe("assemble inside sequence() (§11, #49)", () => {
+  // The Confusion Matrix case (demo spec §4.3): eight children, gap 80,
+  // 600 ms each — the step is 7 × 80 + 600 = 1,160 ms.
+  function matrix(): Element {
+    document.body.innerHTML =
+      '<div id="m"><span id="c1"></span><span id="c2"></span><span id="c3"></span><span id="c4"></span><span id="c5"></span><span id="c6"></span><span id="c7"></span><span id="c8"></span></div>';
+    return el("m");
+  }
+
+  it("expands an assemble step — the same expansion animin() performs", () => {
+    const m = matrix();
+    const tl = sequence([{ target: "#m", config: { preset: "assemble" } }]);
+    expect(animateCalls).toHaveLength(8);
+    expect(animateCalls.map((c) => (c.target as Element).id)).toEqual([
+      "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8",
+    ]);
+    expect(animateCalls.map((c) => c.options.delay)).toEqual([
+      0, 80, 160, 240, 320, 400, 480, 560,
+    ]);
+    // fade-up (§8.1): opacity 0→1, translate y 24→0, 600 ms, smooth.
+    for (const c of animateCalls) {
+      expect(c.keyframes).toEqual([
+        { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+        { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
+      ]);
+      expect(c.options).toMatchObject({
+        duration: 600,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      });
+    }
+    expect(tl.animations).toHaveLength(8);
+    expect(tl.totalDuration).toBe(1160);
+    // The two paths agree exactly: animin() on the same container
+    // produces the same delays and keyframes.
+    resetWaapi();
+    animin(m, { preset: "assemble" });
+    expect(animateCalls.map((c) => c.options.delay)).toEqual([
+      0, 80, 160, 240, 320, 400, 480, 560,
+    ]);
+    expect(animateCalls[0].keyframes).toEqual([
+      { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+      { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
+    ]);
+    // The timeline plays the children: created paused, running on play().
+    resetWaapi();
+    const tl2 = sequence([{ target: "#m", config: { preset: "assemble" } }]);
+    for (const c of animateCalls) expect(c.anim.playState).toBe("paused");
+    tl2.play();
+    for (const c of animateCalls) expect(c.anim.playState).toBe("running");
+    expect(tl2.totalDuration).toBe(1160);
+  });
+
+  it("counts the expansion in totalDuration and in the serial slot (Rule L)", () => {
+    matrix();
+    const after = document.createElement("div");
+    after.id = "after";
+    document.body.appendChild(after);
+    const steps = [
+      { target: "#m", config: { preset: "assemble" } },
+      { target: "#after", config: fade600() },
+    ];
+    const tl = sequence(steps);
+    // 1,160 + 600 — not 600 + 600: the step after the assemble starts
+    // when the last child finishes, not when the bare step would.
+    expect(tl.totalDuration).toBe(1760);
+    expect(animateCalls).toHaveLength(9);
+    expect(animateCalls[8].options.delay).toBe(1160);
+    // The pure computation still counts the bare assemble step as 600
+    // (one-child floor — it cannot see the children).
+    expect(totalDuration({ steps })).toBe(1200);
+    // Parallel: the max of the expansion and the other step.
+    resetWaapi();
+    const tlp = sequence(steps, { mode: "parallel" });
+    expect(tlp.totalDuration).toBe(1160);
+    expect(animateCalls[8].options.delay).toBe(0);
+  });
+
+  it("uses options.target as the container when the step omits one", () => {
+    const m = matrix();
+    const tl = sequence([{ config: { preset: "assemble" } }], { target: m });
+    expect(animateCalls).toHaveLength(8);
+    expect(tl.totalDuration).toBe(1160);
+  });
+
+  it("plays the children under a sequence trigger (load)", () => {
+    matrix();
+    sequence([{ target: "#m", config: { preset: "assemble" } }], {
+      trigger: { type: "load" },
+    });
+    expect(animateCalls).toHaveLength(8);
+    for (const c of animateCalls) expect(c.anim.playState).toBe("running");
+  });
+
+  it("honours a gap override, and passes timing overrides through (Rule E)", () => {
+    document.body.innerHTML =
+      '<div id="g"><span id="c1"></span><span id="c2"></span><span id="c3"></span></div>';
+    const tl = sequence([
+      {
+        target: "#g",
+        config: { preset: "assemble", gap: 200, duration: 900, easing: "linear" },
+      },
+    ]);
+    expect(animateCalls.map((c) => c.options.delay)).toEqual([0, 200, 400]);
+    for (const c of animateCalls) {
+      expect(c.options).toMatchObject({ duration: 900, easing: "linear" });
+    }
+    expect(tl.totalDuration).toBe(1300);
+  });
+
+  it("forwards origin to the children — in a sequence and in animin() (Rule N, #49)", () => {
+    document.body.innerHTML =
+      '<svg><g id="g"><path id="p1" d="M0 0h1v1H0z"/><circle id="p2" r="1"/></g></svg>';
+    sequence([{ target: "#g", config: { preset: "assemble", origin: "20% 80%" } }]);
+    for (const id of ["p1", "p2"]) {
+      const p = el(id) as unknown as HTMLElement;
+      expect(p.style.getPropertyValue("transform-box")).toBe("fill-box");
+      expect(p.style.getPropertyValue("transform-origin")).toBe("20% 80%");
+    }
+    // The animin() path agrees: the same explicit origin reaches the children.
+    resetWaapi();
+    document.body.innerHTML =
+      '<svg><g id="g"><path id="p1" d="M0 0h1v1H0z"/><circle id="p2" r="1"/></g></svg>';
+    animin(el("g"), { preset: "assemble", origin: "20% 80%" });
+    for (const id of ["p1", "p2"]) {
+      const p = el(id) as unknown as HTMLElement;
+      expect(p.style.getPropertyValue("transform-origin")).toBe("20% 80%");
+    }
+    // HTML children keep their sane defaults: origin set, no fill-box.
+    resetWaapi();
+    document.body.innerHTML =
+      '<div id="d"><div id="c1"></div><div id="c2"></div></div>';
+    sequence([{ target: "#d", config: { preset: "assemble", origin: "10% 90%" } }]);
+    const c1 = el("c1") as unknown as HTMLElement;
+    expect(c1.style.getPropertyValue("transform-box")).toBe("");
+    expect(c1.style.getPropertyValue("transform-origin")).toBe("10% 90%");
+  });
+
+  it("ignores mode — children always fade up (assemble is direction-neutral)", () => {
+    matrix();
+    sequence([{ target: "#m", config: { preset: "assemble", mode: "out" } }]);
+    expect(animateCalls).toHaveLength(8);
+    for (const c of animateCalls) {
+      expect(c.keyframes).toEqual([
+        { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+        { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
+      ]);
+      expect(c.options).toMatchObject({ duration: 600 });
+    }
+  });
+
+  it("does not expand when explicit effects are present (Rule A: effects win)", () => {
+    document.body.innerHTML =
+      '<svg><g id="g"><path id="p1" d="M0 0h1v1H0z"/><circle id="p2" r="1"/></g></svg>';
+    const tl = sequence([
+      { target: "#g", config: { preset: "assemble", ...fade600() } },
+    ]);
+    expect(animateCalls).toHaveLength(1);
+    expect(animateCalls[0].target).toBe(el("g"));
+    expect(tl.totalDuration).toBe(600);
+  });
+
+  it("expands every container when the step target matches several", () => {
+    document.body.innerHTML =
+      '<div id="a"><span id="a1"></span><span id="a2"></span></div>' +
+      '<div id="b"><span id="b1"></span><span id="b2"></span><span id="b3"></span></div>';
+    const tl = sequence([{ target: "#a, #b", config: { preset: "assemble" } }]);
+    expect(animateCalls).toHaveLength(5);
+    expect(animateCalls.map((c) => (c.target as Element).id)).toEqual([
+      "a1", "a2", "b1", "b2", "b3",
+    ]);
+    expect(animateCalls.map((c) => c.options.delay)).toEqual([
+      0, 80, 0, 80, 160,
+    ]);
+    // The step ends when its slowest container finishes: max(80 + 600, 160 + 600).
+    expect(tl.totalDuration).toBe(760);
+  });
+
+  it("plays nothing and warns (not an error) on a container with no element children", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    document.body.innerHTML = '<div id="e"></div>';
+    const tl = sequence([{ target: "#e", config: { preset: "assemble" } }]);
+    expect(animateCalls).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/assemble/);
+    // Nothing plays, so the step contributes no time.
+    expect(tl.totalDuration).toBe(0);
+    expect(tl.animations).toHaveLength(0);
   });
 });

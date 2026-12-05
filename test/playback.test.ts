@@ -316,6 +316,34 @@ describe("sequence()", () => {
     ]);
   });
 
+  it("counts a staggered multi-target step's tail in totalDuration and in the serial slot (Rule L, #49)", () => {
+    // Same defect as the assemble expansion, fixed the same way: a step
+    // finishes when its last element finishes. Before #49 the span was
+    // scheduled but never counted, so the tail ran past totalDuration
+    // and past the next serial step's start.
+    const ids = ["a", "b", "c"];
+    ids.forEach((id) => div(id));
+    div("d");
+    const steps = [
+      { target: "#a, #b, #c", config: fade600() },
+      { target: "#d", config: fade600() },
+    ];
+    const tl = sequence(steps, { stagger: { gap: 80 } });
+    // Step 0's last element starts at 160 and runs 600 ms, so step 0
+    // finishes at 760; step 1 starts at 760 plus its own stagger
+    // offset (1 × 80) = 840.
+    expect(animateCalls.map((c) => c.options.delay)).toEqual([
+      0, 80, 160, 840,
+    ]);
+    expect(tl.totalDuration).toBe(1440);
+    // The pure computation still counts step-level stagger only.
+    expect(totalDuration({ steps, stagger: { gap: 80 } })).toBe(1280);
+    // Parallel: the max of the step's tail (760) and the other step (680).
+    resetWaapi();
+    const tlp = sequence(steps, { mode: "parallel", stagger: { gap: 80 } });
+    expect(tlp.totalDuration).toBe(760);
+  });
+
   it("applies sequence-level stagger across serial steps (Rule K)", () => {
     div("a");
     const tl = sequence(

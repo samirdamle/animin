@@ -33,6 +33,25 @@ describe("totalDuration: single animations", () => {
     expect(totalDuration({ effects: [{ name: "opacity" }], mode: "out" })).toBe(400);
   });
 
+  it("counts a bare assemble step as its one-child floor (600 ms, Rule L, #49)", () => {
+    // The pure computation cannot see the children: an assemble step
+    // counts 600 ms here, whatever the container holds. The Timeline's
+    // totalDuration is the one that counts the expansion (see the
+    // assemble-in-sequence tests in svg.test.ts).
+    expect(totalDuration({ preset: "assemble" })).toBe(600);
+    expect(
+      totalDuration({ steps: [{ config: { preset: "assemble" } }] }),
+    ).toBe(600);
+    expect(
+      totalDuration({
+        steps: [
+          { config: { preset: "assemble" } },
+          { config: { preset: "fade-up" } },
+        ],
+      }),
+    ).toBe(1200);
+  });
+
   it("applies explicit duration, delay, and iterations", () => {
     expect(totalDuration({ preset: "fade-up", duration: 800, delay: 100 })).toBe(900);
     expect(totalDuration({ preset: "fade-up", iterations: 2 })).toBe(1200);
