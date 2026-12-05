@@ -17,17 +17,16 @@
 //    exported timeline JSON — the "View config" block shows the scene's
 //    config, and scenes rebuild their timelines on replay so the toggle
 //    is re-read.
-// 3. `assemble` cannot be a sequence step (library gap, core
-//    follow-up #49, deferred past v0.1): scheduleSteps() hands every
-//    step to makeAnim() → compile(), and compile() rejects compositions
-//    ("assemble is a composition, not a single animation"). Only
-//    animin() expands assemble (assembleOn). The library spec says
-//    assemble is "implemented as a sequence" (§11); the demo spec
-//    spells the expansion out instead (§4.3, §4.5 — amended by #50):
-//    a nested parallel stagger of `fade-up` over the children, gap 80,
-//    which is exactly what assembleOn does (same effect, same timing). One consequence: totalDuration() counts an assemble step
-//    as 600 ms (it cannot see the children), while the expansion counts
-//    (n−1) × 80 + 600 — the CM total is 10,200 ms, not 9,640 ms.
+// 3. `assemble` expands inside a sequence (library §11, core
+//    follow-up #49, merged as PR #55): scheduleSteps() expands an
+//    `assemble` step to the same nested parallel `fade-up` stagger
+//    animin() applies (assembleOn) — gap 80 over the container's
+//    children. The demo spec still spells the expansion out by hand
+//    (§4.3, §4.5 — amended by #50), which stays valid: same effect,
+//    same timing. One consequence: the Timeline's total counts the
+//    expansion — (n−1) × 80 + 600 — while the pure totalDuration()
+//    still counts an assemble step as 600 ms (it cannot see the
+//    children); the CM total is 10,200 ms, not 9,640 ms.
 
 import { motionConfig } from "../chrome";
 import type {

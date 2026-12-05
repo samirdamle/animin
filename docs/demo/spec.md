@@ -236,7 +236,7 @@ Note: the `wipe-in` on `#deck-s3` is the screen transition itself (the closing s
 ]}
 ```
 
-The labels step is the assemble expansion, not an `assemble` step: `sequence()` throws on an `assemble` step — only `animin()` expands it (library §11; core follow-up #49, deferred past v0.1). The expansion is a nested parallel `fade-up` stagger over the container's eight element children (the four row/column labels and the four cell labels), gap 80, 600 ms each — exactly what `assemble` does, same effect, same timing. The step totals 7 × 80 + 600 = 1,160 ms, so the scene total is 10,200 ms, not the 9,640 ms a bare `assemble` step would count.
+The labels step is the assemble expansion, spelled out by hand: `sequence()` now expands an `assemble` step at runtime (library §11; core follow-up #49, merged as PR #55), so the demo could write it as a single `assemble` step — the hand-spelled form below stays as it is. The expansion is a nested parallel `fade-up` stagger over the container's eight element children (the four row/column labels and the four cell labels), gap 80, 600 ms each — exactly what `assemble` does, same effect, same timing. The step totals 7 × 80 + 600 = 1,160 ms, so the scene total is 10,200 ms, not the 9,640 ms a bare `assemble` step would count.
 
 Captions cross-fade: each caption's `fade-up` is preceded by the previous caption's `fade-out` (`mode: "out"`, 400 ms) — the sequence shows one caption at a time. Cell `pulse` highlights the box the current caption is about. Grid lines are `SVGGeometryElement` paths, so `draw-in` applies (library §11); the group labels use the assemble expansion.
 
