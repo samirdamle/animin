@@ -11,6 +11,7 @@
 // The core alone resolves no preset names (library §9.5).
 import { VERSION, scan } from "@samirdamle/animin";
 import { wireCopyButtons, wireMotionToggle, wireThemeToggle } from "./chrome";
+import { drainEarlyClicks } from "./early-clicks";
 import { wireGallery } from "./gallery";
 import { wirePlayground } from "./playground";
 import { wirePlayer } from "./player";
@@ -43,3 +44,9 @@ wireProof();
 // Declarative surface last: scan() wires the story scene's
 // data-animin-* markup (§4.4).
 scan();
+
+// Early-click replay (issue #59): clicks buffered by the inline script
+// in index.html — those that landed before this bundle wired the
+// buttons — are replayed now that every listener exists. After this,
+// the ready flag stops the buffer collecting.
+drainEarlyClicks();

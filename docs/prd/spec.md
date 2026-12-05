@@ -320,10 +320,10 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 
 | Preset | Primitives | Notes |
 |---|---|---|
-| `pulse` | scale keyframes `[1, 1.05, 1]` | iterations default `2` |
+| `pulse` | scale keyframes `[1, 1.12, 1]` | iterations default `2`. 1.12, not 1.05 (#59): at 1.05 the swell is ~3 px on a 64 px sample and reads as nothing happening; 1.12 matches heartbeat's peak |
 | `shake` | translate-x keyframes `[0, -8, 8, -6, 6, 0]` (px) | |
 | `bounce` | translate-y keyframes `[0, -12, 0]` (px) | |
-| `wiggle` | rotate keyframes `[-3, 3, -2, 2, 0]` (deg) | |
+| `wiggle` | rotate keyframes `[-6, 6, -4, 4, 0]` (deg) | ±6°, not ±3° (#59): at ±3° the sample's edges move under 2 px; ±6° moves them ~5 px — clearly visible without turning the wiggle into a wobble |
 | `heartbeat` | scale keyframes `[1, 1.12, 1, 1.08, 1]` | two-beat feel; duration default `700` |
 
 ### 8.4 Loop (iterations infinite unless stated)
