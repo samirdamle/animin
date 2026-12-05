@@ -250,7 +250,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 ### `zoom-in`
 
-Fade in while scaling up from the scale endpoint.
+Fade in, then grow from the scale endpoint while fully visible.
 
 Natural direction: `in` — `{ preset: "zoom-in", mode: "out" }` inverts it at compile time (Rule M).
 
@@ -261,18 +261,23 @@ Config (as the demo gallery card runs it):
   "preset": "zoom-in",
   "duration": 600,
   "easing": "smooth",
-  "scale": 0.9
+  "scale": 0.8
 }
 ```
 
-Compiled keyframes (`an-95ffeb`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-bc91ee`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
-    "transform": "scale(0.9)"
+    "transform": "scale(0.8)"
+  },
+  {
+    "offset": 0.5,
+    "opacity": 1,
+    "transform": "scale(0.8)"
   },
   {
     "offset": 1,
@@ -289,14 +294,14 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
   --an-iterations: 1;
-  --an-scale: 0.9;
+  --an-scale: 0.8;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="zoom-in"`.
 
 ### `blur-in`
 
-Fade in while sharpening from blur.
+Fade in, then sharpen from blur while fully visible.
 
 Natural direction: `in` — `{ preset: "blur-in", mode: "out" }` inverts it at compile time (Rule M).
 
@@ -311,13 +316,18 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-744dac`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-e52fde`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
+    "filter": "blur(8px) brightness(1)"
+  },
+  {
+    "offset": 0.5,
+    "opacity": 1,
     "filter": "blur(8px) brightness(1)"
   },
   {
@@ -525,7 +535,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 ### `zoom-out`
 
-Fade out while scaling down to the scale endpoint.
+Shrink to the scale endpoint, then fade out.
 
 Natural direction: `out` — `{ preset: "zoom-out", mode: "in" }` inverts it at compile time (Rule M).
 
@@ -536,11 +546,11 @@ Config (as the demo gallery card runs it):
   "preset": "zoom-out",
   "duration": 400,
   "easing": "smooth",
-  "scale": 0.9
+  "scale": 0.8
 }
 ```
 
-Compiled keyframes (`an-4bc473`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-b87f7c`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
@@ -550,9 +560,14 @@ Compiled keyframes (`an-4bc473`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)
     "transform": "scale(1)"
   },
   {
+    "offset": 0.5,
+    "opacity": 1,
+    "transform": "scale(0.8)"
+  },
+  {
     "offset": 1,
     "opacity": 0,
-    "transform": "scale(0.9)"
+    "transform": "scale(0.8)"
   }
 ]
 ```
@@ -571,7 +586,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 ### `blur-out`
 
-Fade out while blurring.
+Blur while fully visible, then fade out.
 
 Natural direction: `out` — `{ preset: "blur-out", mode: "in" }` inverts it at compile time (Rule M).
 
@@ -586,7 +601,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-962603`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-dc7102`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
@@ -594,6 +609,11 @@ Compiled keyframes (`an-962603`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)
     "offset": 0,
     "opacity": 1,
     "filter": "blur(0px) brightness(1)"
+  },
+  {
+    "offset": 0.5,
+    "opacity": 1,
+    "filter": "blur(8px) brightness(1)"
   },
   {
     "offset": 1,
