@@ -181,12 +181,21 @@ Note: the `wipe-in` on `#deck-s3` is the screen transition itself (the closing s
 5. `True Negative — the model said no, and it was no. Quietly correct.`
 6. `Four boxes. Every classifier you will ever meet, graded the same way.`
 
-**Timeline (serial, `draw-in` + `assemble` + caption reveals):**
+**Timeline (serial, `draw-in` + the assemble expansion + caption reveals):**
 
 ```json
 { "mode": "serial", "steps": [
   { "target": "#cm-grid path", "config": { "preset": "draw-in", "duration": 1200, "stagger": { "gap": 120 } } },
-  { "target": "#cm-labels", "config": { "preset": "assemble", "duration": 600 } },
+  { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
+    { "target": "#cm-label-col-yes", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#cm-label-col-no", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#cm-label-row-yes", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#cm-label-row-no", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#cm-cell-tp", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#cm-cell-fn", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#cm-cell-fp", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#cm-cell-tn", "config": { "preset": "fade-up", "duration": 600 } }
+  ] },
   { "target": "#cm-cap-1", "config": { "preset": "fade-up", "duration": 600 } },
   { "target": "#cm-cell-tp", "config": { "preset": "pulse", "duration": 500 } },
   { "target": "#cm-cap-2", "config": { "preset": "fade-up", "duration": 600 } },
@@ -200,9 +209,11 @@ Note: the `wipe-in` on `#deck-s3` is the screen transition itself (the closing s
 ]}
 ```
 
-Captions cross-fade: each caption's `fade-up` is preceded by the previous caption's `fade-out` (`mode: "out"`, 400 ms) — the sequence shows one caption at a time. Cell `pulse` highlights the box the current caption is about. Grid lines are `SVGGeometryElement` paths, so `draw-in` applies (library §11); the group labels use `assemble`.
+The labels step is the assemble expansion, not an `assemble` step: `sequence()` throws on an `assemble` step — only `animin()` expands it (library §11; core follow-up #49, deferred past v0.1). The expansion is a nested parallel `fade-up` stagger over the container's eight element children (the four row/column labels and the four cell labels), gap 80, 600 ms each — exactly what `assemble` does, same effect, same timing. The step totals 7 × 80 + 600 = 1,160 ms, so the scene total is 10,200 ms, not the 9,640 ms a bare `assemble` step would count.
 
-**Depends on:** library steps 2–7 (schema through SVG handling) + step 9 (presets). This is the hardest SVG case on the page, deliberately: if `draw-in` + `assemble` work here, they work anywhere.
+Captions cross-fade: each caption's `fade-up` is preceded by the previous caption's `fade-out` (`mode: "out"`, 400 ms) — the sequence shows one caption at a time. Cell `pulse` highlights the box the current caption is about. Grid lines are `SVGGeometryElement` paths, so `draw-in` applies (library §11); the group labels use the assemble expansion.
+
+**Depends on:** library steps 2–7 (schema through SVG handling) + step 9 (presets). This is the hardest SVG case on the page, deliberately: if `draw-in` + the assemble expansion work here, they work anywhere.
 
 ### 4.4 Scene D — Story: "tell it in pictures"
 
@@ -238,9 +249,9 @@ Captions cross-fade: each caption's `fade-up` is preceded by the previous captio
 | # | Chapter | Time | Caption | Motion |
 |---|---|---|---|---|
 | 1 | The config | 0–10 s | `Everything starts as data. One JSON object says what moves, how, and when.` | `fade-up` on the Config node + caption |
-| 2 | The compiler | 10–25 s | `The compiler turns that config into native animation work — keyframes, variables, timing.` | `draw-in` on the arrow path; `assemble` on compiler labels |
+| 2 | The compiler | 10–25 s | `The compiler turns that config into native animation work — keyframes, variables, timing.` | `draw-in` on the arrow path; the assemble expansion on the compiler labels (three `<text>` children, `fade-up` 600 ms, staggered 80 ms) |
 | 3 | The browser moves | 25–40 s | `Then it steps aside. CSS and the Web Animations API do the moving — no ticker, no per-frame JS.` | The Browser node `zoom-in`; a sample element loops `float` |
-| 4 | The diagram builds | 40–52 s | `The same engine draws diagrams, assembles groups, and staggers a hundred targets.` | `assemble` over the diagram children; `fade-up` captions |
+| 4 | The diagram builds | 40–52 s | `The same engine draws diagrams, assembles groups, and staggers a hundred targets.` | the assemble expansion over the diagram's six children (`fade-up` 600 ms, staggered 80 ms); `fade-up` captions |
 | 5 | The payoff | 52–60 s | `One tiny core. Every animation. Fifteen kilobytes.` | Headline `fade-up`; size badge `pulse` once |
 
 **Timeline (serial, `at` offsets pin chapters; total computed = 60,000 ms):** chapter steps use `at` (0, 10000, 25000, 40000, 52000) with durations that sum to the chapter lengths above; every step is an `AnimationConfig` or nested `SequenceConfig` per library §3.3. The player seeks by chapter (§6.3). Captions are the voiceover stand-in in v0.1 (§2); a real voiceover track is a later addition (§11 Q7), not a v0.1 promise.
