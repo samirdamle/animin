@@ -63,7 +63,7 @@ export const PRESET_META: Record<string, PresetMeta> = {
   // SVG
   "draw-in": ["in", 1200, {}],
   // Assemble is a sequence over the target's children (spec §8.5, §11):
-  // its real duration is computed by the compiler once the children are
+  // its real duration is computed by the scheduler once the children are
   // known, so the 600 here is the one-child floor used by totalDuration().
   assemble: [null, 600, { gap: "time" }],
 };

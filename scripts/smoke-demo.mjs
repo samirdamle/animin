@@ -15,6 +15,7 @@
 //
 // What jsdom cannot check: layout — horizontal overflow at 360 px and
 // paint/smoothness are Samir's eye on the live demo (§10.3), not this.
+import { execFileSync } from "node:child_process";
 import { JSDOM } from "jsdom";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
@@ -22,6 +23,20 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTDIR = join(ROOT, "_site");
+
+// The size the badges must show: the measured core, gzipped — the
+// same number `pnpm size` prints and build-demo injects (gzip -9 of
+// dist/animin.min.js, spec §13). Derived from the built artifact, not
+// a literal: a literal went stale the moment the core grew (#49), and
+// the check exists to catch a stale badge, not to be one.
+const BUNDLE = join(ROOT, "dist", "animin.min.js");
+if (!existsSync(BUNDLE)) {
+  console.error(`smoke-demo: FAIL: ${BUNDLE} is missing — run \`pnpm build\` first.`);
+  process.exit(1);
+}
+const CORE_SIZE = String(
+  execFileSync("gzip", ["-9", "-c", BUNDLE]).length,
+);
 
 function fail(message) {
   console.error(`smoke-demo: FAIL: ${message}`);
@@ -126,7 +141,7 @@ check(
 check(
   "size badges show the real number",
   [...document.querySelectorAll(".size-badge")].every((b) =>
-    /13653/.test(b.textContent),
+    b.textContent.includes(CORE_SIZE),
   ),
   [...document.querySelectorAll(".size-badge")]
     .map((b) => b.textContent.trim())

@@ -382,46 +382,22 @@ function finishedStub(): Animation {
 }
 
 /**
- * Assemble (§11, §8.5): `preset: "assemble"` on a container expands to
- * a parallel stagger of `fade-up` over the container's element children
- * (document order — `.children` is exactly the element children, so
- * non-element children are skipped by construction), each starting
- * `i × gap` after the previous (gap default 80). Implemented here, not
- * via `sequence()`: step targets only accept selector strings (§3.3
- * validation), so child Elements cannot be sequence steps — but each
- * child still gets the same WAAPI-delay scheduling `sequence()` uses
- * (`makeAnim`'s `start` offset), and the trigger wires to the container
- * so one trigger gates the whole assemble.
- *
- * The child config is the `fade-up` preset by name (§8.1), resolved
- * through the registry at compile time — the definition lives in
- * `src/presets/fade-up.ts`, not here (step 9 replaced the inline copy
- * that used to live in this function). The assemble config's timing
- * overrides pass through (Rule E) and `gap` is the stagger. `mode` is
- * ignored: assemble is direction-neutral and its children always fade
- * up. Event overrides are ignored, as for sequences (step 6). Returns
- * the first child's Animation (multi-target `animin()` returns the
- * first); a container with no element children warns and returns a
- * finished stub — never an error, the markup may be populated later.
+ * The child config an assemble expansion plays on each child (§11,
+ * §8.5): the `fade-up` preset by name, with the assemble config's
+ * timing overrides passed through (Rule E) and `gap` as the stagger.
+ * Shared by `assembleOn` (`animin()`) and `scheduleSteps`
+ * (`sequence()`) so the two paths cannot drift. `mode` is ignored:
+ * assemble is direction-neutral and its children always fade up.
+ * `origin` IS forwarded (Rule N) — the children are the animations
+ * of an assemble, so an explicit origin means it for them; before
+ * #49 assemble validated `origin` but silently dropped it. `distance`
+ * stays the definition default (24), since `distance` is not an
+ * assemble parameter (§8.5).
  */
-function assembleOn(
-  el: Element,
-  config: AnimationConfig,
-  t: TriggerConfig,
-): Animation {
-  const children = Array.from(el.children);
-  if (children.length === 0) {
-    console.warn(
-      "Animin: assemble target has no element children — nothing to play.",
-    );
-    return finishedStub();
-  }
-  const gap = parseTime(config.gap) ?? 80;
+function assembleChildConfig(config: AnimationConfig): AnimationConfig {
   // Only set the keys that are defined — a bare child config stays
   // honest about what the author asked for (same rule as `sequence()`'s
-  // config building). The child is the fade-up preset, not an effects
-  // list: `distance` stays the definition default (24), since `distance`
-  // is not an assemble parameter (§8.5).
+  // config building).
   const childCfg: AnimationConfig = {
     preset: "fade-up",
     duration: config.duration ?? 600,
@@ -439,6 +415,55 @@ function assembleOn(
   // animate at full motion under a preference that asked for none.
   if (config.reducedMotion !== undefined)
     childCfg.reducedMotion = config.reducedMotion;
+  if (config.origin !== undefined) childCfg.origin = config.origin;
+  return childCfg;
+}
+
+/** True when a config is an assemble expansion, not one animation (§11): `preset: "assemble"` with no explicit effects (Rule A: effects win). */
+function isAssembleStep(cfg: AnimationConfig): boolean {
+  return (
+    cfg.preset === "assemble" &&
+    !(Array.isArray(cfg.effects) && cfg.effects.length > 0)
+  );
+}
+
+/**
+ * Assemble (§11, §8.5): `preset: "assemble"` on a container expands to
+ * a parallel stagger of `fade-up` over the container's element children
+ * (document order — `.children` is exactly the element children, so
+ * non-element children are skipped by construction), each starting
+ * `i × gap` after the previous (gap default 80). The child config is
+ * the `fade-up` preset by name (§8.1), resolved through the registry
+ * at compile time — the definition lives in `src/presets/fade-up.ts`,
+ * not here (step 9 replaced the inline copy that used to live in this
+ * function). The assemble config's timing overrides pass through
+ * (Rule E) and `gap` is the stagger. `mode` is ignored: assemble is
+ * direction-neutral and its children always fade up. Event overrides
+ * are ignored, as for sequences (step 6). Returns the first child's
+ * Animation (multi-target `animin()` returns the first); a container
+ * with no element children warns and returns a finished stub — never
+ * an error, the markup may be populated later.
+ *
+ * This is the `animin()` entry path: it owns the trigger wiring and
+ * the returned first-child Animation. The expansion itself (child
+ * config + stagger) is shared with `sequence()` via
+ * `assembleChildConfig` / `scheduleAssemble` (#49) — one expansion,
+ * two call sites.
+ */
+function assembleOn(
+  el: Element,
+  config: AnimationConfig,
+  t: TriggerConfig,
+): Animation {
+  const children = Array.from(el.children);
+  if (children.length === 0) {
+    console.warn(
+      "Animin: assemble target has no element children — nothing to play.",
+    );
+    return finishedStub();
+  }
+  const gap = parseTime(config.gap) ?? 80;
+  const childCfg = assembleChildConfig(config);
   const recs = children.map((child, i) =>
     makeAnim(child, childCfg, null, i * gap, true),
   );
@@ -543,10 +568,7 @@ export function animin(
     // expands to a parallel stagger over the target's element children.
     // Rule A: explicit `effects` win over the preset, so a config
     // carrying both is not an assemble.
-    if (
-      config.preset === "assemble" &&
-      !(Array.isArray(config.effects) && config.effects.length > 0)
-    ) {
+    if (isAssembleStep(config)) {
       first ??= assembleOn(el, config, t);
       continue;
     }
@@ -628,15 +650,64 @@ export function animin(
 }
 
 /**
- * Schedule steps into leaf animations, mirroring the validator's
- * `totalDuration` math (spec §3.3 Rule L) so `timeline.totalDuration`
- * is exactly the time the last animation finishes. Serial: step *n+1*
- * starts when step *n* finishes (its `duration × iterations + delay`),
- * plus `i × gap`; a step's `at` is an absolute offset that never starts
- * a step before the previous one finishes. Parallel: `at + i × gap`.
- * A nested sequence is one step whose duration is its own total.
- * Step-level stagger is always `i × gap` (Rule K); `from` re-sorts only
- * the elements *within* a step (§5.2).
+ * Expand one assemble step inside a sequence (§11, #49): the same
+ * parallel `fade-up` stagger `assembleOn` applies (gap 80, over the
+ * container's element children) — the step's target resolves to
+ * container(s), and each container's children become leaf animations
+ * owned by the sequence, so the sequence trigger (or `tl.play()`)
+ * governs them and `tl.cancel()` / `tl.finish()` reach them. A step
+ * target matching several containers expands each one.
+ *
+ * Returns the step's end: `start + (n−1) × gap + child duration`
+ * (max over containers), so the serial cursor and the Timeline's
+ * total count the expansion, not the one-child floor `totalDuration()`
+ * counts for a bare assemble step (Rule L). A container with no
+ * element children warns — as `assembleOn` does — and contributes no
+ * time; a step whose containers are all empty ends at its start.
+ */
+function scheduleAssemble(
+  config: AnimationConfig,
+  stepTarget: string | string[] | undefined,
+  target: Element | string | undefined,
+  start: number,
+  owner: object,
+  out: Rec[],
+): number {
+  const gap = parseTime(config.gap) ?? 80;
+  const childCfg = assembleChildConfig(config);
+  const childMs = totalDuration(childCfg);
+  const containers = resolveTargets(stepTarget, target);
+  let stepEnd = start;
+  for (const container of containers) {
+    const children = Array.from(container.children);
+    if (children.length === 0) {
+      console.warn(
+        "Animin: assemble target has no element children — nothing to play.",
+      );
+      continue;
+    }
+    children.forEach((child, i) => {
+      out.push(makeAnim(child, childCfg, owner, start + i * gap, true));
+    });
+    const containerEnd = start + (children.length - 1) * gap + childMs;
+    if (containerEnd > stepEnd) stepEnd = containerEnd;
+  }
+  return stepEnd;
+}
+
+/**
+ * Schedule steps into leaf animations, and return the scheduled end —
+ * the time the last animation finishes. Serial: step *n+1* starts when
+ * step *n* finishes; parallel: `at + i × gap`. A nested sequence is
+ * one step whose duration is its own scheduled end. A step finishes
+ * when its last element finishes (Rule L): a multi-target step's slot
+ * is its configured duration plus its within-step stagger span, and an
+ * assemble step's slot is its full expansion (`scheduleAssemble`).
+ * Before #49 the span was scheduled but never counted — a staggered
+ * multi-target step's tail ran past `totalDuration` and past the next
+ * serial step's start — so the schedule and the total disagreed; now
+ * they are the same number. Step-level stagger is always `i × gap`
+ * (Rule K); `from` re-sorts only the elements *within* a step (§5.2).
  */
 function scheduleSteps(
   steps: Step[],
@@ -646,27 +717,28 @@ function scheduleSteps(
   base: number,
   owner: object,
   out: Rec[],
-): void {
+): number {
   const gap = stagger !== undefined ? (parseTime(stagger.gap) ?? 80) : 0;
   const from = stagger?.from ?? "first";
   const serial = mode !== "parallel";
   let cursor = base;
+  let end = base;
   steps.forEach((step, i) => {
     const at = step.at !== undefined ? (parseTime(step.at) ?? 0) : null;
     const stepDur = totalDuration(step.config);
     let start: number;
     if (serial) {
       start = (at !== null ? Math.max(cursor, base + at) : cursor) + i * gap;
-      cursor = Math.max(cursor, start + stepDur);
     } else {
       start = base + (at ?? 0) + i * gap;
     }
+    let stepEnd: number;
     if ("steps" in step.config) {
       // A cast, not a narrowing: AnimationConfig's `[param: string]`
       // index signature defeats `in` narrowing, so the compiler cannot
       // tell the two apart here — validation already did.
       const nested = step.config as SequenceConfig;
-      scheduleSteps(
+      stepEnd = scheduleSteps(
         nested.steps,
         nested.mode ?? "serial",
         nested.stagger,
@@ -675,17 +747,36 @@ function scheduleSteps(
         owner,
         out,
       );
+    } else if (isAssembleStep(step.config as AnimationConfig)) {
+      stepEnd = scheduleAssemble(
+        step.config as AnimationConfig,
+        step.target,
+        target,
+        start,
+        owner,
+        out,
+      );
     } else {
       const els = resolveTargets(step.target, target);
+      const cfg = step.config as AnimationConfig;
+      // Within-step span: the last element's offset. A step finishes
+      // when its last element finishes — the span is part of the step's
+      // slot, not free time after it.
+      let span = 0;
       els.forEach((el, j) => {
         const off =
           stagger !== undefined ? staggerOff(j, els.length, from) * gap : 0;
+        if (off > span) span = off;
         out.push(
-          makeAnim(el, step.config as AnimationConfig, owner, start + off, true),
+          makeAnim(el, cfg, owner, start + off, true),
         );
       });
+      stepEnd = start + span + stepDur;
     }
+    if (serial) cursor = Math.max(cursor, stepEnd);
+    if (stepEnd > end) end = stepEnd;
   });
+  return end;
 }
 
 /**
@@ -694,7 +785,11 @@ function scheduleSteps(
  * its computed start offset, so `play()` starts every clock at once
  * and the delays do the scheduling. `options.target` is the default
  * target for steps that omit one; `options.trigger` is the sequence
- * trigger (only the outermost is honoured, §5.4).
+ * trigger (only the outermost is honoured, §5.4). `totalDuration` is
+ * the scheduled end (Rule L): within-step stagger spans and assemble
+ * expansions count, because the targets are resolved here — the pure
+ * `totalDuration()` cannot see them. An `assemble` step expands here
+ * exactly as `animin()` expands it (§11).
  *
  * Trigger behaviour: no trigger → paused, the caller starts it with
  * `play()` (step-5 behaviour, pinned by tests); explicit `load` →
@@ -725,7 +820,11 @@ export function sequence(
   throwFirst(seq);
   const owner: object = {};
   const recs: Rec[] = [];
-  scheduleSteps(
+  // The Timeline's totalDuration is the scheduled end (§3.3 Rule L):
+  // the time the last animation finishes, counting within-step stagger
+  // spans and assemble expansions — which the pure totalDuration()
+  // cannot see, because it never resolves targets.
+  const scheduledEnd = scheduleSteps(
     steps,
     seq.mode ?? "serial",
     seq.stagger,
@@ -776,7 +875,7 @@ export function sequence(
     finish() {
       for (const r of recs) r.anim.finish();
     },
-    totalDuration: totalDuration(seq),
+    totalDuration: scheduledEnd,
     animations: anims,
     // Resolves when every step has finished — a cancelled step settles
     // the promise instead of rejecting it (§9.2: "resolves when all

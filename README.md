@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-13653%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-13845%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -228,18 +228,13 @@ through, and `registerEasing()` adds names of your own.
 Honest gaps, not hidden ones — each awaits a ruling, and the docs
 describe the current behaviour as it is:
 
-- **`assemble` is not a `sequence()` step.** `sequence()` throws on an
-  `assemble` step; only `animin()` expands it. Inside a sequence,
-  spell the expansion out — a parallel `fade-up` stagger over the
-  container's children (gap 80), as the demo does. A core follow-up
-  (runtime expansion in the scheduler + Rule L counting the children)
-  is the proposed fix.
-- **`totalDuration()` does not reflect reduced-motion degradation or
-  preset default iterations/durations.** A 5 s timeline under `auto`
+- **`totalDuration()` does not reflect reduced-motion degradation, preset default iterations/durations, or an `assemble` step's children.** A 5 s timeline under `auto`
   reduced motion finishes in ≤ 200 ms per step, and `pulse ×2` /
-  `float ∞` count as their configured durations. The validator is pure
-  and never reads `matchMedia`; the demo player computes degraded
-  progress at runtime instead.
+  `float ∞` count as their configured durations. An `assemble` step
+  counts as its one-child floor (600 ms) — the children are only known
+  at runtime; the Timeline's `totalDuration` counts the expansion
+  instead. The validator is pure and never reads `matchMedia` (or the
+  DOM); the demo player computes degraded progress at runtime instead.
 
 ## Comparison — measured, not claimed
 
@@ -251,7 +246,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39353 | 13653 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39883 | 13845 | 2026-12-04 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -268,7 +263,7 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 13,653 bytes gzipped** (minified 39,353 bytes), measured 2026-12-04
+- **Core: 13,845 bytes gzipped** (minified 39,883 bytes), measured 2026-12-04
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 15,360 bytes gzipped** (spec §13). The harness fails
   the build over budget; raising the budget is a spec change, never a

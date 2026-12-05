@@ -102,7 +102,7 @@ interface StaggerConfig {
 - **Rule I:** `steps` must be a non-empty array. A step's `config` may itself be a `SequenceConfig` (nesting). Nesting depth is unbounded by the schema; authors are advised to keep it ≤ 3 for readability. A sequence cannot contain itself — impossible in JSON, and a JS object cycle fails validation (`steps: cyclic sequence detected. Break the cycle — a sequence cannot contain itself.`).
 - **Rule J (per-step overrides):** timing lives on steps, never on the sequence — there is no sequence-level `duration` or `easing` field (a sequence carrying one fails validation: `duration: sequences do not take a duration — it is computed from the steps. Set duration on the step configs.`). A step's `config` carries its own timing; nothing inherits.
 - **Rule K (stagger semantics):** `stagger` is a sequence-level field: it lives on the sequence, never on a step config — a step config carrying `stagger` fails validation (Rule D; `stagger` is not an `AnimationConfig` field, §3.1). It has two effects. (1) Step offset: step *i* starts at `i × gap` after its mode-determined start (serial mode: after the previous step finishes *plus* `i × gap`). (2) Element offset: when one step targets many elements, element *j* starts an additional `offset(j) × gap` after the step's start, where `offset(j)` is the element's rank in the `from` order (§5.2). `from: "center"` starts from the middle element(s) outward; `"edges"` starts from both ends inward; `"last"` reverses the order. For an even count, `"center"` starts from the two middle elements simultaneously.
-- **Rule L (total duration):** serial: `Σ step durations + Σ stagger offsets`; parallel: `max(step durations + offsets)`. Computed by the compiler and exposed on the returned Timeline (§9.2) as `totalDuration`. It is a computed value, never an input.
+- **Rule L (total duration):** serial: `Σ step durations + Σ stagger offsets`; parallel: `max(step durations + offsets)`. Computed by the compiler and exposed on the returned Timeline (§9.2) as `totalDuration`. It is a computed value, never an input. Two computations, one rule: the pure `totalDuration(config)` counts step-level stagger only — an `assemble` step counts as its one-child floor (600 ms) because the children are only known at runtime, and a multi-target step counts its configured duration, not its element offsets. The Timeline's `totalDuration` is the scheduled end: once targets resolve it counts the expanded assemble children (`(n−1) × gap + child duration`) and the within-step element offsets of multi-target steps, so a step finishes when its last element finishes and serial step *n+1* starts after it.
 
 ### 3.4 Validation and errors
 
@@ -231,10 +231,10 @@ The compiler produces a **compiled keyframe set**: `{ keyframes: Keyframe[], tim
 
 ### 5.1 Sequence
 
-- **Serial (default):** step *n+1* starts when step *n* finishes (its `duration × iterations + delay`, plus stagger offset if any). A step's own `delay` counts inside its slot.
+- **Serial (default):** step *n+1* starts when step *n* finishes — its `duration × iterations + delay`, plus stagger offset if any, **plus its within-step span**: a multi-target step finishes when its last element finishes (element offsets, §5.2), and an `assemble` step finishes when its last child finishes (`(n−1) × gap + child duration`, §11). A step's own `delay` counts inside its slot.
 - **Parallel:** all steps start at the sequence start (plus stagger offsets / `at`).
 - **`at` (absolute offset):** a step with `at: 400` starts 400 ms after the sequence start regardless of mode. `at` composes with the sequence's `stagger`: the step's stagger offset (`i × gap`, §3.3 Rule K) adds to `at` — serial: `max(previous step's finish, sequence start + at) + i × gap`; parallel: `at + i × gap`. A step never carries its own `stagger` (§3.3).
-- **Total duration** is computed per §3.3 Rule L and exposed as `timeline.totalDuration` (ms). Duration is computed, never declared: a sequence has no `duration` field (§3.3 Rule J).
+- **Total duration** is computed per §3.3 Rule L and exposed as `timeline.totalDuration` (ms). Duration is computed, never declared: a sequence has no `duration` field (§3.3 Rule J). The Timeline's value is the scheduled end (Rule L) — it counts within-step stagger spans and assemble expansions once targets resolve, where the pure `totalDuration()` counts step-level stagger only.
 
 ### 5.2 Stagger across targets
 
@@ -340,7 +340,7 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | Preset | Primitives | Defaults |
 |---|---|---|
 | `draw-in` | stroke-dashoffset `"length" → 0` | duration `1200`, easing `ease-in-out`. Target must be an `SVGGeometryElement` (§11) |
-| `assemble` | stagger of `fade-up` over the target's element children | `gap` default `80`, each child `fade-up` with the sequence defaults. Composition, not a primitive — implemented as a sequence (§5), exposed as a preset name for convenience |
+| `assemble` | stagger of `fade-up` over the target's element children | `gap` default `80`, each child `fade-up` with the sequence defaults. Composition, not a primitive — implemented as a sequence (§5), exposed as a preset name for convenience. Expands in both `animin()` and `sequence()`; an explicit `origin` forwards to the children (Rule N), `mode` is ignored (direction-neutral) |
 
 ### 8.6 Catalogue rules
 
@@ -458,7 +458,7 @@ interface PresetDefinition {
 
 - **Transform origin (locked):** for SVG targets, the compiler sets `transform-box: fill-box` and `transform-origin: center` on the target (inline style) whenever a transform primitive (`translate`/`scale`/`rotate`) is used, unless the config sets `origin` explicitly (§3.1 Rule N). For HTML targets it sets `transform-origin` only when `origin` is given (HTML defaults are already sane). `origin` accepts any CSS `transform-origin` value; an invalid value fails validation. Rationale: SVG's default transform origin is the viewport origin, so an uncorrected `scale` on a `<path>` scales it away from the canvas corner — the classic SVG animation foot-gun. The library owns this; the author never thinks about it.
 - **Draw-in math:** `draw-in` requires an `SVGGeometryElement` (`path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse`). At compile time the runtime calls `getTotalLength()`; `stroke-dasharray` is set to that length and `stroke-dashoffset` animates `length → 0`. If the target is not a geometry element (e.g. a `<g>` or a `<div>`), validation fails: `ANIMIN_UNSUPPORTED`, `field: "target"`, fix: "draw-in needs a path, circle, rect, or other SVG geometry element. Apply it to the shape itself, or use assemble on the group." For a `<g>`, the author uses `assemble` instead.
-- **Assemble semantics:** `assemble` targets a container (`<g>`, `<svg>`, or any element). Its children are the target's *element* children in document order; each child gets `fade-up` with the sequence stagger (§5.2, gap default 80). Non-element children are skipped. A container with no element children plays nothing and logs a `console.warn` (not an error — the markup may be populated later).
+- **Assemble semantics:** `assemble` targets a container (`<g>`, `<svg>`, or any element). Its children are the target's *element* children in document order; each child gets `fade-up` with the sequence stagger (§5.2, gap default 80). Non-element children are skipped. A container with no element children plays nothing and logs a `console.warn` (not an error — the markup may be populated later). An `assemble` step inside a `sequence()` expands the same way: the step's slot is the full expansion (`(n−1) × gap + child duration`), and the Timeline's `totalDuration` counts it (Rule L). An explicit `origin` on the assemble config forwards to the children; `mode` is ignored — assemble is direction-neutral and its children always fade up.
 - **Presentation attributes vs CSS:** the compiler writes transforms via CSS, never via the SVG `transform` attribute — so a CSS `transform` already on the element is overwritten for the animation's duration and restored on `cancel()` (the compiler snapshots the pre-existing inline `transform`/`opacity`/`filter`/`clip-path` and restores them).
 
 ## 12. Reduced motion
@@ -492,7 +492,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39353 | 13653 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39883 | 13845 | 2026-12-04 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
