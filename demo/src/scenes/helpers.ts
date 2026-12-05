@@ -16,16 +16,15 @@
 //    exported timeline JSON — the "View config" block shows the scene's
 //    config, and scenes rebuild their timelines on replay so the toggle
 //    is re-read.
-// 3. `assemble` cannot be a sequence step (library gap, flagged in the
-//    PR body for a core follow-up): scheduleSteps() hands every step to
-//    makeAnim() → compile(), and compile() rejects compositions
+// 3. `assemble` cannot be a sequence step (library gap, core
+//    follow-up #49, deferred past v0.1): scheduleSteps() hands every
+//    step to makeAnim() → compile(), and compile() rejects compositions
 //    ("assemble is a composition, not a single animation"). Only
 //    animin() expands assemble (assembleOn). The library spec says
-//    assemble is "implemented as a sequence" (§11) and the demo spec
-//    uses it as a step (§4.3, §4.5) — so the demo spells the expansion
-//    out: a nested parallel stagger of `fade-up` over the children,
-//    gap 80, which is exactly what assembleOn does (same effect, same
-//    timing). One consequence: totalDuration() counts an assemble step
+//    assemble is "implemented as a sequence" (§11); the demo spec
+//    spells the expansion out instead (§4.3, §4.5 — amended by #50):
+//    a nested parallel stagger of `fade-up` over the children, gap 80,
+//    which is exactly what assembleOn does (same effect, same timing). One consequence: totalDuration() counts an assemble step
 //    as 600 ms (it cannot see the children), while the expansion counts
 //    (n−1) × 80 + 600 — the CM total is 10,200 ms, not 9,640 ms.
 
