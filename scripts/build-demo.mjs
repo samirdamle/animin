@@ -46,7 +46,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { watch } from "node:fs";
-import { renderGallery } from "./gallery.mjs";
+import { cardRecords, renderGallery } from "./gallery.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTDIR = join(ROOT, "_site");
@@ -74,7 +74,8 @@ function measureCoreSize() {
 
 // Gallery source (§7.2, D3): rendered from presets.json, fail-loud.
 // A missing file, an unparseable file, an empty list, or a rendered
-// card count that does not match the record count all fail the build.
+// card count that does not match the grouped card count (#68: 21 cards
+// for 25 records) all fail the build.
 function galleryHtml() {
   const candidates = [
     join(ROOT, "presets.json"),
@@ -100,9 +101,10 @@ function galleryHtml() {
   }
   const html = renderGallery(presets);
   const rendered = (html.match(/data-preset="/g) ?? []).length;
-  if (rendered !== presets.length) {
+  const expected = cardRecords(presets).length;
+  if (rendered !== expected) {
     fail(
-      `gallery rendered ${rendered} cards for ${presets.length} presets — refusing to ship a short gallery.`,
+      `gallery rendered ${rendered} cards for ${presets.length} presets (expected ${expected} grouped cards) — refusing to ship a short gallery.`,
     );
   }
   return html;

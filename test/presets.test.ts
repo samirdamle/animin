@@ -199,6 +199,26 @@ describe("direction presets (§8.1 wipe, §8.2 slide-out)", () => {
     });
   });
 
+  it("wipe-in + mode out is exactly wipe-out, for every edge (#68)", () => {
+    // The demo's Wipe card is wipe-in with Mode Exit — it must play
+    // wipe-out's motion, not an approximation of it. Rule M inverts
+    // the clip-path (hidden ↔ revealed) and the duration default
+    // follows the effective mode (in 600 ms / out 400 ms), so both
+    // sides compile to the same keyframes and the same timing.
+    for (const direction of ["top", "bottom", "left", "right"] as const) {
+      const inverted = compile(
+        { preset: "wipe-in", mode: "out", direction },
+        resolvePreset,
+      );
+      const direct = compile(
+        { preset: "wipe-out", direction },
+        resolvePreset,
+      );
+      expect(inverted.keyframes).toEqual(direct.keyframes);
+      expect(inverted.timing).toEqual(direct.timing);
+    }
+  });
+
   it("a timing direction on a direction preset is timing, not the edge", () => {
     const c = compile({ preset: "slide-out", direction: "alternate" }, resolvePreset);
     expect(c.timing.direction).toBe("alternate");

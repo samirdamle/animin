@@ -130,13 +130,13 @@ check(
   heroWords,
 );
 check(
-  "gallery has 25 cards",
-  document.querySelectorAll(".gallery-card").length === 25,
+  "gallery has 21 cards",
+  document.querySelectorAll(".gallery-card").length === 21,
   `got ${document.querySelectorAll(".gallery-card").length}`,
 );
 check(
   "gallery card configs present",
-  document.querySelectorAll(".card-config").length === 25,
+  document.querySelectorAll(".card-config").length === 21,
 );
 check(
   "size badges show the real number",

@@ -150,7 +150,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-distance: 24px;
 ```
 
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-down"`.
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-up"` (Direction: Down).
 
 ### `fade-left`
 
@@ -198,7 +198,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-distance: 24px;
 ```
 
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-left"`.
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-up"` (Direction: Left).
 
 ### `fade-right`
 
@@ -246,7 +246,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-distance: 24px;
 ```
 
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-right"`.
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-up"` (Direction: Right).
 
 ### `zoom-in`
 
@@ -657,7 +657,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-clip: inset(0);
 ```
 
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wipe-out"`.
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wipe-in"` (Mode: Exit).
 
 ## Emphasis
 
