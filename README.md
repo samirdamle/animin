@@ -234,9 +234,6 @@ describe the current behaviour as it is:
   container's children (gap 80), as the demo does. A core follow-up
   (runtime expansion in the scheduler + Rule L counting the children)
   is the proposed fix.
-- **The §4.6 hover example is wrong for hover.** A fade-up on a hover
-  trigger leaves the button invisible at rest; the demo implements a
-  translate-only lift instead. A spec amendment to §4.6 is proposed.
 - **`totalDuration()` does not reflect reduced-motion degradation or
   preset default iterations/durations.** A 5 s timeline under `auto`
   reduced motion finishes in ≤ 200 ms per step, and `pulse ×2` /
