@@ -25,7 +25,7 @@ footer { padding-top: calc(var(--dm-space) * 6); padding-bottom: calc(var(--dm-s
 section { padding: clamp(48px, 8vw, 96px) 0; scroll-margin-top: 80px; }
 section + section { border-top: 1px solid var(--dm-line); }
 
-h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 600; line-height: 1.15; margin: 0 0 calc(var(--dm-space) * 2); }
+h1, h2, h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; line-height: 1.15; margin: 0 0 calc(var(--dm-space) * 2); }
 /* Type scale (demo spec §5.2): display clamp only on the hero headline;
    section headings clamp; body 17px. */
 h1 { font-size: clamp(44px, 8vw, 88px); line-height: 1.05; letter-spacing: -0.02em; }
@@ -101,7 +101,7 @@ header {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--dm-line);
 }
-.wordmark { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 1.375rem; color: var(--dm-ink); text-decoration: none; }
+.wordmark { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 1.375rem; color: var(--dm-ink); text-decoration: none; }
 .wordmark .dot { color: var(--dm-accent); }
 header nav { display: flex; gap: calc(var(--dm-space) * 2); margin-left: auto; flex-wrap: wrap; }
 header nav a { color: var(--dm-ink-muted); text-decoration: none; font-size: 0.875rem; white-space: nowrap; }
@@ -212,7 +212,7 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 }
 .player { margin-bottom: calc(var(--dm-space) * 3); max-width: 960px; }
 .hero-scene { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--dm-space) * 4); align-items: start; }
-.hero-scene .headline { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 2rem; line-height: 1.15; }
+.hero-scene .headline { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 2rem; line-height: 1.15; }
 .card {
   position: relative;
   background: var(--dm-panel);
@@ -238,8 +238,8 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .deck { aspect-ratio: 16 / 9; position: relative; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .deck-indicator { position: absolute; top: calc(var(--dm-space) * 2); right: calc(var(--dm-space) * 2); color: var(--dm-ink-muted); font-size: 0.875rem; margin: 0; }
 .deck-screen { text-align: center; padding: 0 calc(var(--dm-space) * 4); }
-.deck-screen .headline { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 2.25rem; line-height: 1.15; }
-.deck-screen .bignum { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 4rem; color: var(--dm-accent); margin: 0; }
+.deck-screen .headline { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 2.25rem; line-height: 1.15; }
+.deck-screen .bignum { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 4rem; color: var(--dm-accent); margin: 0; }
 #deck-s2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--dm-space) * 2); text-align: left; }
 #deck-s2 .panel { background: var(--dm-paper); border: 1px solid var(--dm-line); border-radius: var(--dm-radius-card); padding: calc(var(--dm-space) * 2); }
 #deck-s2 .panel-title { font-weight: 600; }
@@ -343,7 +343,7 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
   text-align: center;
   max-width: 420px;
 }
-.preview-headline { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 1.5rem; }
+.preview-headline { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 1.5rem; }
 
 /* --- Explainer player (Act 5, demo spec §3.5, §6.3) --------------------- */
 .player-controls { display: flex; gap: calc(var(--dm-space) * 1); }
@@ -357,14 +357,14 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .explainer-stage { text-align: center; }
 #e60 { width: 100%; max-width: 960px; }
 #e60 .node-box { fill: var(--dm-paper); stroke: var(--dm-line); }
-#e60 .node-title { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 20px; fill: var(--dm-ink); }
+#e60 .node-title { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 20px; fill: var(--dm-ink); }
 #e60 .json-line { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; fill: var(--dm-ink-muted); }
 #e60 .compiler-label { font-size: 14px; fill: var(--dm-ink-muted); }
 #e60 .win-dot { fill: var(--dm-line); }
 #e60 .sample-box { fill: var(--dm-accent); }
 .explainer-caption-wrap { position: relative; min-height: 3.5em; max-width: 640px; margin: 0 auto; }
 .explainer-caption, .explainer-payoff { position: absolute; inset: 0; margin: 0; font-size: 1.125rem; }
-.explainer-payoff { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 1.5rem; }
+.explainer-payoff { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 1.5rem; }
 
 /* --- Proof (Act 6, demo spec §3.6) -------------------------------------- */
 .proof-demo { display: flex; align-items: center; gap: calc(var(--dm-space) * 3); flex-wrap: wrap; }

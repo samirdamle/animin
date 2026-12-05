@@ -65,18 +65,18 @@ Total duration is computed (§3.3 Rule L), never declared. Headline words are se
 
 ### 3.2 Act 2 — Preset gallery
 
-**What the visitor sees.** All 25 presets (§8 of the library spec) as cards in a grid. Each card: preset name + family, a live sample element, a control panel (four sliders + easing and mode push buttons, §6.1), a "Play" button, the config as JSON in a `<pre>`, and a copy button.
+**What the visitor sees.** All 25 presets (§8 of the library spec) on 21 cards in a grid (#68): the four fade directions share one Directional fade card (Direction switches the preset) and wipe-in/out share one Wipe card (Direction sets the wipe edge; Mode flips in/out). Slide-out carries a Direction group of its own (Left/Right — its registry edge map has no up/down travel). The catalogue is unchanged — 25 presets, grouped in the gallery only. Each card: preset name + family, a live sample element, a control panel (four sliders + easing, mode and direction push buttons, §6.1), a "Play" button, the config as JSON in a `<pre>`, and a copy button.
 
-**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the In/Out buttons replay the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
+**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the Enter/Exit buttons replay the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
 
-**What the visitor can do.** Play any preset; tune its parameters on the card's sliders and push buttons and watch the shown config update live, then Play to see the new values run; flip in/out and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
+**What the visitor can do.** Play any preset; tune its parameters on the card's sliders and push buttons and watch the shown config update live, then Play to see the new values run; flip enter/exit and replay; switch a grouped card's direction and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
 
 **Rules (locked).**
 
-- The gallery is generated from `presets.json` (library §14.2, §8.6) — the cards are rendered from the same data as the TypeScript registry, so the gallery can never drift from the catalogue. A preset missing from the gallery is a bug; a card for a preset that does not exist is impossible by construction.
+- The gallery is generated from `presets.json` (library §14.2, §8.6) — the cards are rendered from the same data as the TypeScript registry, so the gallery can never drift from the catalogue. Every preset is reachable from the gallery: directly as its own card, or from its group card's Direction / Mode controls (Fade: Direction; Wipe: Direction for the edge, Mode for in/out). A preset unreachable from any card is a bug; the build fails if a grouped preset disappears from `presets.json`.
 - Card sample elements are deliberately boring (a plain square / line of text) so the motion, not the prop, is what the visitor judges.
 - The gallery grid is 1 column on phones, 2 at ≥ 720 px, 3 at ≥ 1100 px (§5.5).
-- Every card carries the same control panel (§6.1): four sliders (duration, distance, stagger gap, delay) and two push-button groups (easing, mode). A control that cannot change what the card does is rendered disabled, never omitted — the panel is uniform across cards, and a disabled control is itself the statement that the parameter does not apply to this preset.
+- Every card carries the same control panel (§6.1): four sliders (duration, distance, stagger gap, delay) and three push-button groups (easing, mode, direction). A control that cannot change what the card does is rendered disabled, never omitted — the panel is uniform across cards, and a disabled control is itself the statement that the parameter does not apply to this preset.
 
 ### 3.3 Act 3 — Use-case scenes
 
@@ -351,11 +351,11 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 
 ### 5.2 Type scale [Proposal]
 
-- **Display:** Fraunces, `clamp(44px, 8vw, 88px)`, weight 600, line-height 1.05, letter-spacing −0.02em. Hero headline only.
-- **Section headings:** Fraunces, `clamp(28px, 4vw, 40px)`, weight 600, line-height 1.1.
+- **Display:** Bricolage Grotesque, `clamp(44px, 8vw, 88px)`, weight 600, line-height 1.05, letter-spacing −0.02em. Hero headline only.
+- **Section headings:** Bricolage Grotesque, `clamp(28px, 4vw, 40px)`, weight 600, line-height 1.1.
 - **Body:** Inter, `17px`, line-height 1.6. **Minimum body size 16 px** — nothing on the page renders below 16 px (small labels are 14 px only for `aria`-adjacent captions, never for reading copy; the 12 px floor from Walkdown does not apply to a reading page).
 - **Code/config:** `ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace`, `14px`, line-height 1.55.
-- **Fonts:** Google Fonts (Fraunces 600; Inter 400, 600) with `display=swap`, system fallback (`Georgia, serif` for display; system-ui for body). If fonts fail to load, the page is fully usable on fallbacks — no layout shift dependency: `font-display: swap` plus matching fallback metrics via `size-adjust` is out of scope for v0.1; a small shift on first load is accepted and documented.
+- **Fonts:** Google Fonts (Bricolage Grotesque 600; Inter 400, 600) with `display=swap`, system fallback (`system-ui, sans-serif` for display; system-ui for body). If fonts fail to load, the page is fully usable on fallbacks — no layout shift dependency: `font-display: swap` plus matching fallback metrics via `size-adjust` is out of scope for v0.1; a small shift on first load is accepted and documented.
 
 ### 5.3 Themes
 
@@ -365,7 +365,7 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 
 ### 5.4 Chrome
 
-- **Header (sticky, minimal):** wordmark `Animin` (Fraunces, accent dot) · anchor links (Hero, Gallery, Scenes, Playground, Explainer, Proof) · size badge · theme toggle · reduced-motion toggle. Height 64 px, backdrop blur, 1 px bottom border. On phones the anchor links collapse into a horizontal scroll row (no hamburger — six short links fit).
+- **Header (sticky, minimal):** wordmark `Animin` (Bricolage Grotesque, accent dot) · anchor links (Hero, Gallery, Scenes, Playground, Explainer, Proof) · size badge · theme toggle · reduced-motion toggle. Height 64 px, backdrop blur, 1 px bottom border. On phones the anchor links collapse into a horizontal scroll row (no hamburger — six short links fit).
 - **Size badge:** `core — <n> B gzipped` where `<n>` is injected at build time (§7.3). Same value in the hero and the header; the two are rendered from one injected constant, so they cannot disagree.
 - **Copy buttons:** every config block and the install command has one (§6.4).
 - **Footer:** one line: `Animin v0.1.0 — MIT · Built with Animin · <GitHub link>`. No newsletter, no tracking notice (there is no tracking).
@@ -387,7 +387,7 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 ### 6.1 Preset gallery mechanics
 
 - Cards are rendered from `presets.json` (library §8.6, §14.2) at build time — the demo build script generates the gallery markup from the same data file, so a preset added to the library appears in the gallery with no demo edit. Each card's sample element, config `<pre>`, Play button, and control panel are generated from the same record.
-- Play: calls `animin(sampleEl, config)`; replay cancels the running animation first (`interrupt: "cancel"` default). The In/Out buttons replay with `mode` flipped (library §3.1 Rule M) and update the shown config to match — the config shown is always the config that last ran.
+- Play: calls `animin(sampleEl, config)`; replay cancels the running animation first (`interrupt: "cancel"` default). The Enter/Exit buttons replay with `mode` flipped (library §3.1 Rule M) and update the shown config to match — the config shown is always the config that last ran.
 - Cards are independent: playing one never cancels another (each card owns its instance; there is no shared timeline across cards).
 - **Per-card controls (#60).** One control panel per card, rendered server-side from the same `presets.json` record as the card (so the controls exist from first paint, like Play). Control inventory, locked:
   - **Sliders** (native `<input type="range">`, each with a visible value readout): duration, distance, stagger gap, delay.
@@ -397,11 +397,16 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
     - Delay: 0–2000 ms, step 50, starting at 0. Delay is a universal config field; it applies to every preset. At 0 the `delay` key is absent from the shown config; above 0 it is present.
   - **Push buttons** (native `<button>`, `aria-pressed` for the active choice):
     - Easing: one button per built-in easing (library §7) — smooth, linear, ease, ease-in, ease-out, ease-in-out, overshoot, in that order (smooth first: it is the signature default). The list is the library's locked set; there is no `spring` easing in the library, so there is no spring button. The rendered list is cross-checked against `EASING_VALUES` in tests, so drift fails loudly. Applies to every preset (all carry an easing).
-    - Mode: two buttons, In / Out. Applies only where `mode` has an effect — enter/exit presets and draw-in (natural `in`/`out`). Direction-neutral presets (emphasis, loop, assemble) ignore `mode` at compile time (library §8.5, compile Rule M), so their mode group is rendered disabled: a live button that wrote a key the compiler ignores would lie about what runs. This replaces the old single in/out toggle — the toggle is gone.
+    - Mode: two buttons, Enter / Exit (#68 — the group used to be labelled "Direction" with In / Out buttons; that name now belongs to the Direction group below). Applies only where `mode` has an effect — enter/exit presets and draw-in (natural `in`/`out`). Direction-neutral presets (emphasis, loop, assemble) ignore `mode` at compile time (library §8.5, compile Rule M), so their mode group is rendered disabled: a live button that wrote a key the compiler ignores would lie about what runs. The labels are human words — the config field they flip stays `mode: "in" | "out"` (library Rule M, untouched). This replaces the old single in/out toggle — the toggle is gone.
+    - Direction (#68): four buttons, Up / Down / Left / Right, in that order. Applies only where the preset has a direction, and only the directions it supports are live — the rest render disabled, never omitted:
+      - Directional fade card: Direction swaps the preset — Up → `fade-up`, Down → `fade-down`, Left → `fade-left`, Right → `fade-right`. The card is titled "Directional fade" (the plain `fade` card is titled "Fade", so the group card needs its own name); its description follows the preset it is showing. Composes with the distance slider (direction picks the axis and sign, distance picks the magnitude) and with Mode (inversion). Plain `fade` (opacity only) is direction-neutral and stays its own card.
+      - Wipe card: Direction sets the `direction` key in the shown config — Up → `top`, Down → `bottom`, Left → `left`, Right → `right`. The registry resolves the key to the clip-path inset before the compiler sees it (library §8.1), so no core change is needed. Mode flips in/out on the same card: `wipe-in` + `mode: "out"` is exactly `wipe-out`'s motion for the same edge (pinned in tests). At rest the card shows `direction: "bottom"` — it is a defaults key, so returning to Down restores the default value instead of deleting the key.
+      - Slide-out: Direction sets the `direction` key, Left / Right only — the registry maps slide-out to left/right edges only (library §8.2), so Up/Down render disabled.
+      - Every other card: the whole group is disabled. A Direction tap updates the code AND replays immediately, like the other push buttons.
     - Replay is **not** a separate button: Play replays on every tap, including after a control change. The issue's "Replay" action is Play itself; a duplicate button would be a second control for one behaviour.
   - **Code sync, one-way (controls → code).** The shown config `<pre>` is the source of truth — Play parses it and runs exactly what it shows. Every control change rewrites the `<pre>` text immediately (compact JSON, as today). The code is a live read-out, never a second editor: hand-editing the code is out of scope.
   - **At-rest identity.** With every control at its starting position, the shown config is exactly `{ preset, ...defaults }` (plus `mode` only when flipped from natural, `delay` only when above 0). A control that returns to its starting value removes the key it added — the card never shows a config that differs from the defaults without a visible reason.
-  - **No replay on drag.** A slider move updates the code and the value readout only — it never replays. The user taps Play to see the new values. Push-button taps (easing, mode) update the code AND replay immediately: buttons act, sliders set. This is what keeps a drag from becoming a storm of replays while keeping discrete choices instantly visible.
+  - **No replay on drag.** A slider move updates the code and the value readout only — it never replays. The user taps Play to see the new values. Push-button taps (easing, mode, direction) update the code AND replay immediately: buttons act, sliders set. This is what keeps a drag from becoming a storm of replays while keeping discrete choices instantly visible.
   - **Defaults untouched.** The controls are demo-side overrides of the shown config. They never write to `presets.json`, the preset registry, or the library's shipped defaults. Gallery cards only — the hero and the Act 5 player get no controls in this issue.
   - **Early clicks (#59).** The control buttons are ordinary `<button>`s, so the early-click buffer covers them exactly as it covers Play. A slider drag landing before wiring is not buffered (range inputs are not clicks); the window is sub-second and the slider's value persists visually, so the user nudges it — recorded as a limitation, not fixed here.
   - **Touch + layout.** Every control meets the §5.5 touch rule (targets ≥ 44 px); the panel stacks vertically inside the card and the card never overflows horizontally at 360 px.
@@ -480,7 +485,7 @@ demo/
 | Library `dist/animin.min.js` | Core only (§13) | ≤ 15,360 B gzipped |
 | Demo `_site/demo.js` | Demo wiring + the library (bundled from `dist/` by self-reference) + gallery/playground/player/scene code | ≤ 100 kB gzipped (proposal, §10.2) |
 | Demo `_site/demo.css` | Tokens + layout + components | Included in the 100 kB demo figure (JS + CSS combined) |
-| Fonts (Google Fonts, latin subsets, woff2) | Fraunces 600, Inter 400/600 | ≤ 80 kB (proposal, §10.2) |
+| Fonts (Google Fonts, latin subsets, woff2) | Bricolage Grotesque 600, Inter 400/600 | ≤ 80 kB (proposal, §10.2) |
 | Story images (remote, lazy) | 3 × picsum 1200×675 | ≤ 150 kB each; excluded from first-load budget |
 
 No framework, no tracking script, no third-party JS of any kind. The only third-party requests on first load are the Google Fonts stylesheets + font files.
@@ -576,7 +581,7 @@ The page that proves the smallest animation library must itself be light. Number
 | Item | Budget | Rationale |
 |---|---|---|
 | Demo JS + CSS (`_site/demo.js` + `_site/demo.css`, gzipped) | ≤ **100 kB** | The demo wiring is a thin layer over a ≤ 15,360 B core; 100 kB leaves ample room for gallery/playground/player/scene code while keeping the page fast on a phone. |
-| Fonts (woff2, latin subsets) | ≤ **80 kB** | Fraunces 600 + Inter 400/600, latin only. Subsetting is required — full font files would blow the budget alone. |
+| Fonts (woff2, latin subsets) | ≤ **80 kB** | Bricolage Grotesque 600 + Inter 400/600, latin only, measured 70,712 B (Bricolage 600 latin 22,456 B + Inter latin 48,256 B). Subsetting is required — full font files would blow the budget alone. |
 | First-load transfer (gzipped, excluding lazy story images) | ≤ **250 kB** | Library + demo + CSS + fonts. At this size a 4G load stays near ~2 s; above it the demo's own weight contradicts its message. |
 | Each story image | ≤ **150 kB** (1200 × 675) | Picsum serves compressed JPEGs at this size; lazy-loaded, so outside the first-load budget. |
 | Total page weight incl. lazy images | No hard cap — but the build report prints it, and a PR that grows it by > 20% must carry a size note. | Images are content, not code; the discipline is visibility, not a cap. |
@@ -602,7 +607,7 @@ An agent that has only read the docs must be able to generate a 60-second animat
 
 Strategy §10 questions first (each with a recommendation — none left bare), then new ones found while drafting.
 
-- **Q1 — Accent + type: iris violet `#5B5BD6` + Fraunces/Inter? [Proposal: yes — decided by computation, §5.1.]** Iris passes AA on paper (5.13:1) and on white panels (5.37:1); the dark theme uses lightened `#8B8BF0` (5.94:1 on dark bg, 5.45:1 on dark panel). The coral fallback is rejected for text (3.31:1 — fails AA). Fraunces + Inter via Google Fonts with system fallbacks. If Samir prefers coral anyway, it is restricted to large display text and non-text decoration, and the spec must be amended.
+- **Q1 — Accent + type: iris violet `#5B5BD6` + Bricolage Grotesque/Inter? [Proposal: yes — decided by computation, §5.1; title face amended from the original serif to Bricolage Grotesque by #62 (Samir, 2026-12-05).]** Iris passes AA on paper (5.13:1) and on white panels (5.37:1); the dark theme uses lightened `#8B8BF0` (5.94:1 on dark bg, 5.45:1 on dark panel). The coral fallback is rejected for text (3.31:1 — fails AA). Bricolage Grotesque + Inter via Google Fonts with system fallbacks. If Samir prefers coral anyway, it is restricted to large display text and non-text decoration, and the spec must be amended.
 - **Q2 — URL at the Pages site root (`/animin/`)? [Proposal: yes — decided, §8.2.]** The demo is the site for this repo. Subpath-relative asset references are enforced by a CI grep.
 - **Q3 — Explainer reuses real content (Confusion Matrix / Santorini story)? [Proposal: yes — decided, §4.3 + §4.4.]** The explainer scene is the Confusion Matrix (Samir's own content, the hardest SVG case); the story scene is a city-day narrative with picsum photos. A Santorini image story is held as the v0.2 story content, not v0.1 — the shape is proven in v0.1, the content can swap.
 - **Q4 — Walkdown cross-over (a Walkdown deck animated by Animin)? [Proposal: yes, as the presentation scene — decided, §4.2.]** Animin-driven, Walkdown-inspired; Walkdown itself is not a dependency.

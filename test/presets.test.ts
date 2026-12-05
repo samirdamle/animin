@@ -166,6 +166,83 @@ describe("mode inversion (Rule M) — the whole catalogue", () => {
   });
 });
 
+describe("zoom/blur readability (#69) — two beats, size/blur change while fully visible", () => {
+  it("zoom-in fades in the first half at the endpoint, then grows in the second half", () => {
+    const c = compile({ preset: "zoom-in" }, resolvePreset);
+    expect(c.keyframes).toEqual([
+      { offset: 0, opacity: 0, transform: "scale(0.8)" },
+      { offset: 0.5, opacity: 1, transform: "scale(0.8)" },
+      { offset: 1, opacity: 1, transform: "scale(1)" },
+    ]);
+    expect(c.variables["--an-scale"]).toBe("0.8");
+  });
+
+  it("zoom-out shrinks in the first half while visible, then fades in the second half", () => {
+    const c = compile({ preset: "zoom-out" }, resolvePreset);
+    expect(c.keyframes).toEqual([
+      { offset: 0, opacity: 1, transform: "scale(1)" },
+      { offset: 0.5, opacity: 1, transform: "scale(0.8)" },
+      { offset: 1, opacity: 0, transform: "scale(0.8)" },
+    ]);
+  });
+
+  it("zoom-out is exactly zoom-in with mode out (Rule M mirrors the offsets)", () => {
+    const inverted = compile(
+      { preset: "zoom-in", mode: "out" },
+      resolvePreset,
+    );
+    const out = compile({ preset: "zoom-out" }, resolvePreset);
+    expect(inverted.keyframes).toEqual(out.keyframes);
+    expect(inverted.timing.duration).toBe(400);
+  });
+
+  it("blur-in fades in the first half at full blur, then sharpens in the second half", () => {
+    const c = compile({ preset: "blur-in" }, resolvePreset);
+    expect(c.keyframes).toEqual([
+      { offset: 0, opacity: 0, filter: "blur(8px) brightness(1)" },
+      { offset: 0.5, opacity: 1, filter: "blur(8px) brightness(1)" },
+      { offset: 1, opacity: 1, filter: "blur(0px) brightness(1)" },
+    ]);
+    expect(c.variables["--an-blur"]).toBe("8px");
+  });
+
+  it("blur-out blurs in the first half while visible, then fades in the second half", () => {
+    const c = compile({ preset: "blur-out" }, resolvePreset);
+    expect(c.keyframes).toEqual([
+      { offset: 0, opacity: 1, filter: "blur(0px) brightness(1)" },
+      { offset: 0.5, opacity: 1, filter: "blur(8px) brightness(1)" },
+      { offset: 1, opacity: 0, filter: "blur(8px) brightness(1)" },
+    ]);
+  });
+
+  it("blur-out is exactly blur-in with mode out (Rule M mirrors the offsets)", () => {
+    const inverted = compile(
+      { preset: "blur-in", mode: "out" },
+      resolvePreset,
+    );
+    const out = compile({ preset: "blur-out" }, resolvePreset);
+    expect(inverted.keyframes).toEqual(out.keyframes);
+    expect(inverted.timing.duration).toBe(400);
+  });
+
+  it("the scale param still moves the hold stop (zoom-in 1.15 starts big and holds)", () => {
+    const bigIn = compile({ preset: "zoom-in", scale: 1.15 }, resolvePreset);
+    expect(bigIn.keyframes[0]).toMatchObject({ transform: "scale(1.15)" });
+    expect(bigIn.keyframes[1]).toMatchObject({ transform: "scale(1.15)" });
+    expect(bigIn.keyframes[2]).toMatchObject({ transform: "scale(1)" });
+  });
+
+  it("the blur param still moves the hold stop", () => {
+    const heavy = compile({ preset: "blur-in", blur: 12 }, resolvePreset);
+    expect(heavy.keyframes[0]).toMatchObject({
+      filter: "blur(12px) brightness(1)",
+    });
+    expect(heavy.keyframes[1]).toMatchObject({
+      filter: "blur(12px) brightness(1)",
+    });
+  });
+});
+
 describe("direction presets (§8.1 wipe, §8.2 slide-out)", () => {
   it("wipe-in defaults to bottom and selects each edge", () => {
     const bottom = compile({ preset: "wipe-in" }, resolvePreset);
@@ -197,6 +274,26 @@ describe("direction presets (§8.1 wipe, §8.2 slide-out)", () => {
     expect(right.keyframes[1]).toMatchObject({
       transform: "translate(64px, 0px)",
     });
+  });
+
+  it("wipe-in + mode out is exactly wipe-out, for every edge (#68)", () => {
+    // The demo's Wipe card is wipe-in with Mode Exit — it must play
+    // wipe-out's motion, not an approximation of it. Rule M inverts
+    // the clip-path (hidden ↔ revealed) and the duration default
+    // follows the effective mode (in 600 ms / out 400 ms), so both
+    // sides compile to the same keyframes and the same timing.
+    for (const direction of ["top", "bottom", "left", "right"] as const) {
+      const inverted = compile(
+        { preset: "wipe-in", mode: "out", direction },
+        resolvePreset,
+      );
+      const direct = compile(
+        { preset: "wipe-out", direction },
+        resolvePreset,
+      );
+      expect(inverted.keyframes).toEqual(direct.keyframes);
+      expect(inverted.timing).toEqual(direct.timing);
+    }
   });
 
   it("a timing direction on a direction preset is timing, not the edge", () => {

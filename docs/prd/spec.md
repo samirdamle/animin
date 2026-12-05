@@ -301,8 +301,8 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | `fade-down` | opacity `0 → 1`; translate `{x: 0, y: -distance} → {0, 0}` | |
 | `fade-left` | opacity `0 → 1`; translate `{x: distance, y: 0} → {0, 0}` | enters from the right, moving left |
 | `fade-right` | opacity `0 → 1`; translate `{x: -distance, y: 0} → {0, 0}` | enters from the left, moving right |
-| `zoom-in` | opacity `0 → 1`; scale `0.9 → 1` | `scale` param, default `0.9` |
-| `blur-in` | opacity `0 → 1`; filter blur `blur → 0` | |
+| `zoom-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; scale keyframes `0.8 → 0.8 → 1` at offsets `0 / 0.5 / 1` | two beats (#69): the fade completes in the first half while the scale holds, then the scale grows in the second half while the element is fully visible. The old single-clock version grew only ~0.9 px of its 6.4 px while opacity was ≥ 0.8 — the zoom read as a side effect of appearing. `scale` param, default `0.8` (was `0.9`: 20% on a 64 px sample is 13 px, all of it visible, vs 10% / 6 px, most of it while fading in) |
+| `blur-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; filter blur keyframes `blur → blur → 0` at offsets `0 / 0.5 / 1` | two beats (#69), same fix as `zoom-in`: the fade completes in the first half while the blur holds, then the blur sharpens in the second half while the element is fully visible. The old version had only ~2 px of its 8 px blur left by the time opacity reached 0.8, and its pixel-change curve was indistinguishable from a plain `fade` |
 | `wipe-in` | clip-path `inset(0 0 100% 0) → inset(0)` | reveals upward; `direction` param: `bottom` default, `top`/`left`/`right` map to the matching inset edge |
 
 ### 8.2 Exit (duration 400, easing smooth)
@@ -312,8 +312,8 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | `fade-out` | opacity `1 → 0` | |
 | `rise-out` | opacity `1 → 0`; translate `{0, 0} → {0, -distance}` | mirror of `fade-up` |
 | `slide-out` | opacity `1 → 0`; translate `{0, 0} → {x, 0}` | `direction` param: `left` (`x: -64`) / `right` (`x: 64`), default `left`. Travel is 64 px + fade, not off-viewport — no layout jump |
-| `zoom-out` | opacity `1 → 0`; scale `1 → 0.9` | |
-| `blur-out` | opacity `1 → 0`; filter blur `0 → blur` | |
+| `zoom-out` | scale keyframes `1 → 0.8 → 0.8` at offsets `0 / 0.5 / 1`; opacity keyframes `1 → 1 → 0` at offsets `0 / 0.5 / 1` | two beats (#69), the mirror of `zoom-in`: the scale shrinks in the first half while fully visible, then the fade runs in the second half. Exactly `zoom-in` with `mode: "out"` (Rule M mirrors the keyframe offsets) |
+| `blur-out` | filter blur keyframes `0 → blur → blur` at offsets `0 / 0.5 / 1`; opacity keyframes `1 → 1 → 0` at offsets `0 / 0.5 / 1` | two beats (#69), the mirror of `blur-in`: the blur runs in the first half while fully visible, then the fade runs in the second half. Exactly `blur-in` with `mode: "out"` |
 | `wipe-out` | clip-path `inset(0) → inset(0 0 100% 0)` | hides upward; `direction` param, default `bottom` |
 
 ### 8.3 Emphasis (duration 500, easing smooth, iterations 1 unless stated)

@@ -23,7 +23,10 @@ import "@samirdamle/animin/presets";
 import { parseAttributes } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
 import {
+  DIRECTIONS,
+  cardRecords,
   EASING_BUTTONS,
+  groupCardFor,
   renderGallery,
   renderCard,
   usesDistance,
@@ -33,7 +36,12 @@ import {
   parseEditor,
   wirePlayground,
 } from "../demo/src/playground";
-import { cardShownConfig, sampleElement, wireGallery } from "../demo/src/gallery";
+import {
+  GALLERY_CARD_COUNT,
+  cardShownConfig,
+  sampleElement,
+  wireGallery,
+} from "../demo/src/gallery";
 import {
   HERO_TIMELINE,
   SCENE_A_TIMELINE,
@@ -105,10 +113,12 @@ afterEach(() => {
 // --- Gallery generation (§3.2, §6.1) --------------------------------------
 
 describe("gallery generation", () => {
-  it("renders one card per presets.json record (25)", () => {
+  it("renders 21 cards for 25 presets (direction groups fold 4 away, #68)", () => {
     const html = renderGallery(PRESETS);
     const count = (html.match(/data-preset="/g) ?? []).length;
-    expect(count).toBe(PRESETS.length);
+    expect(count).toBe(21);
+    expect(cardRecords(PRESETS)).toHaveLength(21);
+    expect(GALLERY_CARD_COUNT).toBe(21);
     expect(PRESETS.length).toBe(25);
   });
 
@@ -117,14 +127,25 @@ describe("gallery generation", () => {
     expect(() => renderGallery(null as unknown as [])).toThrow(/no presets/);
   });
 
-  it("every record renders a card with the right name, family, config, and toggle visibility", () => {
-    for (const record of PRESETS) {
+  it("throws when a direction group's member preset is missing (#68)", () => {
+    const withoutFadeLeft = PRESETS.filter((p) => p.name !== "fade-left");
+    expect(() => renderGallery(withoutFadeLeft)).toThrow(
+      /direction group "fade" is missing preset fade-left/,
+    );
+    const withoutWipeOut = PRESETS.filter((p) => p.name !== "wipe-out");
+    expect(() => renderGallery(withoutWipeOut)).toThrow(
+      /direction group "wipe" is missing preset wipe-out/,
+    );
+  });
+
+  it("every card renders with the right name, family, config, and toggle visibility", () => {
+    for (const record of cardRecords(PRESETS)) {
       const host = document.createElement("div");
       host.innerHTML = renderCard(record);
       const card = host.firstElementChild as Element;
       expect(card.getAttribute("data-preset")).toBe(record.name);
-      expect(card.querySelector("h3")?.textContent).toContain(
-        record.name[0]?.toUpperCase() ?? "",
+      expect(card.querySelector("h3")?.textContent).toBe(
+        record.cardTitle ?? record.name[0]?.toUpperCase() + record.name.slice(1),
       );
       expect(card.querySelector(".family")?.textContent).toBe(
         record.family[0]?.toUpperCase() + record.family.slice(1),
@@ -143,6 +164,12 @@ describe("gallery generation", () => {
       expect(config).toEqual({ preset: record.name, ...record.defaults });
       // Mode group: present on every card, live only where `mode` has
       // an effect (direction-neutral presets ignore it at compile time).
+      // Buttons read Enter / Exit (#68); the config value they flip is
+      // still `mode: "in" | "out"` (library Rule M).
+      const modeGroup = card.querySelector(
+        '[role="group"][aria-label="Mode"]',
+      );
+      expect(modeGroup).not.toBeNull();
       const modeIn = card.querySelector(
         '[data-gallery-mode="in"]',
       ) as HTMLButtonElement;
@@ -151,6 +178,8 @@ describe("gallery generation", () => {
       ) as HTMLButtonElement;
       expect(modeIn).not.toBeNull();
       expect(modeOut).not.toBeNull();
+      expect(modeIn.textContent).toBe("Enter");
+      expect(modeOut.textContent).toBe("Exit");
       if (record.natural === "in" || record.natural === "out") {
         expect(modeIn.disabled).toBe(false);
         expect(modeOut.disabled).toBe(false);
@@ -168,7 +197,7 @@ describe("gallery generation", () => {
   });
 
   it("every card renders four sliders with the spec ranges; inapplicable ones disabled", () => {
-    for (const record of PRESETS) {
+    for (const record of cardRecords(PRESETS)) {
       const host = document.createElement("div");
       host.innerHTML = renderCard(record);
       const card = host.firstElementChild as Element;
@@ -233,7 +262,7 @@ describe("gallery generation", () => {
   });
 
   it("every card renders the seven easing buttons in spec order, pressed = default", () => {
-    for (const record of PRESETS) {
+    for (const record of cardRecords(PRESETS)) {
       const host = document.createElement("div");
       host.innerHTML = renderCard(record);
       const card = host.firstElementChild as Element;
@@ -424,6 +453,15 @@ describe("gallery generation", () => {
         '[data-gallery-mode="out"]',
       ) as HTMLButtonElement;
       if (!modeOut.disabled) modeOut.click();
+      // Every live direction button: the shown config must still
+      // validate (and the card must still be the card it started as).
+      for (const dir of Array.from(
+        card.querySelectorAll(
+          '[data-gallery-direction]:not([disabled])',
+        ),
+      ) as HTMLButtonElement[]) {
+        dir.click();
+      }
       const config = cardShownConfig(card);
       expect(config).not.toBeNull();
       expect(validate(config).valid).toBe(true);
@@ -431,13 +469,267 @@ describe("gallery generation", () => {
   });
 
   it("every card config validates", () => {
-    for (const record of PRESETS) {
+    for (const record of cardRecords(PRESETS)) {
       const card = document.createElement("div");
       card.innerHTML = renderCard(record);
       const config = cardShownConfig(card.firstElementChild as Element);
       expect(config).not.toBeNull();
       expect(validate(config).valid).toBe(true);
     }
+  });
+
+  it("direction groups: Fade swaps the preset, Wipe sets the key, slide-out is Left/Right only (#68)", () => {
+    // Rendered state — which buttons are live, which is pressed, and
+    // what value each button carries (the button owns its own effect).
+    const fade = cardRecords(PRESETS).find((r) => r.cardTitle === "Directional fade");
+    expect(fade?.name).toBe("fade-up");
+    expect(fade?.direction).toEqual({
+      kind: "preset",
+      map: {
+        up: "fade-up",
+        down: "fade-down",
+        left: "fade-left",
+        right: "fade-right",
+      },
+      initial: "up",
+    });
+    const wipe = cardRecords(PRESETS).find((r) => r.cardTitle === "Wipe");
+    expect(wipe?.name).toBe("wipe-in");
+    expect(wipe?.direction).toEqual({
+      kind: "key",
+      map: { up: "top", down: "bottom", left: "left", right: "right" },
+      initial: "down",
+    });
+    expect(cardRecords(PRESETS).map((r) => r.name)).not.toContain("fade-down");
+    expect(cardRecords(PRESETS).map((r) => r.name)).not.toContain("wipe-out");
+    expect(cardRecords(PRESETS)).toHaveLength(21);
+    expect(DIRECTIONS).toEqual(["up", "down", "left", "right"]);
+
+    document.body.innerHTML = renderGallery(PRESETS);
+    const dirButtons = (card: Element) =>
+      Array.from(
+        card.querySelectorAll("[data-gallery-direction]"),
+      ) as HTMLButtonElement[];
+    const fadeCard = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    expect(fadeCard.querySelector("h3")?.textContent).toBe("Directional fade");
+    expect(fadeCard.dataset.directionKind).toBe("preset");
+    expect(dirButtons(fadeCard).map((b) => b.dataset.galleryDirection)).toEqual(
+      DIRECTIONS,
+    );
+    expect(dirButtons(fadeCard).map((b) => b.dataset.directionValue)).toEqual([
+      "fade-up",
+      "fade-down",
+      "fade-left",
+      "fade-right",
+    ]);
+    expect(dirButtons(fadeCard).map((b) => b.disabled)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(
+      dirButtons(fadeCard).map((b) => b.getAttribute("aria-pressed")),
+    ).toEqual(["true", "false", "false", "false"]);
+    expect(dirButtons(fadeCard).map((b) => b.textContent)).toEqual([
+      "Up",
+      "Down",
+      "Left",
+      "Right",
+    ]);
+
+    const wipeCard = document.querySelector(
+      '.gallery-card[data-preset="wipe-in"]',
+    ) as HTMLElement;
+    expect(wipeCard.querySelector("h3")?.textContent).toBe("Wipe");
+    expect(wipeCard.dataset.directionKind).toBe("key");
+    expect(dirButtons(wipeCard).map((b) => b.dataset.directionValue)).toEqual([
+      "top",
+      "bottom",
+      "left",
+      "right",
+    ]);
+    expect(dirButtons(wipeCard).map((b) => b.disabled)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(
+      dirButtons(wipeCard).map((b) => b.getAttribute("aria-pressed")),
+    ).toEqual(["false", "true", "false", "false"]);
+
+    const slideCard = document.querySelector(
+      '.gallery-card[data-preset="slide-out"]',
+    ) as HTMLElement;
+    expect(slideCard.dataset.directionKind).toBe("key");
+    expect(dirButtons(slideCard).map((b) => b.dataset.directionValue)).toEqual([
+      undefined,
+      undefined,
+      "left",
+      "right",
+    ]);
+    expect(dirButtons(slideCard).map((b) => b.disabled)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(
+      dirButtons(slideCard).map((b) => b.getAttribute("aria-pressed")),
+    ).toEqual(["false", "false", "true", "false"]);
+
+    // Every other card: the Direction group is present and fully
+    // disabled — never omitted.
+    const pulseCard = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    expect(pulseCard.dataset.directionKind).toBeUndefined();
+    expect(
+      pulseCard.querySelector('[role="group"][aria-label="Direction"]'),
+    ).not.toBeNull();
+    expect(dirButtons(pulseCard).map((b) => b.disabled)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it("groupCardFor names the card and the control that reaches each folded preset (#68)", () => {
+    expect(groupCardFor("fade-down")).toEqual({
+      card: "fade-up",
+      via: "Direction: Down",
+    });
+    expect(groupCardFor("fade-left")).toEqual({
+      card: "fade-up",
+      via: "Direction: Left",
+    });
+    expect(groupCardFor("fade-right")).toEqual({
+      card: "fade-up",
+      via: "Direction: Right",
+    });
+    expect(groupCardFor("wipe-out")).toEqual({
+      card: "wipe-in",
+      via: "Mode: Exit",
+    });
+    expect(groupCardFor("fade-up")).toBeNull();
+    expect(groupCardFor("wipe-in")).toBeNull();
+    expect(groupCardFor("slide-out")).toBeNull();
+    expect(groupCardFor("pulse")).toBeNull();
+  });
+
+  it("Direction tap on the Fade card swaps the preset, the description, and replays", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const left = card.querySelector(
+      '[data-gallery-direction="left"]',
+    ) as HTMLButtonElement;
+    const up = card.querySelector(
+      '[data-gallery-direction="up"]',
+    ) as HTMLButtonElement;
+    const before = animateCalls.length;
+    left.click();
+    expect(cardShownConfig(card)?.preset).toBe("fade-left");
+    expect(card.dataset.preset).toBe("fade-left");
+    expect(card.querySelector(".description")?.textContent).toBe(
+      "Fade in while moving left (enters from the right).",
+    );
+    expect(card.querySelector("h3")?.textContent).toBe("Directional fade");
+    expect(left.getAttribute("aria-pressed")).toBe("true");
+    expect(up.getAttribute("aria-pressed")).toBe("false");
+    expect(animateCalls.length).toBeGreaterThan(before);
+    // The other keys survive the swap: direction picks the axis, the
+    // distance slider still picks the magnitude.
+    expect(cardShownConfig(card)?.distance).toBe(24);
+    expect(validate(cardShownConfig(card)).valid).toBe(true);
+    // Back to Up restores fade-up and its description.
+    up.click();
+    expect(cardShownConfig(card)?.preset).toBe("fade-up");
+    expect(card.dataset.preset).toBe("fade-up");
+    expect(card.querySelector(".description")?.textContent).toBe(
+      "Fade in while rising from below.",
+    );
+  });
+
+  it("Direction tap on the Wipe card sets the edge; returning to Down restores the default (#68)", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="wipe-in"]',
+    ) as HTMLElement;
+    const left = card.querySelector(
+      '[data-gallery-direction="left"]',
+    ) as HTMLButtonElement;
+    const down = card.querySelector(
+      '[data-gallery-direction="down"]',
+    ) as HTMLButtonElement;
+    expect(cardShownConfig(card)?.direction).toBe("bottom");
+    const before = animateCalls.length;
+    left.click();
+    expect(cardShownConfig(card)?.preset).toBe("wipe-in");
+    expect(cardShownConfig(card)?.direction).toBe("left");
+    expect(animateCalls.length).toBeGreaterThan(before);
+    // Down is the starting direction and `direction` is a defaults
+    // key: returning restores "bottom", it never deletes the key.
+    down.click();
+    expect(cardShownConfig(card)?.direction).toBe("bottom");
+    expect(cardShownConfig(card)).toEqual({
+      preset: "wipe-in",
+      duration: 600,
+      easing: "smooth",
+      direction: "bottom",
+    });
+  });
+
+  it("Direction tap on slide-out sets left/right; Up/Down are dead (#68)", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="slide-out"]',
+    ) as HTMLElement;
+    const right = card.querySelector(
+      '[data-gallery-direction="right"]',
+    ) as HTMLButtonElement;
+    const up = card.querySelector(
+      '[data-gallery-direction="up"]',
+    ) as HTMLButtonElement;
+    expect(cardShownConfig(card)?.direction).toBe("left");
+    expect(up.disabled).toBe(true);
+    const before = animateCalls.length;
+    const shownBefore = card.querySelector(".card-config")?.textContent;
+    up.click();
+    expect(card.querySelector(".card-config")?.textContent).toBe(shownBefore);
+    expect(animateCalls.length).toBe(before);
+    right.click();
+    expect(cardShownConfig(card)?.direction).toBe("right");
+    expect(animateCalls.length).toBeGreaterThan(before);
+    expect(validate(cardShownConfig(card)).valid).toBe(true);
+  });
+
+  it("Mode buttons read Enter/Exit but the code still reads mode in/out (#68)", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const enter = card.querySelector(
+      '[data-gallery-mode="in"]',
+    ) as HTMLButtonElement;
+    const exit = card.querySelector(
+      '[data-gallery-mode="out"]',
+    ) as HTMLButtonElement;
+    expect(enter.textContent).toBe("Enter");
+    expect(exit.textContent).toBe("Exit");
+    exit.click();
+    expect(cardShownConfig(card)?.mode).toBe("out");
+    enter.click();
+    expect(cardShownConfig(card)?.mode).toBeUndefined();
   });
 });
 
@@ -1053,5 +1345,45 @@ describe("player wiring", () => {
     expect(animateCalls.length).toBeGreaterThan(before);
     expect(markers[2].getAttribute("aria-current")).toBe("true");
     expect(document.querySelector("#player-time")?.textContent).toMatch(/^0:25 /);
+  });
+});
+
+describe("title face (issue #62)", () => {
+  const html = readFileSync(join(process.cwd(), "demo", "index.html"), "utf8");
+  const css = readFileSync(
+    join(process.cwd(), "demo", "src", "styles.css"),
+    "utf8",
+  );
+  const spec = readFileSync(
+    join(process.cwd(), "docs", "demo", "spec.md"),
+    "utf8",
+  );
+
+  it("requests Bricolage Grotesque 600 only — never a variable range", () => {
+    expect(html).toContain("family=Bricolage+Grotesque:wght@600");
+    expect(html).not.toMatch(/Bricolage\+Grotesque:wght@\d+\.\.\d+/);
+    expect(html).not.toContain("Fraunces");
+  });
+
+  it("every title rule uses the Bricolage stack with a sans fallback", () => {
+    const titleFaces = [...css.matchAll(/font-family: [^;]+;/g)]
+      .map((m) => m[0])
+      .filter((rule) => rule.includes("Bricolage"));
+    // h1/h2/h3, .wordmark, .hero-scene .headline, .deck-screen .headline,
+    // .deck-screen .bignum, .preview-headline, #e60 .node-title,
+    // .explainer-payoff — eight rules, no stragglers.
+    expect(titleFaces).toHaveLength(8);
+    for (const rule of titleFaces) {
+      expect(rule).toBe(
+        'font-family: "Bricolage Grotesque", system-ui, sans-serif;',
+      );
+    }
+    expect(css).not.toContain("Fraunces");
+    expect(css).not.toContain("Georgia");
+  });
+
+  it("the demo spec names Bricolage, never Fraunces", () => {
+    expect(spec).toContain("Bricolage Grotesque");
+    expect(spec).not.toContain("Fraunces");
   });
 });

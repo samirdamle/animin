@@ -138,30 +138,54 @@
     {
       "name": "zoom-in",
       "family": "enter",
-      "description": "Fade in while scaling up from the scale endpoint.",
+      "description": "Fade in, then grow from the scale endpoint while fully visible.",
       "natural": "in",
       "defaults": {
         "duration": 600,
         "easing": "smooth",
-        "scale": 0.9
+        "scale": 0.8
       },
       "effects": [
         {
           "name": "opacity",
-          "from": 0,
-          "to": 1
+          "keyframes": [
+            {
+              "value": 0,
+              "offset": 0
+            },
+            {
+              "value": 1,
+              "offset": 0.5
+            },
+            {
+              "value": 1,
+              "offset": 1
+            }
+          ]
         },
         {
           "name": "scale",
-          "from": "scale",
-          "to": 1
+          "keyframes": [
+            {
+              "value": "scale",
+              "offset": 0
+            },
+            {
+              "value": "scale",
+              "offset": 0.5
+            },
+            {
+              "value": 1,
+              "offset": 1
+            }
+          ]
         }
       ]
     },
     {
       "name": "blur-in",
       "family": "enter",
-      "description": "Fade in while sharpening from blur.",
+      "description": "Fade in, then sharpen from blur while fully visible.",
       "natural": "in",
       "defaults": {
         "duration": 600,
@@ -171,17 +195,43 @@
       "effects": [
         {
           "name": "opacity",
-          "from": 0,
-          "to": 1
+          "keyframes": [
+            {
+              "value": 0,
+              "offset": 0
+            },
+            {
+              "value": 1,
+              "offset": 0.5
+            },
+            {
+              "value": 1,
+              "offset": 1
+            }
+          ]
         },
         {
           "name": "filter",
-          "from": {
-            "blur": "blur"
-          },
-          "to": {
-            "blur": 0
-          }
+          "keyframes": [
+            {
+              "value": {
+                "blur": "blur"
+              },
+              "offset": 0
+            },
+            {
+              "value": {
+                "blur": "blur"
+              },
+              "offset": 0.5
+            },
+            {
+              "value": {
+                "blur": 0
+              },
+              "offset": 1
+            }
+          ]
         }
       ]
     },
@@ -281,30 +331,54 @@
     {
       "name": "zoom-out",
       "family": "exit",
-      "description": "Fade out while scaling down to the scale endpoint.",
+      "description": "Shrink to the scale endpoint, then fade out.",
       "natural": "out",
       "defaults": {
         "duration": 400,
         "easing": "smooth",
-        "scale": 0.9
+        "scale": 0.8
       },
       "effects": [
         {
           "name": "opacity",
-          "from": 1,
-          "to": 0
+          "keyframes": [
+            {
+              "value": 1,
+              "offset": 0
+            },
+            {
+              "value": 1,
+              "offset": 0.5
+            },
+            {
+              "value": 0,
+              "offset": 1
+            }
+          ]
         },
         {
           "name": "scale",
-          "from": 1,
-          "to": "scale"
+          "keyframes": [
+            {
+              "value": 1,
+              "offset": 0
+            },
+            {
+              "value": "scale",
+              "offset": 0.5
+            },
+            {
+              "value": "scale",
+              "offset": 1
+            }
+          ]
         }
       ]
     },
     {
       "name": "blur-out",
       "family": "exit",
-      "description": "Fade out while blurring.",
+      "description": "Blur while fully visible, then fade out.",
       "natural": "out",
       "defaults": {
         "duration": 400,
@@ -314,17 +388,43 @@
       "effects": [
         {
           "name": "opacity",
-          "from": 1,
-          "to": 0
+          "keyframes": [
+            {
+              "value": 1,
+              "offset": 0
+            },
+            {
+              "value": 1,
+              "offset": 0.5
+            },
+            {
+              "value": 0,
+              "offset": 1
+            }
+          ]
         },
         {
           "name": "filter",
-          "from": {
-            "blur": 0
-          },
-          "to": {
-            "blur": "blur"
-          }
+          "keyframes": [
+            {
+              "value": {
+                "blur": 0
+              },
+              "offset": 0
+            },
+            {
+              "value": {
+                "blur": "blur"
+              },
+              "offset": 0.5
+            },
+            {
+              "value": {
+                "blur": "blur"
+              },
+              "offset": 1
+            }
+          ]
         }
       ]
     },
