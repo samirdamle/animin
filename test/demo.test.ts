@@ -1,0 +1,696 @@
+// @vitest-environment jsdom
+// Demo tests (demo spec §10.1, step 11).
+//
+// jsdom pins wiring, not paint (§16): the WAAPI fake (`./waapi`)
+// records every `animate()` call and models the platform contract.
+// Nothing here asserts how motion looks — only that the right cards
+// render, the right configs validate and run, the copy-attributes
+// mapping round-trips, and the player math is exact.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  compile,
+  resolvePreset,
+  totalDuration,
+  validate,
+} from "@samirdamle/animin";
+import "@samirdamle/animin/presets";
+import { parseAttributes } from "../src/scan";
+import { animateCalls, installWaapi, resetWaapi } from "./waapi";
+import { renderGallery, renderCard } from "../scripts/gallery.mjs";
+import {
+  configToAttributes,
+  parseEditor,
+  wirePlayground,
+} from "../demo/src/playground";
+import { cardShownConfig, sampleElement, wireGallery } from "../demo/src/gallery";
+import {
+  HERO_TIMELINE,
+  SCENE_A_TIMELINE,
+  wireHero,
+} from "../demo/src/scenes/hero";
+import { DECK_TIMELINES, wireDeck } from "../demo/src/scenes/presentation";
+import { CM_TIMELINE, wireExplainer } from "../demo/src/scenes/explainer";
+import { wireStory } from "../demo/src/scenes/story";
+import { UI_CONFIGS, wireUi } from "../demo/src/scenes/ui";
+import {
+  EXPLAINER60_CHAPTERS,
+  EXPLAINER60_TIMELINE,
+} from "../demo/src/scenes/explainer60";
+import {
+  degradedTotalDuration,
+  formatTime,
+  wirePlayer,
+} from "../demo/src/player";
+
+const PRESETS = (
+  JSON.parse(readFileSync(join(process.cwd(), "presets.json"), "utf8")) as {
+    presets: {
+      name: string;
+      family: string;
+      description: string;
+      natural: "in" | "out" | null;
+      defaults: Record<string, unknown>;
+    }[];
+  }
+).presets;
+const PRESET_NAMES = new Set(PRESETS.map((p) => p.name));
+
+function everyStepHasDuration(steps: unknown[]): boolean {
+  return steps.every((step) => {
+    const s = step as { config?: Record<string, unknown> };
+    if (s.config === undefined) return false;
+    if ("steps" in s.config) {
+      return everyStepHasDuration(
+        (s.config as { steps: unknown[] }).steps,
+      );
+    }
+    return s.config.duration !== undefined;
+  });
+}
+
+beforeEach(() => {
+  document.body.innerHTML = "";
+  document.head.innerHTML = "";
+  resetWaapi();
+  installWaapi();
+  // The demo's motion toggle reads matchMedia; jsdom has none.
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })),
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+// --- Gallery generation (§3.2, §6.1) --------------------------------------
+
+describe("gallery generation", () => {
+  it("renders one card per presets.json record (25)", () => {
+    const html = renderGallery(PRESETS);
+    const count = (html.match(/data-preset="/g) ?? []).length;
+    expect(count).toBe(PRESETS.length);
+    expect(PRESETS.length).toBe(25);
+  });
+
+  it("throws instead of rendering an empty gallery", () => {
+    expect(() => renderGallery([])).toThrow(/no presets/);
+    expect(() => renderGallery(null as unknown as [])).toThrow(/no presets/);
+  });
+
+  it("every record renders a card with the right name, family, config, and toggle visibility", () => {
+    for (const record of PRESETS) {
+      const host = document.createElement("div");
+      host.innerHTML = renderCard(record);
+      const card = host.firstElementChild as Element;
+      expect(card.getAttribute("data-preset")).toBe(record.name);
+      expect(card.querySelector("h3")?.textContent).toContain(
+        record.name[0]?.toUpperCase() ?? "",
+      );
+      expect(card.querySelector(".family")?.textContent).toBe(
+        record.family[0]?.toUpperCase() + record.family.slice(1),
+      );
+      expect(card.querySelector(".description")?.textContent).toBe(
+        record.description,
+      );
+      const config = cardShownConfig(card) as Record<string, unknown> | null;
+      expect(config).not.toBeNull();
+      expect(config?.preset).toBe(record.name);
+      for (const [key, value] of Object.entries(record.defaults)) {
+        expect(config?.[key]).toEqual(value);
+      }
+      const toggle = card.querySelector(
+        "[data-gallery-direction]",
+      ) as HTMLButtonElement;
+      if (record.natural === "in" || record.natural === "out") {
+        expect(toggle.hidden).toBe(false);
+      } else {
+        expect(toggle.hidden).toBe(true);
+      }
+    }
+  });
+
+  it("sample elements are boring by design, except the three special cases", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    for (const card of Array.from(document.querySelectorAll(".gallery-card"))) {
+      const name = (card as HTMLElement).dataset.preset ?? "";
+      const sample = sampleElement(card);
+      expect(sample).not.toBeNull();
+      if (name === "draw-in") {
+        expect((sample as Element).tagName.toLowerCase()).toBe("path");
+      } else if (name === "assemble") {
+        expect((sample as Element).classList.contains("assemble-sample")).toBe(true);
+      } else if (name === "marquee") {
+        expect((sample as Element).classList.contains("sample-marquee")).toBe(true);
+      } else {
+        expect((sample as Element).classList.contains("sample-square")).toBe(true);
+      }
+    }
+  });
+
+  it("Play runs the card's shown config on its sample; the toggle flips mode and replays", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const play = card.querySelector(
+      "[data-gallery-play]",
+    ) as HTMLButtonElement;
+    const toggle = card.querySelector(
+      "[data-gallery-direction]",
+    ) as HTMLButtonElement;
+    play.click();
+    expect(animateCalls).toHaveLength(1);
+    expect(animateCalls[0].target).toBe(sampleElement(card));
+    expect(animateCalls[0].options.duration).toBe(600);
+    const before = animateCalls.length;
+    toggle.click();
+    expect(toggle.textContent).toBe("Out");
+    expect(cardShownConfig(card)?.mode).toBe("out");
+    expect(animateCalls.length).toBeGreaterThan(before);
+    toggle.click();
+    expect(toggle.textContent).toBe("In");
+    expect(cardShownConfig(card)?.mode).toBeUndefined();
+  });
+
+  it("every card config validates", () => {
+    for (const record of PRESETS) {
+      const card = document.createElement("div");
+      card.innerHTML = renderCard(record);
+      const config = cardShownConfig(card.firstElementChild as Element);
+      expect(config).not.toBeNull();
+      expect(validate(config).valid).toBe(true);
+    }
+  });
+});
+
+// --- Playground (§3.4, §6.2) ----------------------------------------------
+
+describe("playground", () => {
+  function mountPlayground(): {
+    editor: HTMLTextAreaElement;
+    error: HTMLElement;
+    preview: HTMLElement;
+  } {
+    document.body.innerHTML = `
+      <textarea id="pg-editor">{ "preset": "fade-up", "duration": 600, "distance": 32 }</textarea>
+      <button type="button" id="pg-run">Run</button>
+      <button type="button" id="pg-reset">Reset preview</button>
+      <button type="button" id="pg-copy-json">Copy JSON</button>
+      <button type="button" id="pg-copy-attrs">Copy attributes</button>
+      <p id="pg-error" role="alert" hidden></p>
+      <p id="pg-custom-note" hidden></p>
+      <div id="pg-preview"><p>Preview headline</p></div>`;
+    wirePlayground();
+    return {
+      editor: document.querySelector("#pg-editor") as HTMLTextAreaElement,
+      error: document.querySelector("#pg-error") as HTMLElement,
+      preview: document.querySelector("#pg-preview") as HTMLElement,
+    };
+  }
+
+  it("a valid config runs on the preview", () => {
+    const { editor, error } = mountPlayground();
+    const before = animateCalls.length;
+    (document.querySelector("#pg-run") as HTMLButtonElement).click();
+    expect(error.hidden).toBe(true);
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls.at(-1)?.target).toBe(
+      document.querySelector("#pg-preview"),
+    );
+    expect(editor.value).toContain("fade-up");
+  });
+
+  it("invalid JSON renders an error and the preview does not move", () => {
+    const { editor, error } = mountPlayground();
+    editor.value = "{ not json";
+    const before = animateCalls.length;
+    (document.querySelector("#pg-run") as HTMLButtonElement).click();
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toMatch(/Invalid JSON/);
+    expect(animateCalls.length).toBe(before);
+  });
+
+  it("an invalid config renders the §3.4 error string with field and fix", () => {
+    const { editor, error } = mountPlayground();
+    editor.value = '{ "preset": "fade-up", "duration": -5 }';
+    (document.querySelector("#pg-run") as HTMLButtonElement).click();
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toMatch(/AniminError: duration: /);
+    expect(error.textContent).toMatch(/Use duration: /);
+    const parsed = parseEditor(editor.value);
+    expect("error" in parsed).toBe(true);
+  });
+
+  it("Reset cancels the running animation", () => {
+    mountPlayground();
+    (document.querySelector("#pg-run") as HTMLButtonElement).click();
+    const anim = animateCalls.at(-1);
+    expect(anim).toBeDefined();
+    (document.querySelector("#pg-reset") as HTMLButtonElement).click();
+    expect(anim?.anim.calls).toContain("cancel");
+  });
+});
+
+// --- Copy-attributes generator (§10.2) ------------------------------------
+
+describe("configToAttributes", () => {
+  it("maps a preset config field-for-field", () => {
+    expect(
+      configToAttributes({
+        preset: "fade-up",
+        duration: 600,
+        distance: 32,
+      }),
+    ).toBe(
+      'data-animin="fade-up" data-animin-duration="600" data-animin-distance="32"',
+    );
+  });
+
+  it("folds trigger params and maps kebab-case fields", () => {
+    expect(
+      configToAttributes({
+        preset: "fade-up",
+        trigger: { type: "in-view", threshold: 0.2, once: true },
+        reducedMotion: "instant",
+        origin: "top left",
+      }),
+    ).toBe(
+      'data-animin="fade-up" data-animin-reduced-motion="instant" data-animin-origin="top left" ' +
+        'data-animin-trigger="in-view" data-animin-threshold="0.2" data-animin-once="true"',
+    );
+  });
+
+  it("custom effects spell as data-animin=custom with JSON effects", () => {
+    const attrs = configToAttributes({
+      effects: [{ name: "translate", from: { y: 0 }, to: { y: -2 } }],
+      duration: 200,
+    });
+    expect(attrs).toContain('data-animin="custom"');
+    expect(attrs).toContain("data-animin-effects='");
+    expect(attrs).toContain("translate");
+  });
+
+  it("round-trips through parseAttributes to the same config", () => {
+    const config = {
+      preset: "fade-up",
+      duration: 600,
+      distance: 32,
+      trigger: { type: "in-view", threshold: 0.2, once: true },
+    };
+    const attrs = configToAttributes(config);
+    const el = document.createElement("div");
+    for (const part of attrs.match(/data-animin[^=]*="[^"]*"|data-animin[^=]*='[^']*'/g) ?? []) {
+      const eq = part.indexOf("=");
+      const name = part.slice(0, eq);
+      const value = part.slice(eq + 2, -1);
+      el.setAttribute(name, value);
+    }
+    const parsed = parseAttributes(el);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.config).toEqual(config);
+  });
+});
+
+// --- Scene configs validate (§4) ------------------------------------------
+
+describe("scene timelines", () => {
+  it("every exported timeline validates", () => {
+    for (const timeline of [
+      HERO_TIMELINE,
+      SCENE_A_TIMELINE,
+      CM_TIMELINE,
+      EXPLAINER60_TIMELINE,
+      ...Object.values(DECK_TIMELINES),
+    ]) {
+      const check = validate(timeline);
+      expect(check.errors).toEqual([]);
+      expect(check.valid).toBe(true);
+    }
+  });
+
+  it("every UI config validates", () => {
+    for (const config of Object.values(UI_CONFIGS)) {
+      expect(validate(config).valid).toBe(true);
+    }
+  });
+
+  it("hero totals are computed, never declared", () => {
+    expect(totalDuration(HERO_TIMELINE)).toBe(4490);
+    expect(totalDuration(SCENE_A_TIMELINE)).toBe(17250);
+    // 10,200, not 9,640: the labels step is the assemble expansion
+    // (7 × 80 + 600 = 1,160 ms); totalDuration() counts a bare assemble
+    // step as 600 ms because it cannot see the children.
+    expect(totalDuration(CM_TIMELINE)).toBe(10200);
+  });
+});
+
+// --- Explainer player math (§4.5, §6.3) -----------------------------------
+
+describe("explainer player math", () => {
+  it("the 60-second timeline totals exactly 60,000 ms", () => {
+    expect(totalDuration(EXPLAINER60_TIMELINE)).toBe(60000);
+  });
+
+  it("every explainer step carries an explicit duration", () => {
+    expect(everyStepHasDuration(EXPLAINER60_TIMELINE.steps)).toBe(true);
+  });
+
+  it("chapter boundaries are the spec's at offsets", () => {
+    expect(EXPLAINER60_CHAPTERS.map((c) => c.at)).toEqual([
+      0, 10000, 25000, 40000, 52000,
+    ]);
+    expect(EXPLAINER60_CHAPTERS.map((c) => c.name)).toEqual([
+      "The config",
+      "The compiler",
+      "The browser moves",
+      "The diagram builds",
+      "The payoff",
+    ]);
+  });
+
+  it("degraded totals mirror the compiler's §12 rules", () => {
+    // instant: every duration 0, delays survive — the closing badge
+    // delay (5,900 ms) is the only duration left, and it starts at
+    // 52,000 (the chapter-5 `at`, since every earlier step is 0 ms),
+    // so the total is 57,900 ms.
+    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "instant")).toBe(57900);
+    // auto: every duration capped at 200 ms, iterations forced to 1.
+    // The float step (3,000 ms x 4) degrades to a single 200 ms pass.
+    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "auto")).toBe(58700);
+    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, null)).toBe(60000);
+  });
+
+  it("formatTime renders mm:ss", () => {
+    expect(formatTime(0)).toBe("0:00");
+    expect(formatTime(59999)).toBe("0:59");
+    expect(formatTime(60000)).toBe("1:00");
+  });
+});
+
+// --- Deck wiring (§4.2) ---------------------------------------------------
+
+describe("deck", () => {
+  function mountDeck(): void {
+    document.body.innerHTML = `
+      <div id="deck" tabindex="0">
+        <p><span id="deck-indicator">1 / 3</span></p>
+        <div id="deck-s1"><p class="eyebrow">e</p><p class="headline">h</p><p class="subcopy">s</p></div>
+        <div id="deck-s2" hidden><div class="panel">a</div><div class="panel">b</div><div class="panel">c</div></div>
+        <div id="deck-s3" hidden><p class="bignum">15 kB</p><p class="headline">h</p><p class="subcopy">s</p></div>
+        <p><button type="button" id="deck-prev">Previous</button>
+        <button type="button" id="deck-next">Next</button></p>
+      </div>
+      <button type="button" id="deck-replay">Replay</button>
+      <pre><code id="deck-config"></code></pre>`;
+    wireDeck();
+  }
+
+  it("screen 1 plays on load; Next advances and replays the entrance", () => {
+    mountDeck();
+    expect(
+      (document.querySelector("#deck-s1") as HTMLElement).hidden,
+    ).toBe(false);
+    // All three screen timelines are built at wiring (3 + 3 + 5 calls);
+    // showScreen only plays/cancels the already-built animations.
+    expect(animateCalls).toHaveLength(11);
+    const panelCalls = animateCalls.filter((c) =>
+      (c.target as Element).classList.contains("panel"),
+    );
+    expect(panelCalls).toHaveLength(3);
+    (document.querySelector("#deck-next") as HTMLButtonElement).click();
+    expect(document.querySelector("#deck-indicator")?.textContent).toBe("2 / 3");
+    expect(
+      (document.querySelector("#deck-s2") as HTMLElement).hidden,
+    ).toBe(false);
+    expect(
+      (document.querySelector("#deck-s1") as HTMLElement).hidden,
+    ).toBe(true);
+    // Screen 2's panels play on advance.
+    expect(panelCalls.every((c) => c.anim.calls.includes("play"))).toBe(true);
+    (document.querySelector("#deck-prev") as HTMLButtonElement).click();
+    expect(document.querySelector("#deck-indicator")?.textContent).toBe("1 / 3");
+  });
+
+  it("Replay restarts the deck from screen 1", () => {
+    mountDeck();
+    (document.querySelector("#deck-next") as HTMLButtonElement).click();
+    (document.querySelector("#deck-next") as HTMLButtonElement).click();
+    expect(document.querySelector("#deck-indicator")?.textContent).toBe("3 / 3");
+    (document.querySelector("#deck-replay") as HTMLButtonElement).click();
+    expect(document.querySelector("#deck-indicator")?.textContent).toBe("1 / 3");
+  });
+});
+
+// --- Confusion Matrix wiring (§4.3) ---------------------------------------
+
+describe("confusion matrix", () => {
+  function mountCm(): void {
+    document.body.innerHTML = `
+      <svg id="cm" viewBox="0 0 480 360">
+        <g id="cm-grid"><path d="M90,50 H460" /><path d="M275,50 V320" /><path d="M90,185 H460" /></g>
+        <g id="cm-labels">
+          <g id="cm-label-col-yes"><text>Predicted: Yes</text></g>
+          <g id="cm-label-col-no"><text>Predicted: No</text></g>
+          <g id="cm-label-row-yes"><text>Actual: Yes</text></g>
+          <g id="cm-label-row-no"><text>Actual: No</text></g>
+          <g id="cm-cell-tp"><text>True Positive</text></g>
+          <g id="cm-cell-fn"><text>False Negative</text></g>
+          <g id="cm-cell-fp"><text>False Positive</text></g>
+          <g id="cm-cell-tn"><text>True Negative</text></g>
+        </g>
+      </svg>
+      <p id="cm-cap-1">1</p><p id="cm-cap-2">2</p><p id="cm-cap-3">3</p>
+      <p id="cm-cap-4">4</p><p id="cm-cap-5">5</p><p id="cm-cap-6">6</p>
+      <button type="button" id="cm-play">Play</button>
+      <button type="button" id="cm-pause">Pause</button>
+      <button type="button" id="cm-restart">Restart</button>`;
+    for (const path of Array.from(document.querySelectorAll("#cm-grid path"))) {
+      (path as unknown as { getTotalLength: () => number }).getTotalLength = () => 100;
+    }
+    wireExplainer();
+  }
+
+  it("builds paused; Play starts the draw-in on the grid paths", () => {
+    mountCm();
+    const built = animateCalls.length;
+    expect(built).toBeGreaterThan(0);
+    // Paused at build: no play calls yet on the grid animations.
+    const gridCalls = animateCalls.filter((c) =>
+      (c.target as Element).tagName.toLowerCase() === "path",
+    );
+    expect(gridCalls).toHaveLength(3);
+    expect(gridCalls.every((c) => c.anim.calls.includes("pause"))).toBe(true);
+    (document.querySelector("#cm-play") as HTMLButtonElement).click();
+    expect(gridCalls.every((c) => c.anim.calls.includes("play"))).toBe(true);
+  });
+
+  it("Restart rebuilds and plays from the top", () => {
+    mountCm();
+    (document.querySelector("#cm-play") as HTMLButtonElement).click();
+    const before = animateCalls.length;
+    (document.querySelector("#cm-restart") as HTMLButtonElement).click();
+    expect(animateCalls.length).toBeGreaterThan(before);
+  });
+});
+
+// --- Story equivalence (§10.1) --------------------------------------------
+
+describe("story attribute equivalence", () => {
+  it("attribute markup and the same config as JSON compile identically", () => {
+    document.body.innerHTML = `
+      <figure data-animin="ken-burns" data-animin-duration="12000"
+              data-animin-trigger="in-view" data-animin-once="true">
+        <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn">
+        <figcaption data-animin="fade-up" data-animin-trigger="in-view">cap</figcaption>
+      </figure>`;
+    const figure = document.querySelector("figure") as HTMLElement;
+    const parsed = parseAttributes(figure);
+    expect(parsed.errors).toEqual([]);
+    const fromAttrs = compile(parsed.config, resolvePreset);
+    const fromJson = compile(
+      {
+        preset: "ken-burns",
+        duration: 12000,
+        trigger: { type: "in-view", once: true },
+      },
+      resolvePreset,
+    );
+    expect(fromAttrs.name).toBe(fromJson.name);
+    expect(fromAttrs.keyframes).toEqual(fromJson.keyframes);
+    expect(fromAttrs.timing).toEqual(fromJson.timing);
+  });
+
+  it("Replay unwires and re-scans the story scope", () => {
+    document.body.innerHTML = `
+      <div id="story">
+        <figure data-animin="ken-burns" data-animin-duration="12000"
+                data-animin-trigger="in-view" data-animin-once="true">
+          <img src="https://picsum.photos/id/1015/1200/675" alt="x">
+        </figure>
+      </div>
+      <button type="button" id="story-replay">Replay</button>
+      <pre><code id="story-config"></code></pre>`;
+    // Without an IntersectionObserver the in-view trigger plays
+    // immediately with a warning (§6) — the replay path is what is
+    // pinned here, not the trigger.
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    wireStory();
+    const figure = document.querySelector("figure") as HTMLElement;
+    figure.setAttribute("data-animin-wired", "");
+    (document.querySelector("#story-replay") as HTMLButtonElement).click();
+    expect(figure.hasAttribute("data-animin-wired")).toBe(true);
+    warn.mockRestore();
+  });
+});
+
+// --- UI micro-interactions (§4.6) ------------------------------------------
+
+describe("ui scene", () => {
+  function mountUi(): void {
+    document.body.innerHTML = `
+      <button type="button" class="button primary" id="ui-button">Get started</button>
+      <div class="card" id="ui-card" tabindex="0"><p>card</p></div>
+      <button type="button" id="ui-toggle" aria-pressed="false"><span class="toggle-track"><span id="ui-knob"></span></span></button>
+      <button type="button" id="ui-toast-trigger">Show toast</button>
+      <button type="button" id="ui-toast-dismiss" hidden>Dismiss</button>
+      <p id="ui-toast" hidden>Saved</p>
+      <label><input type="radio" name="ui-interrupt" value="cancel" checked> cancel</label>
+      <label><input type="radio" name="ui-interrupt" value="finish"> finish</label>
+      <span id="ui-spinner"></span>
+      <button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button>
+      <pre><code id="ui-config"></code></pre>`;
+    wireUi();
+  }
+
+  it("the toggle knob slides and aria-pressed flips", () => {
+    mountUi();
+    const toggle = document.querySelector("#ui-toggle") as HTMLButtonElement;
+    const knob = document.querySelector("#ui-knob") as HTMLElement;
+    const knobCalls = animateCalls.filter((c) => c.target === knob);
+    expect(knobCalls).toHaveLength(1);
+    expect(knobCalls[0].anim.calls).toContain("pause");
+    toggle.click();
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(knobCalls[0].anim.calls).toContain("play");
+    toggle.click();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(knobCalls[0].anim.calls).toContain("reverse");
+  });
+
+  it("the toast shows on trigger and the spinner spins", () => {
+    mountUi();
+    const toast = document.querySelector("#ui-toast") as HTMLElement;
+    expect(toast.hidden).toBe(true);
+    (document.querySelector("#ui-toast-trigger") as HTMLButtonElement).click();
+    expect(toast.hidden).toBe(false);
+    const spinnerCalls = animateCalls.filter(
+      (c) => c.target === document.querySelector("#ui-spinner"),
+    );
+    expect(spinnerCalls).toHaveLength(1);
+    expect(spinnerCalls[0].options.iterations).toBe(Infinity);
+  });
+});
+
+// --- Hero wiring (§3.1) ---------------------------------------------------
+
+describe("hero", () => {
+  it("plays on load: eyebrow, words, and the parallel ken-burns", () => {
+    document.body.innerHTML = `
+      <p id="hero-eyebrow">Animin — v0.1.0</p>
+      <h1 id="hero-headline"><span class="word">Every</span> <span class="word">animation.</span><br><span class="word">Fifteen</span> <span class="word">kilobytes.</span></h1>
+      <p id="hero-subcopy">sub</p><p id="hero-ctas">ctas</p>
+      <div id="hero-card"><span id="hero-badge">core</span></div>
+      <img id="hero-image" src="https://picsum.photos/id/1015/1200/675" alt="x">
+      <button type="button" id="hero-replay">Replay</button>
+      <pre><code id="hero-config"></code></pre>
+      <article id="scene-hero">
+        <p class="eyebrow">e</p><p class="headline"><span class="word">Ship</span> <span class="word">the</span> <span class="word">week.</span><br><span class="word">Not</span> <span class="word">the</span> <span class="word">status</span> <span class="word">meeting.</span></p>
+        <p class="subcopy">s</p><p class="ctas">c</p>
+        <div class="card"><p class="card-title">This week</p><p class="row">r1</p><p class="row">r2</p><p class="row">r3</p><span class="badge">New</span></div>
+        <img class="image" src="https://picsum.photos/id/1031/960/540" alt="x">
+      </article>
+      <button type="button" id="scene-hero-replay">Replay</button>
+      <pre><code id="scene-hero-config"></code></pre>`;
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    wireHero();
+    // The load-triggered hero plays at construction; the ken-burns
+    // runs in parallel (its own call, not a sequence step).
+    const imageCalls = animateCalls.filter(
+      (c) => c.target === document.querySelector("#hero-image"),
+    );
+    expect(imageCalls).toHaveLength(1);
+    expect(imageCalls[0].options.duration).toBe(12000);
+    expect(PRESET_NAMES.has("ken-burns")).toBe(true);
+    warn.mockRestore();
+  });
+});
+
+// --- Player wiring (§6.3) -------------------------------------------------
+
+describe("player wiring", () => {
+  function mountPlayer(): void {
+    document.body.innerHTML = `
+      <div id="explainer-player" tabindex="0">
+        <button type="button" id="player-play">Play</button>
+        <button type="button" id="player-pause">Pause</button>
+        <button type="button" id="player-restart">Restart</button>
+        <p><span id="player-bar"><span id="player-fill"></span></span><span id="player-time">0:00 / 1:00</span></p>
+        <p id="player-chapters"></p>
+      </div>
+      <svg id="e60" viewBox="0 0 960 420">
+        <g id="e60-config"><rect x="40" y="90" width="220" height="150" /></g>
+        <g id="e60-compiler-labels"><text>keyframes</text><text>variables</text><text>timing</text></g>
+        <path id="e60-arrow" d="M270,165 H340" />
+        <path id="e60-arrow-2" d="M560,165 H630" />
+        <g id="e60-browser"><rect id="e60-sample" x="740" y="170" width="90" height="40" /></g>
+        <g id="e60-dots"><circle cx="60" cy="300" r="8" /></g>
+      </svg>
+      <p id="e60-cap-1">1</p><p id="e60-cap-2">2</p><p id="e60-cap-3">3</p>
+      <p id="e60-cap-4">4</p><p id="e60-cap-5">5</p><p id="e60-payoff">payoff</p>
+      <span id="e60-badge">core</span>
+      <pre><code id="explainer-config"></code></pre>`;
+    for (const path of Array.from(document.querySelectorAll("#e60-arrow, #e60-arrow-2"))) {
+      (path as unknown as { getTotalLength: () => number }).getTotalLength = () => 100;
+    }
+    vi.stubGlobal("requestAnimationFrame", () => 0 as unknown as number);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    wirePlayer();
+  }
+
+  it("renders five chapter markers and the initial readout", () => {
+    mountPlayer();
+    const markers = document.querySelectorAll("#player-chapters button");
+    expect(markers).toHaveLength(5);
+    expect(document.querySelector("#player-time")?.textContent).toBe("0:00 / 1:00");
+  });
+
+  it("seeking to a chapter finishes the prefix and plays the suffix", () => {
+    mountPlayer();
+    const before = animateCalls.length;
+    const markers = document.querySelectorAll("#player-chapters button");
+    (markers[2] as HTMLButtonElement).click();
+    // The suffix starts at chapter 3: arrow-2 draw-in is among the new
+    // calls, and the chapter marker is current.
+    const arrow2Calls = animateCalls.filter(
+      (c) => c.target === document.querySelector("#e60-arrow-2"),
+    );
+    expect(arrow2Calls.length).toBeGreaterThan(0);
+    expect(animateCalls.length).toBeGreaterThan(before);
+    expect(markers[2].getAttribute("aria-current")).toBe("true");
+    expect(document.querySelector("#player-time")?.textContent).toMatch(/^0:25 /);
+  });
+});

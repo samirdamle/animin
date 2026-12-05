@@ -1,0 +1,182 @@
+// Animin — preset registry (spec §8, §9.3).
+//
+// The registry is the map, not the catalogue: it holds name → definition
+// and knows nothing about the 25 built-ins except the direction mapping
+// below. The built-in definitions live in `src/presets/` as data and
+// register themselves on import, so the core bundle (`src/index.ts` →
+// `dist/animin.min.js`) carries the registry but not the catalogue data
+// — spec §13 excludes the data from the core budget, and §15 requires
+// each preset to be its own importable module. Consequence, stated
+// plainly: `import { animin } from "@samirdamle/animin"` alone does NOT
+// resolve preset names — the presets entry (or an individual preset
+// module) must be imported first. Step 12's README must lead with that
+// import; the demo gallery (D3/D4) imports the entry.
+//
+// Direction mapping (spec §8): `direction` on wipe-in / wipe-out /
+// slide-out is a preset *parameter* (an edge), not the timing field —
+// the validator already keeps the two value sets apart (§3.1). A bare
+// scalar substitution cannot select an inset edge, so the registry
+// resolves the direction before the compiler sees the definition: the
+// definition's own from/to carry the default edge, and the resolver
+// overwrites them with the effective edge. Custom presets registered
+// with `registerPreset` do not get this treatment — their effects are
+// used exactly as given (bare-string params still substitute).
+import { AniminError, closestMatch } from "./errors";
+import { PRESET_NAMES } from "./preset-meta";
+import type { AnimationConfig, PresetDefinition } from "./types";
+
+const NAME_RE = /^[a-z][a-z0-9-]*$/;
+
+/** Name → definition. Starts empty; `src/presets/` fills it on import. */
+const registry = new Map<string, PresetDefinition>();
+
+/**
+ * Register a preset definition (spec §9.3). The name must be
+ * kebab-case and not already taken — overwriting a built-in silently
+ * would make demos unreproducible, so a duplicate throws. Mirrors
+ * `registerEasing` (§7): same name rule, same error shape.
+ */
+export function registerPreset(
+  name: string,
+  definition: PresetDefinition,
+): void {
+  if (!NAME_RE.test(name)) {
+    throw new AniminError({
+      code: "ANIMIN_INVALID_CONFIG",
+      field: "name",
+      received: name,
+      expected: 'a kebab-case name, e.g. "my-preset"',
+      fix: 'Use a lowercase name starting with a letter, e.g. registerPreset("my-preset", def).',
+    });
+  }
+  if (registry.has(name)) {
+    throw new AniminError({
+      code: "ANIMIN_INVALID_CONFIG",
+      field: "name",
+      received: name,
+      expected: "a preset name that is not already registered",
+      fix: `Pick a different name — "${name}" is already taken.`,
+    });
+  }
+  registry.set(name, definition);
+}
+
+/**
+ * Look a preset up by name (spec §9.3). Throws `ANIMIN_UNKNOWN_PRESET`
+ * with the closest match, exactly as the compiler does for an
+ * unresolvable preset — one message for both paths.
+ */
+export function preset(name: string): PresetDefinition {
+  const def = registry.get(name);
+  if (def !== undefined) return def;
+  const suggestion = closestMatch(name, PRESET_NAMES);
+  throw new AniminError({
+    code: "ANIMIN_UNKNOWN_PRESET",
+    field: "preset",
+    received: name,
+    expected: "a known preset name",
+    fix: suggestion
+      ? `Did you mean "${suggestion}"?`
+      : "Use a preset from the §8 catalogue.",
+  });
+}
+
+/** True when `name` is a registered preset (built-in or custom). */
+export function isRegisteredPreset(name: string): boolean {
+  return registry.has(name);
+}
+
+// --- Direction presets (§8.2, §8.1 wipe rows) ---------------------------
+
+const EDGES4 = ["top", "bottom", "left", "right"];
+const EDGES2 = ["left", "right"];
+
+/** Wipe insets per edge: the hidden stop; the revealed stop is `inset(0)`. */
+const WIPE_INSETS: Record<string, string> = {
+  bottom: "inset(0 0 100% 0)",
+  top: "inset(100% 0 0 0)",
+  left: "inset(0 100% 0 0)",
+  right: "inset(0 0 0 100%)",
+};
+
+/** Slide-out travel per edge (px): 64 + fade, never off-viewport (§8.2). */
+const SLIDE_X: Record<string, number> = { left: -64, right: 64 };
+
+/**
+ * The effective edge for a direction preset: the config's `direction`
+ * when it names an edge, else the definition's default. A timing
+ * direction (`normal` / `reverse` / `alternate` / `alternate-reverse`)
+ * is not an edge — it belongs to the timing field, so the default edge
+ * applies (the validator already enforces that the value is one or
+ * the other, §3.1).
+ */
+function effectiveEdge(
+  config: AnimationConfig | undefined,
+  edges: string[],
+  fallback: unknown,
+): string {
+  const v = config?.direction;
+  if (typeof v === "string" && edges.includes(v)) return v;
+  return typeof fallback === "string" && edges.includes(fallback)
+    ? fallback
+    : edges[0];
+}
+
+function withClip(
+  def: PresetDefinition,
+  from: string,
+  to: string,
+): PresetDefinition {
+  return {
+    ...def,
+    effects: def.effects.map((p) =>
+      p.name === "clip-path" ? { ...p, from, to } : p,
+    ),
+  };
+}
+
+function withSlideTo(def: PresetDefinition, x: number): PresetDefinition {
+  return {
+    ...def,
+    effects: def.effects.map((p) =>
+      p.name === "translate" ? { ...p, to: { x, y: 0 } } : p,
+    ),
+  };
+}
+
+/**
+ * The compiler's preset resolver (spec §4.3, §9.3): return the
+ * definition for `name`, or `undefined` when unknown (the compiler
+ * then throws `ANIMIN_UNKNOWN_PRESET`). The optional `config` is what
+ * lets direction presets resolve their edge before the compiler sees
+ * the definition — resolvers that ignore it still work; the contract
+ * is `(name) => definition | undefined` with an optional second
+ * argument, so the step-3 stub resolvers keep working unchanged.
+ */
+export function resolvePreset(
+  name: string,
+  config?: AnimationConfig,
+): PresetDefinition | undefined {
+  const def = registry.get(name);
+  if (def === undefined) return undefined;
+  if (name === "wipe-in" || name === "wipe-out") {
+    const edge = effectiveEdge(
+      config,
+      EDGES4,
+      def.defaults.direction ?? "bottom",
+    );
+    const hidden = WIPE_INSETS[edge];
+    return name === "wipe-in"
+      ? withClip(def, hidden, "inset(0)")
+      : withClip(def, "inset(0)", hidden);
+  }
+  if (name === "slide-out") {
+    const edge = effectiveEdge(
+      config,
+      EDGES2,
+      def.defaults.direction ?? "left",
+    );
+    return withSlideTo(def, SLIDE_X[edge]);
+  }
+  return def;
+}

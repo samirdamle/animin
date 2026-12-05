@@ -1,0 +1,71 @@
+// Preset catalogue metadata (spec §8) — data, not code.
+//
+// This step ships the metadata `validate()` needs: names, natural
+// directions, default durations, and named parameters. The preset
+// *definitions* (effects + defaults, §8) land in step 9 with the registry;
+// they are built on top of this table, not beside it, so the name list
+// can never drift between validation and the catalogue. Family grouping
+// (enter/exit/emphasis/loop/svg) is catalogue data for the step-9
+// definitions and the demo gallery, not validation data, so it lives
+// there — the core table carries only what `validate()` and
+// `totalDuration()` need (spec §13: catalogue data is excluded from the
+// core budget).
+//
+// One row per preset, as a labeled tuple:
+//   [natural, defaultDuration, params]
+// `natural` is the preset's natural direction; null = direction-neutral
+// (`mode` ignored). Durations are spec §8 shared + per-preset defaults.
+//
+// Param kinds (short codes — the table is read by `checkParam` only):
+//   len — a CSS length (Rule H)
+//   pos — a number > 0
+//   nnl — a length ≥ 0
+//   time — a time value, 0–60000 ms (Rule B)
+//   e4  — one of "top" | "bottom" | "left" | "right"
+//   e2  — one of "left" | "right"
+export type PresetFamily = "enter" | "exit" | "emphasis" | "loop" | "svg";
+export type PresetParamKind = "len" | "pos" | "nnl" | "time" | "e4" | "e2";
+
+export type PresetMeta = readonly [
+  natural: "in" | "out" | null,
+  defaultDuration: number,
+  params: Record<string, PresetParamKind>,
+];
+
+export const PRESET_META: Record<string, PresetMeta> = {
+  // Enter (duration 600, easing smooth)
+  fade: ["in", 600, {}],
+  "fade-up": ["in", 600, { distance: "len" }],
+  "fade-down": ["in", 600, { distance: "len" }],
+  "fade-left": ["in", 600, { distance: "len" }],
+  "fade-right": ["in", 600, { distance: "len" }],
+  "zoom-in": ["in", 600, { scale: "pos" }],
+  "blur-in": ["in", 600, { blur: "nnl" }],
+  "wipe-in": ["in", 600, { direction: "e4" }],
+  // Exit (duration 400, easing smooth)
+  "fade-out": ["out", 400, {}],
+  "rise-out": ["out", 400, { distance: "len" }],
+  "slide-out": ["out", 400, { direction: "e2" }],
+  "zoom-out": ["out", 400, { scale: "pos" }],
+  "blur-out": ["out", 400, { blur: "nnl" }],
+  "wipe-out": ["out", 400, { direction: "e4" }],
+  // Emphasis (duration 500, easing smooth)
+  pulse: [null, 500, {}],
+  shake: [null, 500, {}],
+  bounce: [null, 500, {}],
+  wiggle: [null, 500, {}],
+  heartbeat: [null, 700, {}],
+  // Loop (iterations infinite unless stated)
+  float: [null, 3000, {}],
+  spin: [null, 2000, {}],
+  marquee: [null, 8000, {}],
+  "ken-burns": [null, 12000, {}],
+  // SVG
+  "draw-in": ["in", 1200, {}],
+  // Assemble is a sequence over the target's children (spec §8.5, §11):
+  // its real duration is computed by the scheduler once the children are
+  // known, so the 600 here is the one-child floor used by totalDuration().
+  assemble: [null, 600, { gap: "time" }],
+};
+
+export const PRESET_NAMES = Object.keys(PRESET_META);

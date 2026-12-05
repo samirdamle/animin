@@ -1,0 +1,56 @@
+name: Deploy demo to GitHub Pages
+
+# Demo spec §8.1. The split is the point — it is the Walkdown lesson
+# (2026-12-01), stated here as a requirement, not a preference: a
+# single-job workflow (build + upload + deploy in one job) can never be
+# re-run, because re-running it re-executes the upload and leaves two
+# `github-pages` artifacts, which the `deploy-pages` step refuses.
+# Splitting the jobs means a failed deploy can be re-run on its own: the
+# deploy job reuses the artifact the build job already uploaded.
+# A single-job pages.yml is rejected at review, even if it works the
+# first time.
+
+on:
+  push:
+    branches: [main] # release branch only — merges to develop do NOT deploy
+  workflow_dispatch: # manual re-deploy / recovery without a push
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false # a deploy in flight is never cancelled by a newer push
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Node + pnpm setup: the exact steps from .github/workflows/ci.yml
+      # (same Node 20, same pnpm version) — do not invent a second setup.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build # library -> dist/
+      - run: pnpm build:demo # demo -> _site/ (includes size injection, §7.3)
+      - run: pnpm demo:size # fails the build over the §10.2 budget
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

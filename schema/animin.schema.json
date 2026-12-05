@@ -1,0 +1,529 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/samirdamle/animin/schema/animin.schema.json",
+  "title": "Animin animation config",
+  "description": "Validates an AnimationConfig or a SequenceConfig (spec §3). Generated from src/types.ts — do not edit by hand; run `pnpm schema`.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/AnimationConfig"
+    },
+    {
+      "$ref": "#/$defs/SequenceConfig"
+    }
+  ],
+  "$defs": {
+    "TranslateValue": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "y": {
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ScaleValue": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "FilterValue": {
+      "type": "object",
+      "properties": {
+        "blur": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "brightness": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ClipPathValue": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "const": "inset"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "shape",
+        "from",
+        "to"
+      ]
+    },
+    "KeyframeEntry": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/TranslateValue"
+            },
+            {
+              "$ref": "#/$defs/ScaleValue"
+            },
+            {
+              "$ref": "#/$defs/FilterValue"
+            },
+            {
+              "$ref": "#/$defs/ClipPathValue"
+            }
+          ]
+        },
+        "offset": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "offset"
+      ]
+    },
+    "PrimitiveConfig": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "opacity",
+            "translate",
+            "scale",
+            "rotate",
+            "filter",
+            "clip-path",
+            "stroke-dashoffset"
+          ]
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/TranslateValue"
+            },
+            {
+              "$ref": "#/$defs/ScaleValue"
+            },
+            {
+              "$ref": "#/$defs/FilterValue"
+            },
+            {
+              "$ref": "#/$defs/ClipPathValue"
+            }
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/TranslateValue"
+            },
+            {
+              "$ref": "#/$defs/ScaleValue"
+            },
+            {
+              "$ref": "#/$defs/FilterValue"
+            },
+            {
+              "$ref": "#/$defs/ClipPathValue"
+            }
+          ]
+        },
+        "keyframes": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/TranslateValue"
+                  },
+                  {
+                    "$ref": "#/$defs/ScaleValue"
+                  },
+                  {
+                    "$ref": "#/$defs/FilterValue"
+                  },
+                  {
+                    "$ref": "#/$defs/ClipPathValue"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/$defs/KeyframeEntry"
+              }
+            ]
+          },
+          "minItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "TriggerConfig": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "load",
+            "in-view",
+            "hover",
+            "focus",
+            "click",
+            "event",
+            "manual"
+          ]
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rootMargin": {
+          "type": "string"
+        },
+        "once": {
+          "type": "boolean"
+        },
+        "reverse": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "enum": [
+            "self",
+            "document"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "AnimationConfig": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": [
+            "fade",
+            "fade-up",
+            "fade-down",
+            "fade-left",
+            "fade-right",
+            "zoom-in",
+            "blur-in",
+            "wipe-in",
+            "fade-out",
+            "rise-out",
+            "slide-out",
+            "zoom-out",
+            "blur-out",
+            "wipe-out",
+            "pulse",
+            "shake",
+            "bounce",
+            "wiggle",
+            "heartbeat",
+            "float",
+            "spin",
+            "marquee",
+            "ken-burns",
+            "draw-in",
+            "assemble"
+          ]
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PrimitiveConfig"
+          }
+        },
+        "duration": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "minimum": 0,
+          "maximum": 60000
+        },
+        "delay": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "minimum": 0,
+          "maximum": 60000
+        },
+        "easing": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "linear",
+                "ease",
+                "ease-in",
+                "ease-out",
+                "ease-in-out",
+                "smooth",
+                "overshoot"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "origin": {
+          "type": "string"
+        },
+        "iterations": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "const": "infinite"
+            }
+          ],
+          "minimum": 1
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "reverse",
+            "alternate",
+            "alternate-reverse",
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        },
+        "fill": {
+          "type": "string",
+          "enum": [
+            "none",
+            "forwards",
+            "backwards",
+            "both"
+          ]
+        },
+        "trigger": {
+          "$ref": "#/$defs/TriggerConfig"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "in",
+            "out"
+          ]
+        },
+        "interrupt": {
+          "type": "string",
+          "enum": [
+            "cancel",
+            "finish"
+          ]
+        },
+        "reducedMotion": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "opacity",
+            "instant",
+            "off"
+          ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "distance": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "scale": {
+          "type": "number"
+        },
+        "blur": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "gap": {
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Step": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "config": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnimationConfig"
+            },
+            {
+              "$ref": "#/$defs/SequenceConfig"
+            }
+          ]
+        },
+        "at": {
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "config"
+      ]
+    },
+    "StaggerConfig": {
+      "type": "object",
+      "properties": {
+        "gap": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "first",
+            "last",
+            "center",
+            "edges"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SequenceConfig": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "minItems": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "serial",
+            "parallel"
+          ]
+        },
+        "stagger": {
+          "$ref": "#/$defs/StaggerConfig"
+        },
+        "trigger": {
+          "$ref": "#/$defs/TriggerConfig"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "steps"
+      ]
+    }
+  }
+}

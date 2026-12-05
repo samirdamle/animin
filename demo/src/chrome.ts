@@ -1,0 +1,173 @@
+// Demo chrome (demo spec §6.4, §6.5, §7.3; step D3).
+//
+// Shared by every scene: the theme + motion toggles, the copy helper,
+// the reduced-motion config spread, and the "View config" filler.
+// Scenes import from here so the chrome behaves identically everywhere
+// and the config JSON shown on the page is the config the wiring runs
+// (no drift by construction).
+
+import type { AnimationConfig } from "@samirdamle/animin";
+
+const THEME_KEY = "animin-demo-theme";
+const MOTION_KEY = "animin-demo-motion";
+
+// --- Reduced motion (demo spec §6.5) -------------------------------------
+// When the toggle is on, every animin()/sequence() call the demo makes
+// spreads motionConfig() in and passes reducedMotion: "instant". When
+// off, it passes nothing and the library default ("auto", honouring the
+// OS) applies. The toggle affects the next run of each animation, not
+// a running one. CSS-path (scan-wired) elements are degraded by the
+// stylesheet rule in styles.css instead.
+let reduced = false;
+
+export function isReducedMotion(): boolean {
+  return reduced;
+}
+
+/** Spread into every demo config at creation time. */
+export function motionConfig(): { reducedMotion?: "instant" } {
+  return reduced ? { reducedMotion: "instant" } : {};
+}
+
+/**
+ * The degradation actually in force for a run made right now: the
+ * toggle ("instant") wins; otherwise the OS preference ("auto"); null
+ * when nothing degrades. The player (player.ts) uses this so its
+ * progress bar tracks the degraded total, not the nominal one.
+ */
+export function effectiveDegradation(): "instant" | "auto" | null {
+  if (reduced) return "instant";
+  if (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return "auto";
+  }
+  return null;
+}
+
+// --- Theme toggle (demo spec §5.3) ---------------------------------------
+// Persists in localStorage; the OS-dark default (no stored preference)
+// comes from the media query in tokens.css, so first paint is right
+// even before this module loads.
+export function wireThemeToggle(button: HTMLButtonElement): void {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(THEME_KEY);
+  } catch {
+    stored = null;
+  }
+  const apply = (theme: "light" | "dark"): void => {
+    document.documentElement.dataset.theme = theme;
+    button.setAttribute("aria-pressed", String(theme === "dark"));
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Storage unavailable (private mode, blocked) — the toggle still
+      // works for this session; the preference just does not persist.
+    }
+  };
+  if (stored === "light" || stored === "dark") apply(stored);
+  button.addEventListener("click", () => {
+    apply(
+      document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+    );
+  });
+}
+
+// --- Motion toggle (demo spec §6.5) --------------------------------------
+export function wireMotionToggle(button: HTMLButtonElement): void {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(MOTION_KEY);
+  } catch {
+    stored = null;
+  }
+  const apply = (on: boolean): void => {
+    reduced = on;
+    button.setAttribute("aria-pressed", String(on));
+    if (on) document.documentElement.dataset.motion = "reduced";
+    else delete document.documentElement.dataset.motion;
+    try {
+      localStorage.setItem(MOTION_KEY, on ? "on" : "off");
+    } catch {
+      // See wireThemeToggle: session-only is fine.
+    }
+  };
+  // Default state follows the OS (§6.5); a stored choice overrides it.
+  const osReduced =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  apply(stored === "on" ? true : stored === "off" ? false : osReduced);
+  button.addEventListener("click", () => apply(!reduced));
+}
+
+// --- Copy helper (demo spec §6.4) ----------------------------------------
+// Clipboard API with a textarea + execCommand fallback. Success shows
+// "Copied ✓" for 1.5 s; failure is never silent — the button says so.
+export async function copyText(text: string, button: HTMLElement): Promise<void> {
+  const original = button.textContent ?? "";
+  const restore = (message: string, ms: number): void => {
+    button.textContent = message;
+    window.setTimeout(() => {
+      button.textContent = original;
+    }, ms);
+  };
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      if (!ok) throw new Error("execCommand copy failed");
+    }
+    restore("Copied ✓", 1500);
+  } catch {
+    restore("Copy failed — select the text manually", 3000);
+  }
+}
+
+/**
+ * Wire every copy button under `root`: `data-copy-text` copies the
+ * literal text; `data-copy-from="#id"` copies the target's text.
+ * Delegated, so buttons added later (gallery cards) work too.
+ */
+export function wireCopyButtons(root: ParentNode = document): void {
+  root.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest?.("[data-copy-text], [data-copy-from]");
+    if (!(button instanceof HTMLElement)) return;
+    const literal = button.dataset.copyText;
+    if (literal !== undefined) {
+      void copyText(literal, button);
+      return;
+    }
+    const from = button.dataset.copyFrom;
+    if (from) {
+      const source = document.querySelector(from);
+      if (source) void copyText(source.textContent ?? "", button);
+    }
+  });
+}
+
+// --- View config (demo spec §6.1) ----------------------------------------
+// Fill a <code>/<pre> with the JSON of the config the wiring actually
+// runs. Call it with the same object the scene passes to animin() —
+// the shown config can then never drift from the live one.
+export function showConfig(selector: string, value: unknown): void {
+  const el = document.querySelector(selector);
+  if (el) el.textContent = JSON.stringify(value, null, 2);
+}
+
+/** Fill a <code>/<pre> with verbatim markup (e.g. the story scene's
+ *  figure HTML, read from the DOM itself — no drift by construction). */
+export function showMarkup(selector: string, markup: string): void {
+  const el = document.querySelector(selector);
+  if (el) el.textContent = markup;
+}

@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Animin — Every animation. Fifteen kilobytes.</title>
+  <meta name="description" content="Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+  <header>
+    <a class="wordmark" href="#hero">Animin<span class="dot">.</span></a>
+    <nav aria-label="Acts">
+      <a href="#hero">Hero</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#scenes">Scenes</a>
+      <a href="#playground">Playground</a>
+      <a href="#explainer">Explainer</a>
+      <a href="#proof">Proof</a>
+    </nav>
+    <span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span>
+    <button type="button" id="theme-toggle" aria-pressed="false">Theme</button>
+    <button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button>
+  </header>
+
+  <main>
+    <!-- Act 1 — Hero (demo spec §3.1). Copy locked; the timeline lives in
+         demo/src/scenes/hero.ts and the config JSON is rendered from it. -->
+    <section id="hero" aria-labelledby="hero-headline">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p id="hero-eyebrow" class="eyebrow">Animin — v{{ANIMIN_VERSION}}</p>
+          <h1 id="hero-headline"><span class="word">Every</span> <span class="word">animation.</span><br><span class="word">Fifteen</span> <span class="word">kilobytes.</span></h1>
+          <p id="hero-subcopy">Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.</p>
+          <p id="hero-ctas" class="ctas">
+            <a class="button primary" href="#gallery">See it move</a>
+            <button type="button" class="button secondary" data-copy-text="npm i @samirdamle/animin">npm i @samirdamle/animin</button>
+          </p>
+        </div>
+        <div class="hero-side">
+          <div id="hero-card" class="featured-card">
+            <pre><code>import { animin } from "@samirdamle/animin";
+animin(el, { preset: "fade-up" });</code></pre>
+            <p><span class="size-badge" id="hero-badge">core — {{ANIMIN_SIZE}} B gzipped</span></p>
+          </div>
+          <figure class="hero-image-wrap">
+            <img id="hero-image" src="https://picsum.photos/id/1015/1200/675" alt="River at dawn" width="1200" height="675">
+          </figure>
+        </div>
+      </div>
+      <p class="scene-actions">
+        <button type="button" id="hero-replay">Replay</button>
+      </p>
+      <details class="config">
+        <summary>View config</summary>
+        <pre><code id="hero-config"></code></pre>
+        <button type="button" data-copy-from="#hero-config">Copy config</button>
+      </details>
+    </section>
+
+    <!-- Act 2 — Preset gallery (demo spec §3.2, §6.1). Cards are generated
+         from presets.json at build time (scripts/gallery.mjs) — the
+         placeholder is replaced by scripts/build-demo.mjs. -->
+    <section id="gallery" aria-labelledby="gallery-heading">
+      <h2 id="gallery-heading">Preset gallery</h2>
+      <p>All 25 presets, each at its defaults, each usable in both directions. Play one — the others keep doing nothing.</p>
+      {{GALLERY}}
+    </section>
+
+    <!-- Act 3 — Use-case scenes (demo spec §3.3, §4). -->
+    <section id="scenes" aria-labelledby="scenes-heading">
+      <h2 id="scenes-heading">Use-case scenes</h2>
+      <p>Five complete artefacts, each built with Animin itself. Same primitives, different jobs.</p>
+
+      <!-- Scene A — Website hero (demo spec §4.1). -->
+      <article class="scene" id="scene-hero" aria-labelledby="scene-hero-heading">
+        <h3 id="scene-hero-heading">Website hero — feature the thing</h3>
+        <p class="scene-proves">What this proves: staggered entrances, hero composition, image treatment, restraint.</p>
+        <div class="scene-frame hero-scene">
+          <div class="hero-scene-copy">
+            <p class="eyebrow">Nimbus — project management, minus the noise</p>
+            <p class="headline"><span class="word">Ship</span> <span class="word">the</span> <span class="word">week.</span><br><span class="word">Not</span> <span class="word">the</span> <span class="word">status</span> <span class="word">meeting.</span></p>
+            <p class="subcopy">Nimbus turns your team&rsquo;s scattered updates into one calm plan. No stand-ups, no status threads, no guessing what shipped.</p>
+            <p class="ctas">
+              <span class="button primary">Start free</span>
+              <span class="button secondary">Watch it work</span>
+            </p>
+          </div>
+          <div class="hero-scene-side">
+            <div class="card">
+              <p class="card-title">This week — 3 ships, 0 meetings</p>
+              <p class="row">Checkout redesign — shipped Tue</p>
+              <p class="row">Onboarding flow — shipped Thu</p>
+              <p class="row">Mobile nav — shipping Fri</p>
+              <span class="badge">New</span>
+            </div>
+            <figure class="hero-scene-image-wrap">
+              <img class="image" src="https://picsum.photos/id/1031/960/540" alt="Glass tower against the sky" width="960" height="540" loading="lazy">
+            </figure>
+          </div>
+        </div>
+        <p class="scene-actions">
+          <button type="button" id="scene-hero-replay">Replay</button>
+        </p>
+        <details class="config">
+          <summary>View config</summary>
+          <pre><code id="scene-hero-config"></code></pre>
+          <button type="button" data-copy-from="#scene-hero-config">Copy config</button>
+        </details>
+      </article>
+
+      <!-- Scene B — Presentation (demo spec §4.2). -->
+      <article class="scene" id="scene-deck" aria-labelledby="scene-deck-heading">
+        <h3 id="scene-deck-heading">Presentation — build the slide</h3>
+        <p class="scene-proves">What this proves: sequences, stagger, stepwise reveal, emphasis on cue.</p>
+        <div class="scene-frame deck" id="deck" tabindex="0" role="region" aria-label="Mini-deck: click, use arrow keys, or the Next button to advance">
+          <p class="deck-indicator"><span id="deck-indicator">1 / 3</span></p>
+          <div class="deck-screen" id="deck-s1">
+            <p class="eyebrow">Animin — why small wins</p>
+            <p class="headline">Small is a feature.</p>
+            <p class="subcopy">Not a limitation.</p>
+          </div>
+          <div class="deck-screen" id="deck-s2" hidden>
+            <div class="panel">
+              <p class="panel-title">The browser is the engine</p>
+              <p>CSS and WAAPI do the moving. JS only configures.</p>
+            </div>
+            <div class="panel">
+              <p class="panel-title">Config is data</p>
+              <p>One JSON shape, from JS, HTML, or an AI agent.</p>
+            </div>
+            <div class="panel">
+              <p class="panel-title">Size is a feature</p>
+              <p>15,360 bytes, enforced by a test. Every byte earns its place.</p>
+            </div>
+          </div>
+          <div class="deck-screen" id="deck-s3" hidden>
+            <p class="bignum">15 kB</p>
+            <p class="headline">The smallest big animation library.</p>
+            <p class="subcopy">npm i @samirdamle/animin</p>
+          </div>
+          <p class="deck-controls">
+            <button type="button" id="deck-prev">Previous</button>
+            <button type="button" id="deck-next">Next</button>
+          </p>
+        </div>
+        <p class="scene-actions">
+          <button type="button" id="deck-replay">Replay</button>
+        </p>
+        <details class="config">
+          <summary>View config</summary>
+          <pre><code id="deck-config"></code></pre>
+          <button type="button" data-copy-from="#deck-config">Copy config</button>
+        </details>
+      </article>
+
+      <!-- Scene C — Explainer: Confusion Matrix (demo spec §4.3). -->
+      <article class="scene" id="scene-cm" aria-labelledby="scene-cm-heading">
+        <h3 id="scene-cm-heading">Explainer — draw the diagram</h3>
+        <p class="scene-proves">What this proves: SVG handling — the hardest case on the page. If draw-in and assemble work here, they work anywhere.</p>
+        <div class="scene-frame cm-frame">
+          <svg id="cm" viewBox="0 0 480 360" role="img" aria-label="Confusion matrix: predicted versus actual, four boxes">
+            <g id="cm-grid" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M90,50 H460 V320 H90 Z" />
+              <path d="M275,50 V320" />
+              <path d="M90,185 H460" />
+            </g>
+            <g id="cm-labels">
+              <g id="cm-label-col-yes"><text x="182" y="36" text-anchor="middle">Predicted: Yes</text></g>
+              <g id="cm-label-col-no"><text x="367" y="36" text-anchor="middle">Predicted: No</text></g>
+              <g id="cm-label-row-yes"><text transform="rotate(-90 62 117)" x="62" y="117" text-anchor="middle">Actual: Yes</text></g>
+              <g id="cm-label-row-no"><text transform="rotate(-90 62 252)" x="62" y="252" text-anchor="middle">Actual: No</text></g>
+              <g id="cm-cell-tp"><text x="182" y="117" text-anchor="middle">True Positive</text></g>
+              <g id="cm-cell-fn"><text x="182" y="252" text-anchor="middle">False Negative</text></g>
+              <g id="cm-cell-fp"><text x="367" y="117" text-anchor="middle">False Positive</text></g>
+              <g id="cm-cell-tn"><text x="367" y="252" text-anchor="middle">True Negative</text></g>
+            </g>
+          </svg>
+          <div class="cm-caption-wrap">
+            <p id="cm-cap-1">A confusion matrix sorts every prediction into one of four boxes.</p>
+            <p id="cm-cap-2">True Positive — the model said yes, and it was yes. The good kind of right.</p>
+            <p id="cm-cap-3">False Negative — the model said no, and it was yes. The miss that hurts most.</p>
+            <p id="cm-cap-4">False Positive — the model said yes, and it was no. A false alarm.</p>
+            <p id="cm-cap-5">True Negative — the model said no, and it was no. Quietly correct.</p>
+            <p id="cm-cap-6">Four boxes. Every classifier you will ever meet, graded the same way.</p>
+          </div>
+        </div>
+        <p class="scene-actions">
+          <button type="button" id="cm-play">Play</button>
+          <button type="button" id="cm-pause">Pause</button>
+          <button type="button" id="cm-restart">Restart</button>
+        </p>
+        <details class="config">
+          <summary>View config</summary>
+          <pre><code id="cm-config"></code></pre>
+          <button type="button" data-copy-from="#cm-config">Copy config</button>
+        </details>
+      </article>
+
+      <!-- Scene D — Story (demo spec §4.4). Declarative markup — the
+           attribute surface, wired by scan(). -->
+      <article class="scene" id="scene-story" aria-labelledby="scene-story-heading">
+        <h3 id="scene-story-heading">Story — tell it in pictures</h3>
+        <p class="scene-proves">What this proves: loops, in-view triggers, scroll-paced reveals, image treatments, pacing — declared in markup, not JS.</p>
+        <div class="scene-frame story-frame" id="story">
+          <figure class="story-chapter" data-animin="ken-burns" data-animin-duration="12000" data-animin-trigger="in-view" data-animin-once="true">
+            <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn" width="1200" height="675" loading="lazy">
+            <figcaption data-animin="fade-up" data-animin-trigger="in-view">The first light finds the river before the streets do.</figcaption>
+          </figure>
+          <h3 data-animin="wipe-in" data-animin-trigger="in-view">Morning — the city wakes</h3>
+          <figure class="story-chapter" data-animin="ken-burns" data-animin-duration="12000" data-animin-trigger="in-view" data-animin-once="true">
+            <img src="https://picsum.photos/id/1029/1200/675" alt="The city at midday" width="1200" height="675" loading="lazy">
+            <figcaption data-animin="fade-up" data-animin-trigger="in-view">By noon the city is all motion: hands, wheels, windows, weather.</figcaption>
+          </figure>
+          <h3 data-animin="wipe-in" data-animin-trigger="in-view">Midday — the work</h3>
+          <figure class="story-chapter" data-animin="ken-burns" data-animin-duration="12000" data-animin-trigger="in-view" data-animin-once="true">
+            <img src="https://picsum.photos/id/1018/1200/675" alt="Mountain lake at dusk" width="1200" height="675" loading="lazy">
+            <figcaption data-animin="fade-up" data-animin-trigger="in-view">The light goes gold, the streets slow down, and the day files itself away.</figcaption>
+          </figure>
+          <h3 data-animin="wipe-in" data-animin-trigger="in-view">Evening — the return</h3>
+        </div>
+        <p class="scene-actions">
+          <button type="button" id="story-replay">Replay</button>
+        </p>
+        <details class="config">
+          <summary>View config</summary>
+          <pre><code id="story-config"></code></pre>
+          <button type="button" data-copy-from="#story-config">Copy config</button>
+        </details>
+      </article>
+
+      <!-- Scene F — UI micro-interactions (demo spec §4.6). -->
+      <article class="scene" id="scene-ui" aria-labelledby="scene-ui-heading">
+        <h3 id="scene-ui-heading">UI micro-interactions — the small stuff, done right</h3>
+        <p class="scene-proves">What this proves: hover / focus / click triggers, interruption, small durations — precise at 200 ms, not only at 600 ms.</p>
+        <div class="scene-frame ui-frame">
+          <div class="ui-control">
+            <button type="button" class="button primary" id="ui-button">Get started</button>
+            <code>{ "effects": [{ "name": "translate", "from": { "y": 0 }, "to": { "y": -2 } }], "duration": 200, "trigger": { "type": "hover" } }</code>
+          </div>
+          <div class="ui-control">
+            <div class="card ui-card" id="ui-card" tabindex="0">
+              <p class="card-title">Hover me — I rise</p>
+              <p>Same lift as the button, four pixels instead of two.</p>
+            </div>
+            <code>{ "effects": [{ "name": "translate", "from": { "y": 0 }, "to": { "y": -4 } }], "duration": 200, "trigger": { "type": "hover" } }</code>
+          </div>
+          <div class="ui-control">
+            <button type="button" class="toggle" id="ui-toggle" aria-pressed="false"><span class="toggle-track"><span class="toggle-knob" id="ui-knob"></span></span><span class="toggle-label">Notifications</span></button>
+            <code>{ "effects": [{ "name": "translate", "from": { "x": 0 }, "to": { "x": 16 } }], "duration": 200 }</code>
+          </div>
+          <div class="ui-control">
+            <p>
+              <button type="button" class="button secondary" id="ui-toast-trigger">Show toast</button>
+              <button type="button" id="ui-toast-dismiss" hidden>Dismiss</button>
+            </p>
+            <p class="toast" id="ui-toast" role="status" hidden>Saved — your changes are in.</p>
+            <code>enter { "preset": "fade-down", "duration": 400 } · exit { "preset": "rise-out", "mode": "out", "duration": 400 }</code>
+            <p class="interrupt-toggle">
+              <label><input type="radio" name="ui-interrupt" value="cancel" checked> interrupt: cancel</label>
+              <label><input type="radio" name="ui-interrupt" value="finish"> interrupt: finish</label>
+            </p>
+          </div>
+          <div class="ui-control">
+            <p><span class="spinner" id="ui-spinner" aria-label="Loading"></span> Loading…</p>
+            <code>{ "preset": "spin", "duration": 1000, "easing": "linear", "iterations": "infinite" }</code>
+          </div>
+        </div>
+        <details class="config">
+          <summary>View config</summary>
+          <pre><code id="ui-config"></code></pre>
+          <button type="button" data-copy-from="#ui-config">Copy config</button>
+        </details>
+      </article>
+    </section>
+
+    <!-- Act 4 — Playground (demo spec §3.4, §6.2). -->
+    <section id="playground" aria-labelledby="playground-heading">
+      <h2 id="playground-heading">Playground</h2>
+      <p>Edit the config, run it, watch the preview, copy either spelling. The same JSON an agent generates is what a human pastes here.</p>
+      <div class="playground-grid">
+        <div class="playground-editor">
+          <label for="pg-editor">Config (JSON)</label>
+          <textarea id="pg-editor" spellcheck="false" rows="8">{ "preset": "fade-up", "duration": 600, "distance": 32 }</textarea>
+          <p class="playground-actions">
+            <button type="button" id="pg-run">Run</button>
+            <button type="button" id="pg-reset">Reset preview</button>
+            <button type="button" id="pg-copy-json">Copy JSON</button>
+            <button type="button" id="pg-copy-attrs">Copy attributes</button>
+          </p>
+          <p id="pg-error" class="pg-error" role="alert" hidden></p>
+          <p id="pg-custom-note" hidden>Custom effects — the attribute form uses <code>data-animin="custom"</code> with JSON-encoded effects. The JS API is the recommended path for custom effects (library §10.2).</p>
+        </div>
+        <div class="playground-preview">
+          <div class="preview-card" id="pg-preview">
+            <p class="preview-headline">Preview headline</p>
+            <p>This is what your config does.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Act 5 — The 60-second explainer (demo spec §3.5, §4.5, §6.3). -->
+    <section id="explainer" aria-labelledby="explainer-heading">
+      <h2 id="explainer-heading">The 60-second explainer</h2>
+      <p>How Animin works — config, compiler, browser — in sixty seconds. Timed captions stand in for the voiceover in v0.1.</p>
+      <div class="player" id="explainer-player" tabindex="0" role="region" aria-label="Explainer player: Space toggles play and pause, arrow keys jump between chapters">
+        <p class="player-controls">
+          <button type="button" id="player-play">Play</button>
+          <button type="button" id="player-pause">Pause</button>
+          <button type="button" id="player-restart">Restart</button>
+        </p>
+        <p class="player-progress">
+          <span class="progress-bar" id="player-bar"><span id="player-fill"></span></span>
+          <span id="player-time">0:00 / 1:00</span>
+        </p>
+        <p class="player-chapters" id="player-chapters"></p>
+      </div>
+      <div class="scene-frame explainer-stage">
+        <svg id="e60" viewBox="0 0 960 420" role="img" aria-label="How Animin works: config, compiler, browser">
+          <g id="e60-config">
+            <rect x="40" y="90" width="220" height="150" rx="12" class="node-box" />
+            <text x="150" y="130" text-anchor="middle" class="node-title">Config</text>
+            <text x="60" y="165" class="json-line">{ "preset": "fade-up",</text>
+            <text x="60" y="190" class="json-line">  "duration": 600,</text>
+            <text x="60" y="215" class="json-line">  "trigger": "in-view" }</text>
+          </g>
+          <g id="e60-compiler-labels">
+            <text x="330" y="130" class="compiler-label">keyframes</text>
+            <text x="330" y="160" class="compiler-label">variables</text>
+            <text x="330" y="190" class="compiler-label">timing</text>
+          </g>
+          <path id="e60-arrow" d="M270,165 H340 M340,165 L325,150 M340,165 L325,180" fill="none" stroke="currentColor" stroke-width="2" />
+          <path id="e60-arrow-2" d="M560,165 H630 M630,165 L615,150 M630,165 L615,180" fill="none" stroke="currentColor" stroke-width="2" />
+          <g id="e60-browser">
+            <rect x="650" y="90" width="270" height="150" rx="12" class="node-box" />
+            <text x="785" y="130" text-anchor="middle" class="node-title">Browser</text>
+            <circle cx="680" cy="115" r="5" class="win-dot" />
+            <circle cx="700" cy="115" r="5" class="win-dot" />
+            <circle cx="720" cy="115" r="5" class="win-dot" />
+            <rect id="e60-sample" x="740" y="170" width="90" height="40" rx="8" class="sample-box" />
+          </g>
+          <g id="e60-dots">
+            <circle cx="60" cy="300" r="8" class="sample-box" />
+            <circle cx="140" cy="300" r="8" class="sample-box" />
+            <circle cx="220" cy="300" r="8" class="sample-box" />
+            <circle cx="300" cy="300" r="8" class="sample-box" />
+            <circle cx="380" cy="300" r="8" class="sample-box" />
+            <circle cx="460" cy="300" r="8" class="sample-box" />
+            <circle cx="540" cy="300" r="8" class="sample-box" />
+            <circle cx="620" cy="300" r="8" class="sample-box" />
+            <circle cx="700" cy="300" r="8" class="sample-box" />
+            <circle cx="780" cy="300" r="8" class="sample-box" />
+            <circle cx="860" cy="300" r="8" class="sample-box" />
+            <circle cx="920" cy="300" r="8" class="sample-box" />
+          </g>
+        </svg>
+        <div class="explainer-caption-wrap">
+          <p class="explainer-caption" id="e60-cap-1">Everything starts as data. One JSON object says what moves, how, and when.</p>
+          <p class="explainer-caption" id="e60-cap-2">The compiler turns that config into native animation work — keyframes, variables, timing.</p>
+          <p class="explainer-caption" id="e60-cap-3">Then it steps aside. CSS and the Web Animations API do the moving — no ticker, no per-frame JS.</p>
+          <p class="explainer-caption" id="e60-cap-4">The same engine draws diagrams, assembles groups, and staggers a hundred targets.</p>
+          <p class="explainer-caption" id="e60-cap-5">One tiny core. Every animation. Fifteen kilobytes.</p>
+          <p class="explainer-payoff" id="e60-payoff">Every animation. Fifteen kilobytes.</p>
+        </div>
+        <p><span class="size-badge" id="e60-badge">core — {{ANIMIN_SIZE}} B gzipped</span></p>
+      </div>
+      <details class="config">
+        <summary>View config</summary>
+        <pre><code id="explainer-config"></code></pre>
+        <button type="button" data-copy-from="#explainer-config">Copy config</button>
+      </details>
+    </section>
+
+    <!-- Act 6 — Principles & proof (demo spec §3.6). -->
+    <section id="proof" aria-labelledby="proof-heading">
+      <h2 id="proof-heading">Principles &amp; proof</h2>
+      <p>The claims on the rest of the page are checkable: size, determinism, honest comparison, motion that respects the user.</p>
+
+      <h3>Size</h3>
+      <p><span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span></p>
+      <p>Core ≤ 15,360 bytes gzipped. Measured on every change; a stale figure is a bug.</p>
+
+      <h3>Determinism</h3>
+      <p>Same config, same motion, every time. No counters, no randomness, no time-of-day dependence. The two squares below run one config on two elements, in sync.</p>
+      <div class="proof-demo">
+        <div class="det-square" id="det-a"></div>
+        <div class="det-square" id="det-b"></div>
+        <p><button type="button" id="det-replay">Replay</button></p>
+      </div>
+
+      <h3>Comparison</h3>
+      <p>The library spec §13 comparison table. Competitor figures measured with the same method, same day — no invented sizes, ever. Full per-row notes in <code>docs/comparison.json</code>.</p>
+      <table class="comparison">
+        <thead>
+          <tr><th>Library</th><th>Version</th><th>Core file measured</th><th>Minified (bytes)</th><th>Gzipped (bytes)</th><th>Measured on</th><th>Method</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>@samirdamle/animin</td><td>{{ANIMIN_VERSION}}</td><td>dist/animin.min.js</td><td>{{ANIMIN_MIN}}</td><td>{{ANIMIN_SIZE}}</td><td>{{ANIMIN_DATE}}</td><td>minify + gzip -9, core entry only</td></tr>
+          {{COMPARISON_ROWS}}
+        </tbody>
+      </table>
+
+      <h3>Reduced motion</h3>
+      <p>The same animation twice — once normal, once with the toggle on. The left square animates even on a reduced-motion OS (it passes <code>reducedMotion: "off"</code> so the comparison stays visible); the right one jumps to its end state.</p>
+      <div class="proof-demo">
+        <figure>
+          <div class="rm-square" id="rm-normal"></div>
+          <figcaption>Normal</figcaption>
+        </figure>
+        <figure>
+          <div class="rm-square" id="rm-reduced"></div>
+          <figcaption>Reduced motion</figcaption>
+        </figure>
+        <p><button type="button" id="rm-replay">Replay</button></p>
+      </div>
+
+      <h3>Install</h3>
+      <pre><code>npm install @samirdamle/animin</code></pre>
+      <p><button type="button" data-copy-text="npm install @samirdamle/animin">Copy install command</button></p>
+      <p>
+        <a href="https://github.com/samirdamle/animin">GitHub</a> ·
+        <a href="https://github.com/samirdamle/animin/blob/develop/README.md">README</a> ·
+        <a href="https://github.com/samirdamle/animin/blob/develop/docs/prd/product-brief.md">Product brief</a> ·
+        <a href="https://github.com/samirdamle/animin/blob/develop/docs/prd/spec.md">Library spec</a>
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Animin v{{ANIMIN_VERSION}} — MIT · Built with Animin · <a href="https://github.com/samirdamle/animin">GitHub</a></p>
+  </footer>
+
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>
