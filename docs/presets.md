@@ -678,7 +678,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-af07aa`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 2`):
+Compiled keyframes (`an-3e55a3`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 2`):
 
 ```json
 [
@@ -688,7 +688,7 @@ Compiled keyframes (`an-af07aa`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)
   },
   {
     "offset": 0.5,
-    "transform": "scale(1.05)"
+    "transform": "scale(1.12)"
   },
   {
     "offset": 1,
@@ -833,25 +833,25 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-785e2e`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-85bb99`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "rotate(-3deg)"
+    "transform": "rotate(-6deg)"
   },
   {
     "offset": 0.25,
-    "transform": "rotate(3deg)"
+    "transform": "rotate(6deg)"
   },
   {
     "offset": 0.5,
-    "transform": "rotate(-2deg)"
+    "transform": "rotate(-4deg)"
   },
   {
     "offset": 0.75,
-    "transform": "rotate(2deg)"
+    "transform": "rotate(4deg)"
   },
   {
     "offset": 1,
@@ -867,7 +867,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
   --an-iterations: 1;
-  --an-rotate: -3deg;
+  --an-rotate: -6deg;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wiggle"`.

@@ -9,6 +9,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./demo.css">
+  <script>
+    // Early-click buffer (issue #59): the demo buttons are server-rendered
+    // and clickable before demo.js wires them — a module script runs after
+    // parsing, so the first paint has live buttons with no listeners yet.
+    // Clicks landing in that window were silently lost (zero pixel change,
+    // no error). Buffer them; main.ts replays each one once wired, in
+    // order. Copy buttons are excluded: clipboard writes need a user
+    // gesture, which a replayed click no longer carries.
+    window.__animinEarlyClicks = [];
+    document.addEventListener("click", function (e) {
+      if (window.__animinReady) return;
+      var b = e.target && e.target.closest ? e.target.closest("button") : null;
+      if (!b) return;
+      if (b.hasAttribute("data-copy-text") || b.hasAttribute("data-copy-from")) return;
+      window.__animinEarlyClicks.push(b);
+    }, true);
+  </script>
 </head>
 <body>
   <header>
