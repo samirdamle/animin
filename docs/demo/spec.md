@@ -63,18 +63,18 @@ Total duration is computed (§3.3 Rule L), never declared. Headline words are se
 
 ### 3.2 Act 2 — Preset gallery
 
-**What the visitor sees.** All 25 presets (§8 of the library spec) as cards in a grid. Each card: preset name + family, a live sample element, a "Play" button, an in/out toggle (for enter/exit presets), the config as JSON in a `<pre>`, and a copy button.
+**What the visitor sees.** All 25 presets (§8 of the library spec) as cards in a grid. Each card: preset name + family, a live sample element, a control panel (four sliders + easing and mode push buttons, §6.1), a "Play" button, the config as JSON in a `<pre>`, and a copy button.
 
-**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the in/out toggle replays the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
+**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the In/Out buttons replay the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
 
-**What the visitor can do.** Play any preset; flip in/out and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
+**What the visitor can do.** Play any preset; tune its parameters on the card's sliders and push buttons and watch the shown config update live, then Play to see the new values run; flip in/out and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
 
 **Rules (locked).**
 
 - The gallery is generated from `presets.json` (library §14.2, §8.6) — the cards are rendered from the same data as the TypeScript registry, so the gallery can never drift from the catalogue. A preset missing from the gallery is a bug; a card for a preset that does not exist is impossible by construction.
 - Card sample elements are deliberately boring (a plain square / line of text) so the motion, not the prop, is what the visitor judges.
-- `mode` toggle appears only on enter/exit presets; emphasis/loop/SVG cards show no toggle (mode is ignored for them, library §8).
 - The gallery grid is 1 column on phones, 2 at ≥ 720 px, 3 at ≥ 1100 px (§5.5).
+- Every card carries the same control panel (§6.1): four sliders (duration, distance, stagger gap, delay) and two push-button groups (easing, mode). A control that cannot change what the card does is rendered disabled, never omitted — the panel is uniform across cards, and a disabled control is itself the statement that the parameter does not apply to this preset.
 
 ### 3.3 Act 3 — Use-case scenes
 
@@ -370,9 +370,25 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 
 ### 6.1 Preset gallery mechanics
 
-- Cards are rendered from `presets.json` (library §8.6, §14.2) at build time — the demo build script generates the gallery markup from the same data file, so a preset added to the library appears in the gallery with no demo edit. Each card's sample element, config `<pre>`, Play button, and (where applicable) in/out toggle are generated from the same record.
-- Play: calls `animin(sampleEl, config)`; replay cancels the running animation first (`interrupt: "cancel"` default). The in/out toggle replays with `mode` flipped (library §3.1 Rule M) and updates the shown config to match — the config shown is always the config that last ran.
+- Cards are rendered from `presets.json` (library §8.6, §14.2) at build time — the demo build script generates the gallery markup from the same data file, so a preset added to the library appears in the gallery with no demo edit. Each card's sample element, config `<pre>`, Play button, and control panel are generated from the same record.
+- Play: calls `animin(sampleEl, config)`; replay cancels the running animation first (`interrupt: "cancel"` default). The In/Out buttons replay with `mode` flipped (library §3.1 Rule M) and update the shown config to match — the config shown is always the config that last ran.
 - Cards are independent: playing one never cancels another (each card owns its instance; there is no shared timeline across cards).
+- **Per-card controls (#60).** One control panel per card, rendered server-side from the same `presets.json` record as the card (so the controls exist from first paint, like Play). Control inventory, locked:
+  - **Sliders** (native `<input type="range">`, each with a visible value readout): duration, distance, stagger gap, delay.
+    - Duration: 100–`max(2000, default)` ms, step 50, starting at the preset's default duration (600 / 400 / 500 / 700 / 1200 / 2000 / 3000 / 8000 / 12000). The 2000 ms floor is what makes the issue's example reachable — duration 1500 on a 600 ms preset must be settable.
+    - Distance: 0–96 px, step 4, starting at the preset's default distance (24). Applies only where the preset's effects reference `distance` (fade-up/down/left/right, rise-out — computed from the record's effects at render time); otherwise disabled, value readout "—".
+    - Stagger gap: 0–400 ms, step 10, starting at the preset's default gap (80). Applies only to `assemble` (the only preset whose defaults carry `gap`); otherwise disabled, value readout "—".
+    - Delay: 0–2000 ms, step 50, starting at 0. Delay is a universal config field; it applies to every preset. At 0 the `delay` key is absent from the shown config; above 0 it is present.
+  - **Push buttons** (native `<button>`, `aria-pressed` for the active choice):
+    - Easing: one button per built-in easing (library §7) — smooth, linear, ease, ease-in, ease-out, ease-in-out, overshoot, in that order (smooth first: it is the signature default). The list is the library's locked set; there is no `spring` easing in the library, so there is no spring button. The rendered list is cross-checked against `EASING_VALUES` in tests, so drift fails loudly. Applies to every preset (all carry an easing).
+    - Mode: two buttons, In / Out. Applies only where `mode` has an effect — enter/exit presets and draw-in (natural `in`/`out`). Direction-neutral presets (emphasis, loop, assemble) ignore `mode` at compile time (library §8.5, compile Rule M), so their mode group is rendered disabled: a live button that wrote a key the compiler ignores would lie about what runs. This replaces the old single in/out toggle — the toggle is gone.
+    - Replay is **not** a separate button: Play replays on every tap, including after a control change. The issue's "Replay" action is Play itself; a duplicate button would be a second control for one behaviour.
+  - **Code sync, one-way (controls → code).** The shown config `<pre>` is the source of truth — Play parses it and runs exactly what it shows. Every control change rewrites the `<pre>` text immediately (compact JSON, as today). The code is a live read-out, never a second editor: hand-editing the code is out of scope.
+  - **At-rest identity.** With every control at its starting position, the shown config is exactly `{ preset, ...defaults }` (plus `mode` only when flipped from natural, `delay` only when above 0). A control that returns to its starting value removes the key it added — the card never shows a config that differs from the defaults without a visible reason.
+  - **No replay on drag.** A slider move updates the code and the value readout only — it never replays. The user taps Play to see the new values. Push-button taps (easing, mode) update the code AND replay immediately: buttons act, sliders set. This is what keeps a drag from becoming a storm of replays while keeping discrete choices instantly visible.
+  - **Defaults untouched.** The controls are demo-side overrides of the shown config. They never write to `presets.json`, the preset registry, or the library's shipped defaults. Gallery cards only — the hero and the Act 5 player get no controls in this issue.
+  - **Early clicks (#59).** The control buttons are ordinary `<button>`s, so the early-click buffer covers them exactly as it covers Play. A slider drag landing before wiring is not buffered (range inputs are not clicks); the window is sub-second and the slider's value persists visually, so the user nudges it — recorded as a limitation, not fixed here.
+  - **Touch + layout.** Every control meets the §5.5 touch rule (targets ≥ 44 px); the panel stacks vertically inside the card and the card never overflows horizontally at 360 px.
 - **Early-click buffer (#59):** the buttons are server-rendered and clickable before `demo.js` wires them (a module script runs after parsing), so a click landing in that window was silently lost — zero pixel change, no error. An inline script in `demo/index.html` buffers such clicks on every `<button>` except copy buttons (clipboard writes need a user gesture, which a replayed click no longer carries); `drainEarlyClicks()` in `demo/src/early-clicks.ts`, called at the end of `main.ts` once every listener exists, replays each buffered click in order. A click is therefore either fully before wiring (queued, replayed once) or fully after it (handled live, never queued) — the wiring calls run synchronously in one task, so no click can land half-wired.
 
 ### 6.2 Playground
@@ -411,7 +427,7 @@ demo/
     tokens.css          # design tokens (§5.1)
     styles.css          # layout + components; ZERO @keyframes rules (§2)
     chrome.ts           # header, theme toggle, motion toggle, size badge, copy helper
-    gallery.ts          # renders cards from presets.json; play + in/out toggle
+    gallery.ts          # renders cards from presets.json; play + per-card controls (§6.1)
     playground.ts       # editor, validate, run, copy JSON/attributes
     player.ts           # timeline player (§6.3)
     scenes/

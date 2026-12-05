@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   compile,
+  EASING_VALUES,
   resolvePreset,
   totalDuration,
   validate,
@@ -19,7 +20,12 @@ import {
 import "@samirdamle/animin/presets";
 import { parseAttributes } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
-import { renderGallery, renderCard } from "../scripts/gallery.mjs";
+import {
+  EASING_BUTTONS,
+  renderGallery,
+  renderCard,
+  usesDistance,
+} from "../scripts/gallery.mjs";
 import {
   configToAttributes,
   parseEditor,
@@ -53,6 +59,7 @@ const PRESETS = (
       description: string;
       natural: "in" | "out" | null;
       defaults: Record<string, unknown>;
+      effects: unknown[];
     }[];
   }
 ).presets;
@@ -129,13 +136,122 @@ describe("gallery generation", () => {
       for (const [key, value] of Object.entries(record.defaults)) {
         expect(config?.[key]).toEqual(value);
       }
-      const toggle = card.querySelector(
-        "[data-gallery-direction]",
+      // At-rest identity (§6.1): the shown config is exactly
+      // `{ preset, ...defaults }` — no extra keys at rest.
+      expect(config).toEqual({ preset: record.name, ...record.defaults });
+      // Mode group: present on every card, live only where `mode` has
+      // an effect (direction-neutral presets ignore it at compile time).
+      const modeIn = card.querySelector(
+        '[data-gallery-mode="in"]',
       ) as HTMLButtonElement;
+      const modeOut = card.querySelector(
+        '[data-gallery-mode="out"]',
+      ) as HTMLButtonElement;
+      expect(modeIn).not.toBeNull();
+      expect(modeOut).not.toBeNull();
       if (record.natural === "in" || record.natural === "out") {
-        expect(toggle.hidden).toBe(false);
+        expect(modeIn.disabled).toBe(false);
+        expect(modeOut.disabled).toBe(false);
+        expect(modeIn.getAttribute("aria-pressed")).toBe(
+          record.natural === "in" ? "true" : "false",
+        );
+        expect(modeOut.getAttribute("aria-pressed")).toBe(
+          record.natural === "out" ? "true" : "false",
+        );
       } else {
-        expect(toggle.hidden).toBe(true);
+        expect(modeIn.disabled).toBe(true);
+        expect(modeOut.disabled).toBe(true);
+      }
+    }
+  });
+
+  it("every card renders four sliders with the spec ranges; inapplicable ones disabled", () => {
+    for (const record of PRESETS) {
+      const host = document.createElement("div");
+      host.innerHTML = renderCard(record);
+      const card = host.firstElementChild as Element;
+      const sliders = Array.from(
+        card.querySelectorAll('input[type="range"]'),
+      ) as HTMLInputElement[];
+      expect(sliders.map((s) => s.dataset.control)).toEqual([
+        "duration",
+        "distance",
+        "gap",
+        "delay",
+      ]);
+      const byKey = (key: string) =>
+        card.querySelector(
+          `[data-control="${key}"]`,
+        ) as HTMLInputElement;
+      const duration = byKey("duration");
+      expect([
+        duration.min,
+        duration.max,
+        duration.step,
+        duration.value,
+        duration.disabled,
+      ]).toEqual([
+        "100",
+        String(Math.max(2000, Number(record.defaults.duration))),
+        "50",
+        String(record.defaults.duration),
+        false,
+      ]);
+      expect(
+        card.querySelector('[data-value="duration"]')?.textContent,
+      ).toBe(`${record.defaults.duration} ms`);
+      const distance = byKey("distance");
+      expect([distance.min, distance.max, distance.step]).toEqual([
+        "0",
+        "96",
+        "4",
+      ]);
+      expect(distance.disabled).toBe(!usesDistance(record));
+      expect(card.querySelector('[data-value="distance"]')?.textContent).toBe(
+        usesDistance(record) ? "24 px" : "—",
+      );
+      const gap = byKey("gap");
+      expect([gap.min, gap.max, gap.step]).toEqual(["0", "400", "10"]);
+      expect(gap.disabled).toBe(record.defaults.gap === undefined);
+      expect(card.querySelector('[data-value="gap"]')?.textContent).toBe(
+        record.defaults.gap === undefined ? "—" : "80 ms",
+      );
+      const delay = byKey("delay");
+      expect([delay.min, delay.max, delay.step, delay.value]).toEqual([
+        "0",
+        "2000",
+        "50",
+        "0",
+      ]);
+      expect(delay.disabled).toBe(false);
+      expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
+        "0 ms",
+      );
+    }
+  });
+
+  it("every card renders the seven easing buttons in spec order, pressed = default", () => {
+    for (const record of PRESETS) {
+      const host = document.createElement("div");
+      host.innerHTML = renderCard(record);
+      const card = host.firstElementChild as Element;
+      const buttons = Array.from(
+        card.querySelectorAll("[data-gallery-easing]"),
+      ) as HTMLButtonElement[];
+      expect(buttons.map((b) => b.dataset.galleryEasing)).toEqual(
+        EASING_BUTTONS,
+      );
+      // The rendered list is the library's locked easing set (§7) —
+      // drift between the two fails loudly here.
+      expect(new Set(buttons.map((b) => b.dataset.galleryEasing))).toEqual(
+        new Set(Object.keys(EASING_VALUES)),
+      );
+      for (const button of buttons) {
+        expect(button.getAttribute("aria-pressed")).toBe(
+          button.dataset.galleryEasing === record.defaults.easing
+            ? "true"
+            : "false",
+        );
       }
     }
   });
@@ -158,7 +274,7 @@ describe("gallery generation", () => {
     }
   });
 
-  it("Play runs the card's shown config on its sample; the toggle flips mode and replays", () => {
+  it("Play runs the card's shown config on its sample; the mode buttons flip mode and replay", () => {
     document.body.innerHTML = renderGallery(PRESETS);
     wireGallery();
     const card = document.querySelector(
@@ -167,21 +283,149 @@ describe("gallery generation", () => {
     const play = card.querySelector(
       "[data-gallery-play]",
     ) as HTMLButtonElement;
-    const toggle = card.querySelector(
-      "[data-gallery-direction]",
+    const modeIn = card.querySelector(
+      '[data-gallery-mode="in"]',
+    ) as HTMLButtonElement;
+    const modeOut = card.querySelector(
+      '[data-gallery-mode="out"]',
     ) as HTMLButtonElement;
     play.click();
     expect(animateCalls).toHaveLength(1);
     expect(animateCalls[0].target).toBe(sampleElement(card));
     expect(animateCalls[0].options.duration).toBe(600);
     const before = animateCalls.length;
-    toggle.click();
-    expect(toggle.textContent).toBe("Out");
+    modeOut.click();
+    expect(modeOut.getAttribute("aria-pressed")).toBe("true");
+    expect(modeIn.getAttribute("aria-pressed")).toBe("false");
     expect(cardShownConfig(card)?.mode).toBe("out");
     expect(animateCalls.length).toBeGreaterThan(before);
-    toggle.click();
-    expect(toggle.textContent).toBe("In");
+    modeIn.click();
+    expect(modeIn.getAttribute("aria-pressed")).toBe("true");
     expect(cardShownConfig(card)?.mode).toBeUndefined();
+  });
+
+  it("mode buttons are dead on direction-neutral cards: disabled, clicking changes nothing", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const modeOut = card.querySelector(
+      '[data-gallery-mode="out"]',
+    ) as HTMLButtonElement;
+    expect(modeOut.disabled).toBe(true);
+    const before = animateCalls.length;
+    const shownBefore = card.querySelector(".card-config")?.textContent;
+    modeOut.click();
+    expect(card.querySelector(".card-config")?.textContent).toBe(shownBefore);
+    expect(animateCalls.length).toBe(before);
+  });
+
+  it("slider input updates the shown code immediately and does not replay; Play then runs the new value", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const slider = card.querySelector(
+      '[data-control="duration"]',
+    ) as HTMLInputElement;
+    const play = card.querySelector(
+      "[data-gallery-play]",
+    ) as HTMLButtonElement;
+    const before = animateCalls.length;
+    slider.value = "1500";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(cardShownConfig(card)?.duration).toBe(1500);
+    expect(card.querySelector('[data-value="duration"]')?.textContent).toBe(
+      "1500 ms",
+    );
+    expect(animateCalls.length).toBe(before);
+    play.click();
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls.at(-1)?.options.duration).toBe(1500);
+  });
+
+  it("delay 0 removes the key; above 0 adds it; returning to 0 removes it again — never replaying", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const slider = card.querySelector(
+      '[data-control="delay"]',
+    ) as HTMLInputElement;
+    const before = animateCalls.length;
+    expect(cardShownConfig(card)?.delay).toBeUndefined();
+    slider.value = "500";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(cardShownConfig(card)?.delay).toBe(500);
+    expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
+      "500 ms",
+    );
+    slider.value = "0";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(cardShownConfig(card)?.delay).toBeUndefined();
+    expect(animateCalls.length).toBe(before);
+  });
+
+  it("easing button updates the code + pressed state and replays", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const linear = card.querySelector(
+      '[data-gallery-easing="linear"]',
+    ) as HTMLButtonElement;
+    const smooth = card.querySelector(
+      '[data-gallery-easing="smooth"]',
+    ) as HTMLButtonElement;
+    const before = animateCalls.length;
+    linear.click();
+    expect(cardShownConfig(card)?.easing).toBe("linear");
+    expect(linear.getAttribute("aria-pressed")).toBe("true");
+    expect(smooth.getAttribute("aria-pressed")).toBe("false");
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls.at(-1)?.options.easing).toBe("linear");
+  });
+
+  it("configs still validate after sweeping every control to its extremes", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    // jsdom has no SVG geometry API: draw-in measures the path with
+    // getTotalLength(), so stub it as the other draw-in tests do.
+    const drawIn = document.querySelector(
+      '.gallery-card[data-preset="draw-in"] .sample-svg path',
+    ) as unknown as { getTotalLength: () => number };
+    if (drawIn) drawIn.getTotalLength = () => 100;
+    for (const card of Array.from(
+      document.querySelectorAll(".gallery-card"),
+    )) {
+      const setSlider = (key: string, value: string): void => {
+        const slider = card.querySelector(
+          `[data-control="${key}"]`,
+        ) as HTMLInputElement;
+        if (slider.disabled) return;
+        slider.value = value;
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      setSlider("duration", "2000");
+      setSlider("distance", "96");
+      setSlider("gap", "400");
+      setSlider("delay", "2000");
+      const overshoot = card.querySelector(
+        '[data-gallery-easing="overshoot"]',
+      ) as HTMLButtonElement;
+      overshoot.click();
+      const modeOut = card.querySelector(
+        '[data-gallery-mode="out"]',
+      ) as HTMLButtonElement;
+      if (!modeOut.disabled) modeOut.click();
+      const config = cardShownConfig(card);
+      expect(config).not.toBeNull();
+      expect(validate(config).valid).toBe(true);
+    }
   });
 
   it("every card config validates", () => {
