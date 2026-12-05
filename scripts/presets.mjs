@@ -33,6 +33,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { groupCardFor } from "./gallery.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "presets.json");
@@ -155,6 +156,15 @@ function presetDocSection(record) {
       "It is a composition, not one animation: `animin()` expands it at play time — for `assemble`, a parallel `fade-up` stagger (gap 80) over the container's element children (§11). It cannot be a `sequence()` step (flagged gap — see the README).",
     ].join("\n");
   }
+  // Grouped presets (#68) are shown on another card: fade-down/left/
+  // right on the Fade card (Direction selects them), wipe-out on the
+  // Wipe card (Mode Exit — the card's base is wipe-in at the default
+  // bottom edge). The line names the card and the control that reaches
+  // the preset, so the doc never points at a card that does not exist.
+  const grouped = groupCardFor(record.name);
+  const renderedLine = grouped
+    ? `Rendered result: the demo gallery, Act 2 — [${DEMO_URL}#gallery-grid](${DEMO_URL}#gallery-grid), card \`data-preset="${grouped.card}"\` (${grouped.via}).`
+    : `Rendered result: the demo gallery, Act 2 — [${DEMO_URL}#gallery-grid](${DEMO_URL}#gallery-grid), card \`data-preset="${record.name}"\`.`;
   return [
     `### \`${record.name}\``,
     "",
@@ -170,7 +180,7 @@ function presetDocSection(record) {
     "",
     compiledBlock,
     "",
-    `Rendered result: the demo gallery, Act 2 — [${DEMO_URL}#gallery-grid](${DEMO_URL}#gallery-grid), card \`data-preset="${record.name}"\`.`,
+    renderedLine,
     "",
   ].join("\n");
 }

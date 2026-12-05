@@ -2,12 +2,16 @@
 //
 // Pure renderer: `renderGallery(presets)` turns the presets.json records
 // into the gallery markup the build script injects at {{GALLERY}}.
-// One card per record, always — the rendered card count must equal the
-// record count, asserted by the build script and by test/demo.test.ts.
+// 21 cards for 25 records (#68): the four fade directions share one
+// Directional fade card and wipe-in/out share one Wipe card, so the rendered card
+// count is the grouped count (`cardRecords(presets).length`), asserted
+// by the build script and by test/demo.test.ts.
 //
 // Fail-loud (§7.2): a missing or empty presets list throws instead of
 // rendering an empty gallery — the build must not ship a gallery that
-// silently lost presets.
+// silently lost presets. A direction group whose member preset is
+// missing throws the same way: a preset that cannot be reached from
+// any card is a bug, not a quieter gallery.
 //
 // Each card carries:
 //   - a sample element, deliberately boring (a plain square) except
@@ -15,8 +19,14 @@
 //     assemble (a container of three small squares);
 //   - the shown config: `{ preset, ...defaults }` from the record —
 //     exactly what Play runs, so the card never lies about its config;
-//   - a Play button, and — enter/exit presets only — an in/out toggle
-//     that flips `mode` and replays (gallery.ts owns the behaviour).
+//   - a Play button, and — enter/exit presets only — a mode toggle
+//     (Enter / Exit) that flips `mode` and replays (gallery.ts owns
+//     the behaviour);
+//   - a Direction group (Up / Down / Left / Right) where the preset
+//     has a direction: it swaps the preset on the Fade card, sets the
+//     `direction` key on Wipe and slide-out, and is disabled everywhere
+//     else — a control that cannot change what the card does renders
+//     disabled, never omitted.
 //
 // The module is also imported by test/demo.test.ts, so it must stay
 // side-effect free and Node-importable (no DOM access at import time).
@@ -115,6 +125,151 @@ export function modeApplies(record) {
   return record.natural === "in" || record.natural === "out";
 }
 
+/** Direction buttons, in display order (demo spec §6.1, #68). */
+export const DIRECTIONS = ["up", "down", "left", "right"];
+
+/** "up" -> "Up" (first letter only, like `labelCase`). */
+export function directionLabel(dir) {
+  return String(dir).charAt(0).toUpperCase() + String(dir).slice(1);
+}
+
+/**
+ * Direction groups (#68, demo spec §3.2): preset records that collapse
+ * into one gallery card. `card` is the group slug ("fade", "wipe");
+ * `title` is the card's `<h3>` text — the Fade group is titled
+ * "Directional fade" (see below), the Wipe group "Wipe";
+ * `base` is the preset record the card renders from at rest; `members`
+ * are all the presets the card covers; `kind` says how a Direction tap
+ * changes the shown config — "preset" swaps the preset name (fade),
+ * "key" sets the `direction` key (wipe — the registry resolves the key
+ * to the clip-path inset, library §8.1); `map` is direction → preset
+ * name or edge (`null` = that button is disabled); `initial` is the
+ * direction pressed at rest (the card's at-rest config).
+ */
+export const DIRECTION_GROUPS = [
+  {
+    card: "fade",
+    // "Directional fade", not "Fade": the plain `fade` preset (opacity
+    // only) is its own card titled "Fade", so two cards titled "Fade"
+    // would be indistinguishable in the grid.
+    title: "Directional fade",
+    base: "fade-up",
+    members: ["fade-up", "fade-down", "fade-left", "fade-right"],
+    kind: "preset",
+    map: { up: "fade-up", down: "fade-down", left: "fade-left", right: "fade-right" },
+    initial: "up",
+  },
+  {
+    card: "wipe",
+    title: "Wipe",
+    base: "wipe-in",
+    members: ["wipe-in", "wipe-out"],
+    kind: "key",
+    map: { up: "top", down: "bottom", left: "left", right: "right" },
+    initial: "down",
+  },
+];
+
+/**
+ * Single presets with a live Direction group but no grouping (#68):
+ * slide-out's registry edge map is left/right only (library §8.2,
+ * `EDGES2` — there is no up/down travel), so Up/Down render disabled.
+ */
+export const DIRECTION_KEYS = {
+  "slide-out": {
+    kind: "key",
+    map: { up: null, down: null, left: "left", right: "right" },
+    initial: "left",
+  },
+};
+
+/**
+ * The direction control for one card record, or `undefined` when the
+ * card has none: `{ kind, map, initial }` from the group table above.
+ * Group bases carry their group's control; folded members never reach
+ * here (they are not cards); every other record checks DIRECTION_KEYS.
+ */
+export function directionControl(record) {
+  const group = DIRECTION_GROUPS.find((g) => g.base === record.name);
+  if (group) {
+    return { kind: group.kind, map: group.map, initial: group.initial };
+  }
+  const keys = DIRECTION_KEYS[record.name];
+  if (keys) {
+    return { kind: keys.kind, map: keys.map, initial: keys.initial };
+  }
+  return undefined;
+}
+
+/**
+ * The card records to render, in presets.json order (#68): a group
+ * base renders its group card in place; folded members (every member
+ * except the base) render nothing — they are reached from the group
+ * card's Direction / Mode controls. Throws when a group's member
+ * preset is missing: a preset unreachable from any card is a bug.
+ * A card record is the preset record plus `cardTitle` (the `<h3>`
+ * text) and, where it applies, `direction` (see `directionControl`).
+ */
+export function cardRecords(presets) {
+  if (!Array.isArray(presets) || presets.length === 0) {
+    throw new Error(
+      "renderGallery: presets.json has no presets — refusing to render an empty gallery",
+    );
+  }
+  const byName = new Map(presets.map((p) => [p.name, p]));
+  for (const group of DIRECTION_GROUPS) {
+    for (const member of group.members) {
+      if (!byName.has(member)) {
+        throw new Error(
+          `renderGallery: direction group "${group.card}" is missing preset ${member} — refusing to render a gallery that silently lost a preset`,
+        );
+      }
+    }
+  }
+  const folded = new Set(
+    DIRECTION_GROUPS.flatMap((g) =>
+      g.members.filter((m) => m !== g.base),
+    ),
+  );
+  const groupByBase = new Map(DIRECTION_GROUPS.map((g) => [g.base, g]));
+  const cards = [];
+  for (const record of presets) {
+    if (folded.has(record.name)) continue;
+    const group = groupByBase.get(record.name);
+    const direction = directionControl(record);
+    cards.push({
+      ...record,
+      cardTitle: group?.title ?? titleCase(record.name),
+      ...(direction ? { direction } : {}),
+    });
+  }
+  return cards;
+}
+
+/**
+ * Where a preset is shown in the gallery, for the docs generator
+ * (`scripts/presets.mjs`) and tests: `{ card, via }` when the preset
+ * is folded into a group card — `card` is the card's `data-preset`,
+ * `via` names the control that selects it — or `null` when the preset
+ * is its own card. wipe-out is reached by Mode, not Direction: the
+ * Wipe card's base is wipe-in at the default (bottom) edge, so Mode
+ * Exit on it is wipe-out at its defaults.
+ */
+export function groupCardFor(name) {
+  for (const group of DIRECTION_GROUPS) {
+    if (!group.members.includes(name) || name === group.base) continue;
+    if (group.card === "wipe") {
+      return { card: group.base, via: "Mode: Exit" };
+    }
+    const dir = DIRECTIONS.find((d) => group.map[d] === name);
+    return {
+      card: group.base,
+      via: dir ? `Direction: ${directionLabel(dir)}` : null,
+    };
+  }
+  return null;
+}
+
 /** "600 ms" / "24 px" — the slider value readout. */
 export function formatControlValue(key, value) {
   return key === "distance" ? `${value} px` : `${value} ms`;
@@ -135,9 +290,9 @@ export function renderSlider(record, key, { min, max, step, value, disabled, lab
   );
 }
 
-/** The per-card control panel (demo spec §6.1): four sliders + easing
- *  and mode push-button groups. Rendered from the same record as the
- *  card, so the controls exist from first paint, like Play. */
+/** The per-card control panel (demo spec §6.1): four sliders + easing,
+ *  mode and direction push-button groups. Rendered from the same record
+ *  as the card, so the controls exist from first paint, like Play. */
 export function renderControls(record) {
   const defaults = record.defaults ?? {};
   const easing = defaults.easing ?? "smooth";
@@ -147,8 +302,31 @@ export function renderControls(record) {
   ).join("");
   const natural = record.natural;
   const modeDisabled = !modeApplies(record);
+  // Mode buttons are labelled Enter / Exit (#68) — the config field
+  // they flip stays `mode: "in" | "out"` (library Rule M); the
+  // `data-gallery-mode` value is the config value, the label is the
+  // human word. The group used to be labelled "Direction" — that name
+  // now belongs to the Direction group below.
   const modeButton = (dir) =>
-    `<button type="button" data-gallery-mode="${dir}" aria-pressed="${natural === dir ? "true" : "false"}"${modeDisabled ? " disabled" : ""}>${dir === "in" ? "In" : "Out"}</button>`;
+    `<button type="button" data-gallery-mode="${dir}" aria-pressed="${natural === dir ? "true" : "false"}"${modeDisabled ? " disabled" : ""}>${dir === "in" ? "Enter" : "Exit"}</button>`;
+  // Direction buttons (#68): the button carries its own effect in
+  // `data-direction-value` — the preset name on a "preset" card
+  // (Fade), the edge on a "key" card (Wipe, slide-out) — so the
+  // runtime needs no copy of the map. A `null` map value (slide-out
+  // Up/Down) and every button on a card without a direction control
+  // render disabled with no value: a live button that could not change
+  // what the card does would lie.
+  const direction = record.direction;
+  const directionButton = (dir) => {
+    const value = direction?.map[dir] ?? null;
+    const pressed = direction?.initial === dir;
+    const disabled = value === null;
+    return (
+      `<button type="button" data-gallery-direction="${dir}"` +
+      (value === null ? "" : ` data-direction-value="${escapeHtml(value)}"`) +
+      ` aria-pressed="${pressed ? "true" : "false"}"${disabled ? " disabled" : ""}>${escapeHtml(directionLabel(dir))}</button>`
+    );
+  };
   return (
     `<div class="card-controls">` +
     renderSlider(record, "duration", {
@@ -185,13 +363,22 @@ export function renderControls(record) {
     }) +
     `<div class="control-row control-buttons" role="group" aria-label="Easing">` +
     `<span class="control-label">Easing</span>${easingButtons}</div>` +
+    `<div class="control-row control-buttons" role="group" aria-label="Mode">` +
+    `<span class="control-label">Mode</span>${modeButton("in")}${modeButton("out")}</div>` +
     `<div class="control-row control-buttons" role="group" aria-label="Direction">` +
-    `<span class="control-label">Direction</span>${modeButton("in")}${modeButton("out")}</div>` +
+    `<span class="control-label">Direction</span>${DIRECTIONS.map(directionButton).join("")}</div>` +
     `</div>`
   );
 }
 
-/** One gallery card. `record` is a presets.json record. */
+/** One gallery card. `record` is a card record from `cardRecords` —
+ *  a presets.json record plus `cardTitle` and, where it applies,
+ *  `direction`. Group cards render from their base record: the Fade
+ *  card's shown config is fade-up's, the Wipe card's wipe-in's.
+ *  `data-direction-kind` tells the runtime how a Direction tap changes
+ *  the shown config ("preset" = swap the preset name, "key" = set the
+ *  `direction` key); cards without a direction control carry no kind
+ *  and their Direction buttons are all disabled. */
 export function renderCard(record) {
   if (!record || typeof record.name !== "string" || !record.name) {
     throw new Error("renderGallery: preset record is missing a name");
@@ -215,10 +402,12 @@ export function renderCard(record) {
   }
   const config = cardConfig(record);
   const configId = `card-config-${record.name}`;
+  const title = record.cardTitle ?? titleCase(record.name);
+  const kind = record.direction?.kind;
   return (
-    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}" data-natural="${escapeHtml(record.natural ?? "none")}">` +
+    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}" data-natural="${escapeHtml(record.natural ?? "none")}"${kind ? ` data-direction-kind="${escapeHtml(kind)}"` : ""}>` +
     `<div class="sample">${sampleHtml(record.name)}</div>` +
-    `<h3>${escapeHtml(titleCase(record.name))}</h3>` +
+    `<h3>${escapeHtml(title)}</h3>` +
     `<p class="family">${escapeHtml(titleCase(record.family))}</p>` +
     `<p class="description">${escapeHtml(record.description)}</p>` +
     renderControls(record) +
@@ -232,8 +421,9 @@ export function renderCard(record) {
 }
 
 /**
- * Render the whole gallery from the presets.json records.
- * Throws on a missing, empty, or malformed list — never an empty grid.
+ * Render the whole gallery from the presets.json records — 21 cards
+ * for 25 records (#68, see `cardRecords`). Throws on a missing, empty,
+ * or malformed list — never an empty grid.
  */
 export function renderGallery(presets) {
   if (!Array.isArray(presets) || presets.length === 0) {
@@ -241,6 +431,8 @@ export function renderGallery(presets) {
       "renderGallery: presets.json has no presets — refusing to render an empty gallery",
     );
   }
-  const cards = presets.map((record) => renderCard(record)).join("\n");
+  const cards = cardRecords(presets)
+    .map((record) => renderCard(record))
+    .join("\n");
   return `<div class="gallery-grid" id="gallery-grid">\n${cards}\n</div>`;
 }
