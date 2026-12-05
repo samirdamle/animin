@@ -16,6 +16,8 @@ import {
   resolvePreset,
   totalDuration,
   validate,
+  type AnimationConfig,
+  type SequenceConfig,
 } from "@samirdamle/animin";
 import "@samirdamle/animin/presets";
 import { parseAttributes } from "../src/scan";
@@ -590,6 +592,81 @@ describe("scene timelines", () => {
     }
   });
 
+  it("every caption fade-out carries fill: forwards (#61)", () => {
+    // The fill is load-bearing (demo spec §4.3): a fade-out with the
+    // default `both` fill applies its from-state (opacity 1)
+    // backwards during its delay and wins the composite, so captions
+    // yet to fade out read visible before their turn.
+    for (const timeline of [CM_TIMELINE, EXPLAINER60_TIMELINE]) {
+      const fadeOuts = timeline.steps.filter(
+        (s) => (s.config as AnimationConfig).preset === "fade-out",
+      );
+      expect(fadeOuts.length).toBeGreaterThan(0);
+      expect(
+        fadeOuts.every(
+          (s) => (s.config as AnimationConfig).fill === "forwards",
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("the CM starting frame is grid + labels + caption 1 (#61)", () => {
+    // The wire function finishes the first 12 animations in schedule
+    // order; this pins what those 12 are, so reordering the timeline
+    // fails here instead of silently finishing the wrong animations.
+    const grid = CM_TIMELINE.steps[0].config as SequenceConfig;
+    expect(grid.steps).toHaveLength(3);
+    const labels = CM_TIMELINE.steps[1].config as SequenceConfig;
+    expect(labels.steps).toHaveLength(8);
+    expect(CM_TIMELINE.steps[2].target).toBe("#cm-cap-1");
+  });
+
+  it("chapter 5 fades caption 5 out before the payoff (#61)", () => {
+    const cap5Up = EXPLAINER60_TIMELINE.steps.findIndex(
+      (s) =>
+        s.target === "#e60-cap-5" &&
+        (s.config as AnimationConfig).preset === "fade-up",
+    );
+    const cap5Out = EXPLAINER60_TIMELINE.steps[cap5Up + 1];
+    expect(cap5Out.target).toBe("#e60-cap-5");
+    expect((cap5Out.config as AnimationConfig).preset).toBe("fade-out");
+    expect((cap5Out.config as AnimationConfig).fill).toBe("forwards");
+    // The badge delay drops 5,900 → 5,500 ms so the total stays
+    // exactly 60,000 ms with the added 400 ms fade-out.
+    const badge = EXPLAINER60_TIMELINE.steps.find(
+      (s) => s.target === "#e60-badge",
+    );
+    expect((badge?.config as AnimationConfig).delay).toBe(5500);
+  });
+
+  it("chapter 4's assemble split keeps the same stagger slots (#61)", () => {
+    const ch4 = EXPLAINER60_TIMELINE.steps.find((s) => s.at === 40000);
+    const nested = ch4?.config as SequenceConfig;
+    expect(nested.mode).toBe("parallel");
+    expect(nested.steps).toHaveLength(2);
+    // The five already-shown children fade up with fill: forwards
+    // (stagger 80, offsets 0–320); the dots keep the default fill at
+    // offset 400. Same slots, same 1,000 ms total.
+    const shown = nested.steps[0].config as SequenceConfig;
+    expect(shown.mode).toBe("parallel");
+    expect(shown.stagger).toEqual({ gap: 80 });
+    expect(shown.steps.map((s) => s.target)).toEqual([
+      "#e60-config",
+      "#e60-compiler-labels",
+      "#e60-arrow",
+      "#e60-arrow-2",
+      "#e60-browser",
+    ]);
+    expect(
+      shown.steps.every(
+        (s) => (s.config as AnimationConfig).fill === "forwards",
+      ),
+    ).toBe(true);
+    expect(nested.steps[1].target).toBe("#e60-dots");
+    expect(nested.steps[1].at).toBe(400);
+    expect((nested.steps[1].config as AnimationConfig).fill).toBeUndefined();
+  });
+
   it("hero totals are computed, never declared", () => {
     expect(totalDuration(HERO_TIMELINE)).toBe(4490);
     expect(totalDuration(SCENE_A_TIMELINE)).toBe(17250);
@@ -626,13 +703,15 @@ describe("explainer player math", () => {
 
   it("degraded totals mirror the compiler's §12 rules", () => {
     // instant: every duration 0, delays survive — the closing badge
-    // delay (5,900 ms) is the only duration left, and it starts at
+    // delay (5,500 ms) is the only duration left, and it starts at
     // 52,000 (the chapter-5 `at`, since every earlier step is 0 ms),
-    // so the total is 57,900 ms.
-    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "instant")).toBe(57900);
+    // so the total is 57,500 ms.
+    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "instant")).toBe(57500);
     // auto: every duration capped at 200 ms, iterations forced to 1.
     // The float step (3,000 ms x 4) degrades to a single 200 ms pass.
-    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "auto")).toBe(58700);
+    // Chapter 5 is four 200 ms steps + the badge (200 ms + 5,500 ms
+    // delay) from 52,000, so the total is 58,500 ms.
+    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "auto")).toBe(58500);
     expect(degradedTotalDuration(EXPLAINER60_TIMELINE, null)).toBe(60000);
   });
 
@@ -746,6 +825,22 @@ describe("confusion matrix", () => {
     const before = animateCalls.length;
     (document.querySelector("#cm-restart") as HTMLButtonElement).click();
     expect(animateCalls.length).toBeGreaterThan(before);
+  });
+
+  it("at rest the starting frame is finished: grid + labels + caption 1 (#61)", () => {
+    mountCm();
+    // The first 12 animations in schedule order (3 grid draw-ins,
+    // 8 label fade-ups, caption 1's fade-up) are finished at build,
+    // so the stage shows the completed diagram and caption 1 before
+    // Play. The 13th (the TP cell pulse) is not.
+    expect(animateCalls).toHaveLength(26);
+    expect(
+      animateCalls
+        .slice(0, 12)
+        .every((c) => c.anim.calls.includes("finish")),
+    ).toBe(true);
+    expect(animateCalls[12].anim.calls).not.toContain("finish");
+    expect(animateCalls[12].target.id).toBe("cm-cell-tp");
   });
 });
 
@@ -879,6 +974,14 @@ describe("hero", () => {
     expect(imageCalls).toHaveLength(1);
     expect(imageCalls[0].options.duration).toBe(12000);
     expect(PRESET_NAMES.has("ken-burns")).toBe(true);
+    // The shown config lists the parallel ken-burns animation
+    // alongside the timeline (demo spec §3.1, #61) — the effect
+    // appears in the code the visitor reads.
+    const configText =
+      document.querySelector("#hero-config")?.textContent ?? "";
+    expect(configText).toContain("ken-burns");
+    expect(configText).toContain("#hero-image");
+    expect(configText).toContain("12000");
     warn.mockRestore();
   });
 });
@@ -920,6 +1023,20 @@ describe("player wiring", () => {
     const markers = document.querySelectorAll("#player-chapters button");
     expect(markers).toHaveLength(5);
     expect(document.querySelector("#player-time")?.textContent).toBe("0:00 / 1:00");
+  });
+
+  it("at rest the starting frame is finished: Config node + caption 1 (#61)", () => {
+    mountPlayer();
+    // The first 2 animations in schedule order are finished at build,
+    // so the stage shows the Config node and caption 1 before Play.
+    // The 3rd (the arrow draw-in) is not.
+    expect(
+      animateCalls
+        .slice(0, 2)
+        .every((c) => c.anim.calls.includes("finish")),
+    ).toBe(true);
+    expect(animateCalls[2].anim.calls).not.toContain("finish");
+    expect(animateCalls[2].target.id).toBe("e60-arrow");
   });
 
   it("seeking to a chapter finishes the prefix and plays the suffix", () => {

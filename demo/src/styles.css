@@ -118,13 +118,26 @@ header .size-badge { margin-left: calc(var(--dm-space) * 1); }
   padding: calc(var(--dm-space) * 2);
 }
 .featured-card pre { margin: 0 0 calc(var(--dm-space) * 2); }
-.hero-image-wrap, .hero-scene-image-wrap { margin: calc(var(--dm-space) * 2) 0 0; }
+/* The wraps clip (demo spec §3.1, #61): the ken-burns drift scales
+   the image to 1.15×, and without the clip the zoom spills past the
+   frame — measured at 360 px, it covered the top ~20 px of the
+   Replay button below for the second half of each drift. */
+.hero-image-wrap, .hero-scene-image-wrap { margin: calc(var(--dm-space) * 2) 0 0; overflow: hidden; border-radius: var(--dm-radius-card); }
 .hero-image-wrap img, .hero-scene-image-wrap img {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: var(--dm-radius-card);
 }
+.hero-image-wrap figcaption { padding-top: calc(var(--dm-space) * 1); font-size: 0.875rem; font-style: italic; color: var(--dm-ink-muted); }
+
+/* Grid blowout guard (demo spec §5.5, #61): grid items default to
+   min-width: auto, so an intrinsically-wide child (the 1200 px hero
+   image) forces its track wider and the page scrolls sideways at
+   360 px — measured scrollWidth 1226 at a 360 px viewport. min-width:
+   0 lets the track shrink to the container; the fluid children
+   (width: 100%) do the rest. */
+.hero-grid > *, .hero-scene > *, .playground-grid > *, .cm-frame > * { min-width: 0; }
 .scene-actions { margin-top: calc(var(--dm-space) * 3); }
 
 /* --- Config disclosure (demo spec §6.1) --------------------------------- */
@@ -377,6 +390,11 @@ html[data-motion="reduced"] [data-animin-wired] { animation: none !important; }
      hamburger; six short links fit by scrolling. */
   header nav { flex-wrap: nowrap; overflow-x: auto; }
   header .size-badge { display: none; }
+  /* The header row (wordmark + nav + two buttons) is wider than
+     360 px at the default padding/gap, and the last button sticks
+     out 8 px — the page's last horizontal overflow (#61). Tighter
+     padding and gap buy back 40 px; the nav still scrolls. */
+  header { padding: 0 calc(var(--dm-space) * 1.5); gap: calc(var(--dm-space) * 1); }
   header button { padding-left: calc(var(--dm-space) * 1.25); padding-right: calc(var(--dm-space) * 1.25); white-space: nowrap; }
   .hero-grid, .hero-scene, .playground-grid, .cm-frame { grid-template-columns: 1fr; }
   #deck-s2 { grid-template-columns: 1fr; }
