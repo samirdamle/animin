@@ -368,6 +368,24 @@ describe("preset timing defaults (§8.3–§8.5)", () => {
     expect(compile({ preset: "heartbeat" }, resolvePreset).timing.duration).toBe(700);
   });
 
+  it("ken-burns zoom endpoint is a scale param (default 1.15, #73)", () => {
+    // The demo runs it deeper (scale 1.3, demo spec §3.1); the library
+    // default stays the slow 12 s drift to 1.15.
+    const atDefault = compile({ preset: "ken-burns" }, resolvePreset);
+    expect(atDefault.keyframes[1]).toMatchObject({
+      transform: "translate(-8px, -6px) scale(1.15)",
+    });
+    expect(atDefault.timing.duration).toBe(12000);
+    const deeper = compile(
+      { preset: "ken-burns", scale: 1.3 },
+      resolvePreset,
+    );
+    expect(deeper.keyframes[1]).toMatchObject({
+      transform: "translate(-8px, -6px) scale(1.3)",
+    });
+    expect(deeper.timing.duration).toBe(12000);
+  });
+
   it("a config override always wins over a preset timing default", () => {
     expect(
       compile({ preset: "float", iterations: 1 }, resolvePreset).timing.iterations,

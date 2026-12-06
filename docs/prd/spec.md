@@ -333,7 +333,7 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | `float` | translate-y `0 → -10` (px), direction `alternate` | duration `3000`, easing `ease-in-out` |
 | `spin` | rotate `0 → 360` (deg) | duration `2000`, easing `linear` |
 | `marquee` | translate-x `0 → -50%` | duration `8000`, easing `linear`. **Author duplicates the content** so the -50% loop point is seamless (§17 Q11) |
-| `ken-burns` | scale `1 → 1.15`; translate `{0, 0} → {x: -8, y: -6}` (px), direction `alternate` | duration `12000`, easing `ease-in-out`. Image flagship |
+| `ken-burns` | scale `1 → "scale"` (param, default `1.15`); translate `{0, 0} → {x: -8, y: -6}` (px), direction `alternate` | duration `12000`, easing `ease-in-out`. Image flagship |
 
 ### 8.5 SVG
 
@@ -492,7 +492,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39883 | 13845 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39894 | 13847 | 2026-12-04 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |

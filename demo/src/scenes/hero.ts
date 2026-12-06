@@ -58,15 +58,19 @@ export const HERO_TIMELINE: TimelineJson = {
 };
 
 /** The ken-burns image is deliberately NOT a step (demo spec §3.1): a
- *  12 s serial step would delay the badge pulse 12 s. It runs as its
+ *  5 s serial step would delay the badge pulse 5 s. It runs as its
  *  own parallel load-triggered animation — and the hero's shown config
  *  lists it alongside the timeline as the parallel animation it is
  *  (spec §3.1), so the effect appears in the code the visitor reads.
  *  The `alternate` direction and infinite iterations are the preset's
- *  defaults (library §8.4) and are not spelled out. */
+ *  defaults (library §8.4) and are not spelled out. The demo runs it
+ *  faster and deeper than the preset default (5 s, scale 1.3 — #73:
+ *  the 12 s / 1.15 default is too slow and subtle to read as a zoom);
+ *  the preset default itself is unchanged. */
 export const HERO_IMAGE_CONFIG: AnimationConfig = {
   preset: "ken-burns",
-  duration: 12000,
+  duration: 5000,
+  scale: 1.3,
 };
 
 /** What the hero's "View config" block shows: the timeline plus the
@@ -76,7 +80,7 @@ export const HERO_SHOWN_CONFIG = {
   parallel: [{ target: "#hero-image", config: HERO_IMAGE_CONFIG }],
 };
 
-/** Scene A timeline (demo spec §4.1). Total computed 17,250 ms.
+/** Scene A timeline (demo spec §4.1). Total computed 10,250 ms.
  *  The trigger is a demo-wiring decision the spec leaves unspecified:
  *  the scene plays when scrolled into view (in-view, once), rather
  *  than on load — on load it would be below the fold and already over.
@@ -122,7 +126,7 @@ export const SCENE_A_TIMELINE: TimelineJson = {
     },
     {
       target: "#scene-hero .image",
-      config: { preset: "ken-burns", duration: 12000 },
+      config: { preset: "ken-burns", duration: 5000, scale: 1.3 },
     },
   ],
 };
