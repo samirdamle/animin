@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-13847%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-13899%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -111,9 +111,13 @@ rendered result — or read it as data in
 ### `sequence(steps, options?): Timeline`
 
 Serial or parallel composition, with stagger, offsets, and a trigger.
-`Timeline` has `play()`, `pause()`, `reverse()`, `cancel()`,
+`Timeline` has `play()`, `pause()`, `restart()`, `reverse()`, `cancel()`,
 `finish()`, `finished`, and `totalDuration` (computed from the config,
 Rule L):
+
+Play resumes from the pause point — finished steps stay finished, the
+in-flight step continues, later steps keep their schedule; `restart()`
+replays the whole timeline from the top (spec §9.2, #66).
 
 ```ts
 import { sequence } from "@samirdamle/animin";
@@ -246,7 +250,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39894 | 13847 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 40148 | 13899 | 2026-12-04 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |

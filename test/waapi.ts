@@ -48,6 +48,11 @@ export class FakeAnimation extends EventTarget {
 
   pause(): void {
     this.calls.push("pause");
+    // The platform flips a finished animation to "paused" on pause()
+    // (hold time = end time) — verified in real Chromium. The fake
+    // models that exactly: playState alone cannot tell a finished step
+    // from an in-flight one, which is why `Timeline.play()` checks
+    // currentTime against the step's end (#66).
     this.playState = "paused";
   }
 
@@ -67,6 +72,20 @@ export class FakeAnimation extends EventTarget {
   finish(): void {
     this.calls.push("finish");
     this.playState = "finished";
+    // The platform seeks to the end of the active interval on
+    // finish() (delay + duration × iterations). `Timeline.play()`
+    // keys its resume check off currentTime (#66), so the fake must
+    // model this — a finished step with currentTime 0 would look
+    // in-flight. Infinite iterations have no end; leave currentTime
+    // alone (no test finishes an infinite animation).
+    const it = this.options.iterations ?? 1;
+    if (it !== Infinity) {
+      const dur =
+        typeof this.options.duration === "number" ? this.options.duration : 0;
+      const delay =
+        typeof this.options.delay === "number" ? this.options.delay : 0;
+      this.currentTime = delay + dur * (typeof it === "number" ? it : 1);
+    }
     this._resolve(this);
     this.dispatchEvent(new Event("finish"));
   }

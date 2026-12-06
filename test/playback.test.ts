@@ -15,6 +15,7 @@ import {
   installWaapi,
   resetWaapi,
   uninstallWaapi,
+  type FakeAnimation,
 } from "./waapi";
 
 const fade600 = (extra?: Record<string, unknown>) => ({
@@ -471,5 +472,125 @@ describe("sequence()", () => {
     expect(animateCalls[0].anim.calls).toContain("cancel");
     expect(solo.playState).toBe("idle");
     expect(tl.animations[0].playState).toBe("running");
+  });
+});
+
+describe("Timeline.play() resumes; restart() replays (#66)", () => {
+  const callsOf = (a: Animation) => (a as unknown as FakeAnimation).calls;
+  const plays = (a: Animation) =>
+    callsOf(a).filter((c) => c === "play").length;
+
+  it("serial: pause mid-way, resume, finished steps do not replay", () => {
+    div("a");
+    const tl = sequence([
+      { target: "#a", config: fade600() },
+      { target: "#a", config: fade600() },
+      { target: "#a", config: fade600() },
+    ]);
+    tl.play();
+    // Step 1 finishes (finish() seeks currentTime to its end, as the
+    // platform does); step 2 is the in-flight step; step 3 has not
+    // started — its delay is still pending.
+    tl.animations[0].finish();
+    expect(tl.animations[0].currentTime).toBe(600);
+    tl.pause();
+    // Pause holds the finished step at its end and flips its
+    // playState to "paused" (platform rule) — only currentTime tells
+    // it apart from the in-flight step.
+    expect(tl.animations[0].currentTime).toBe(600);
+    expect(tl.animations[1].playState).toBe("paused");
+    tl.play();
+    // Finished step 1: no second play call, held at its end — it did
+    // not replay.
+    expect(plays(tl.animations[0])).toBe(1);
+    expect(tl.animations[0].currentTime).toBe(600);
+    expect(tl.animations[0].playState).toBe("paused");
+    // In-flight step 2 resumes; later step 3 keeps its schedule
+    // (delay intact, plays from its current position).
+    expect(plays(tl.animations[1])).toBe(2);
+    expect(tl.animations[1].playState).toBe("running");
+    expect(plays(tl.animations[2])).toBe(2);
+    expect(tl.animations[2].playState).toBe("running");
+    expect(animateCalls.map((c) => c.options.delay)).toEqual([0, 600, 1200]);
+  });
+
+  it("parallel: pause mid-way, resume, finished steps do not replay", () => {
+    div("a");
+    const tl = sequence(
+      [
+        { target: "#a", config: fade600() },
+        { target: "#a", config: fade600() },
+      ],
+      { mode: "parallel" },
+    );
+    tl.play();
+    tl.animations[0].finish();
+    tl.pause();
+    tl.play();
+    expect(plays(tl.animations[0])).toBe(1);
+    expect(tl.animations[0].currentTime).toBe(600);
+    expect(plays(tl.animations[1])).toBe(2);
+    expect(tl.animations[1].playState).toBe("running");
+  });
+
+  it("play() on a fully finished timeline is a no-op", () => {
+    div("a");
+    const tl = sequence([
+      { target: "#a", config: fade600() },
+      { target: "#a", config: fade600() },
+    ]);
+    tl.play();
+    tl.finish();
+    expect(tl.animations.every((a) => a.playState === "finished")).toBe(true);
+    tl.play();
+    expect(tl.animations.every((a) => plays(a) === 1)).toBe(true);
+    expect(tl.animations.every((a) => a.playState === "finished")).toBe(true);
+  });
+
+  it("restart() replays from the top, including finished steps", () => {
+    div("a");
+    const tl = sequence([
+      { target: "#a", config: fade600() },
+      { target: "#a", config: fade600() },
+    ]);
+    tl.play();
+    tl.animations[0].finish();
+    tl.pause();
+    tl.restart();
+    expect(plays(tl.animations[0])).toBe(2);
+    expect(tl.animations[0].currentTime).toBe(0);
+    expect(tl.animations[0].playState).toBe("running");
+    expect(plays(tl.animations[1])).toBe(2);
+    expect(tl.animations[1].currentTime).toBe(0);
+    expect(tl.animations[1].playState).toBe("running");
+  });
+
+  it("restart() on a fresh timeline replays the finished starting frame", () => {
+    // The demo pattern (#66): build paused, finish the opening as the
+    // resting state, then start from the top.
+    div("a");
+    const tl = sequence([
+      { target: "#a", config: fade600() },
+      { target: "#a", config: fade600() },
+    ]);
+    tl.animations[0].finish();
+    tl.restart();
+    expect(plays(tl.animations[0])).toBe(1);
+    expect(tl.animations[0].currentTime).toBe(0);
+    expect(tl.animations[0].playState).toBe("running");
+    expect(tl.animations[1].playState).toBe("running");
+  });
+
+  it("play() after cancel() still starts the timeline (idle is not finished)", () => {
+    div("a");
+    const tl = sequence([
+      { target: "#a", config: fade600() },
+      { target: "#a", config: fade600() },
+    ]);
+    tl.play();
+    tl.cancel();
+    expect(tl.animations.every((a) => a.playState === "idle")).toBe(true);
+    tl.play();
+    expect(tl.animations.every((a) => a.playState === "running")).toBe(true);
   });
 });
