@@ -73,9 +73,24 @@ export function sampleHtml(name) {
   return '<div class="sample-square"></div>';
 }
 
+/** The config a card shows and runs: `{ preset, ...defaults }`, with
+ *  demo-side overrides applied last (demo spec §3.2, #73). The
+ *  overrides live here, in the gallery — never in `presets.json`:
+ *  the library's ken-burns default stays the slow 12 s / 1.15 drift,
+ *  the demo card starts faster and deeper so the zoom reads. */
+export const CARD_OVERRIDES = {
+  "ken-burns": { duration: 5000, scale: 1.3 },
+};
+
+/** A record's defaults with the demo overrides applied (same merge
+ *  as `cardConfig`, for the controls that read defaults directly). */
+export function effectiveDefaults(record) {
+  return { ...(record.defaults ?? {}), ...(CARD_OVERRIDES[record.name] ?? {}) };
+}
+
 /** The config a card shows and runs: `{ preset, ...defaults }`. */
 export function cardConfig(record) {
-  return { preset: record.name, ...(record.defaults ?? {}) };
+  return { preset: record.name, ...effectiveDefaults(record) };
 }
 
 /**
@@ -107,9 +122,11 @@ export function usesDistance(record) {
 }
 
 /** Duration slider max (demo spec §6.1): 2000 ms floor, so duration
- *  1500 is settable on a 600 ms preset; never below the default. */
+ *  1500 is settable on a 600 ms preset; never below the card's
+ *  starting duration — which is the effective default (§3.2, #73),
+ *  so the ken-burns slider tops out at 5000, not the preset's 12000. */
 export function durationMax(record) {
-  const d = record.defaults?.duration;
+  const d = effectiveDefaults(record).duration;
   if (typeof d !== "number" || !Number.isFinite(d) || d <= 0) {
     throw new Error(
       `renderGallery: preset ${record.name} is missing a numeric duration default`,
@@ -294,7 +311,7 @@ export function renderSlider(record, key, { min, max, step, value, disabled, lab
  *  mode and direction push-button groups. Rendered from the same record
  *  as the card, so the controls exist from first paint, like Play. */
 export function renderControls(record) {
-  const defaults = record.defaults ?? {};
+  const defaults = effectiveDefaults(record);
   const easing = defaults.easing ?? "smooth";
   const easingButtons = EASING_BUTTONS.map(
     (name) =>

@@ -59,7 +59,7 @@ export const PRESET_META: Record<string, PresetMeta> = {
   float: [null, 3000, {}],
   spin: [null, 2000, {}],
   marquee: [null, 8000, {}],
-  "ken-burns": [null, 12000, {}],
+  "ken-burns": [null, 12000, { scale: "pos" }],
   // SVG
   "draw-in": ["in", 1200, {}],
   // Assemble is a sequence over the target's children (spec §8.5, §11):

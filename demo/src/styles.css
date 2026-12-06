@@ -119,13 +119,21 @@ header .size-badge { margin-left: calc(var(--dm-space) * 1); }
 }
 .featured-card pre { margin: 0 0 calc(var(--dm-space) * 2); }
 /* The wraps clip (demo spec §3.1, #61): the ken-burns drift scales
-   the image to 1.15×, and without the clip the zoom spills past the
+   the image to 1.3×, and without the clip the zoom spills past the
    frame — measured at 360 px, it covered the top ~20 px of the
    Replay button below for the second half of each drift. */
 .hero-image-wrap, .hero-scene-image-wrap { margin: calc(var(--dm-space) * 2) 0 0; overflow: hidden; border-radius: var(--dm-radius-card); }
+/* Square ken-burns images (demo spec §3.1, #73) — and `height: auto`
+   is load-bearing, not cosmetic: the <img> tags carry height="675"
+   / height="540" attributes, and a definite height from the attribute
+   makes `aspect-ratio` a no-op, so the images rendered 675 / 540 px
+   tall on every viewport — a 728 px hero panel at 360 px. With
+   `height: auto` the aspect ratio governs, and 1/1 crops the
+   landscape photo to a square that shrinks with the column. */
 .hero-image-wrap img, .hero-scene-image-wrap img {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: auto;
+  aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: var(--dm-radius-card);
 }
@@ -254,9 +262,21 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .cm-caption-wrap p { position: absolute; inset: 0; margin: 0; font-size: 1.125rem; }
 
 /* Story (Scene D, demo spec §4.4) */
-.story-frame { display: grid; gap: calc(var(--dm-space) * 4); }
+.story-frame { display: grid; gap: calc(var(--dm-space) * 4); overflow: hidden; }
 .story-chapter { margin: 0; background: var(--dm-code-bg); border-radius: var(--dm-radius-card); overflow: hidden; }
-.story-chapter img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+/* Square, like the hero/scene images (#73): same height-attribute
+   trap — without `height: auto` the 675 px attribute wins over the
+   aspect ratio and each chapter image renders 675 px tall on mobile.
+   The ken-burns animation is wired onto the <img> itself, not the
+   <figure> (#73): the chapter card clips it (`overflow: hidden` on
+   .story-chapter above), so the 1.3× drift is cut at the card's border
+   box and the caption never scales. Wired onto the figure, the whole
+   card drifted and at the 1.3× peak its visual box spilled 15 px over
+   the chapter title below (measured at 360 px, peak overlap
+   4,614 px²) — the 32 px grid gap absorbed the 1.15× spill but not
+   the 1.3× one. The frame clips too (overflow: hidden above), which
+   holds the drift inside the column. */
+.story-chapter img { width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
 .story-chapter figcaption { padding: calc(var(--dm-space) * 2); font-style: italic; color: var(--dm-ink-muted); }
 .story-frame > h3 { font-size: 1.5rem; margin: 0; }
 
