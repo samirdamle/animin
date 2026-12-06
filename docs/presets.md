@@ -1098,7 +1098,8 @@ Config (as the demo gallery card runs it):
   "duration": 12000,
   "easing": "ease-in-out",
   "direction": "alternate",
-  "iterations": "infinite"
+  "iterations": "infinite",
+  "scale": 1.15
 }
 ```
 

@@ -30,12 +30,12 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 
 **Exact copy (locked).**
 
-- Eyebrow: `Animin — v0.1`
-- Headline (three lines, staggered): `Every animation.` / `Fifteen kilobytes.`
-- Subcopy: `Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.`
+- Eyebrow (below the title, #77): `V0.1.0` — just the version number, injected at build time from `package.json` (`V{{ANIMIN_VERSION}}` in the source; never hardcoded, §7.3).
+- Headline (two lines, staggered): `Animin` / `Mighty Tiny Animation Library` — five `.word` spans, so the stagger runs over five words.
+- Subcopy: `Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 25 presets.`
 - Primary CTA: `See it move` (anchor to #gallery). Secondary CTA: `npm i @samirdamle/animin` (copies the install command, §6.4).
 - Featured card: a code sample (`import { animin } from "@samirdamle/animin"` + one `fade-up` call) above the size badge. The badge reads the measured core size, injected at build time (§7.3) — never a hardcoded number.
-- Image panel: a single image with a slow `ken-burns` drift (12 s, `alternate`). The image is the story-scene lead image (§4.4), reused so the page pays for one hero image, not two. The panel carries a visible label naming the effect and its config (see the ken-burns paragraph below) — an unlabelled drifting photo reads as a static picture, and the label is what makes the treatment legible.
+- Image panel: a single square image with a fast `ken-burns` drift (5 s, `alternate`, scale 1.3). The image is the story-scene lead image (§4.4), reused so the page pays for one hero image, not two. The panel carries a visible label naming the effect and its config (see the ken-burns paragraph below) — an unlabelled drifting photo reads as a static picture, and the label is what makes the treatment legible.
 
 **What it demonstrates.** Staggered entrances (`fade-up`, stagger gap 80, `from: "first"`), hero composition, image treatment (`ken-burns`), restraint (the badge pulses once — `pulse`, iterations 1 — and then stops; nothing loops on the hero).
 
@@ -45,13 +45,14 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 
 ```json
 { "mode": "serial", "steps": [
-  { "target": "#hero-eyebrow", "config": { "preset": "fade", "duration": 500 } },
   { "config": { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
     { "target": "#hero-headline .word:nth-of-type(1)", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#hero-headline .word:nth-of-type(2)", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#hero-headline .word:nth-of-type(3)", "config": { "preset": "fade-up", "duration": 600 } },
-    { "target": "#hero-headline .word:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 600 } }
+    { "target": "#hero-headline .word:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#hero-headline .word:nth-of-type(5)", "config": { "preset": "fade-up", "duration": 600 } }
   ] } },
+  { "target": "#hero-eyebrow", "config": { "preset": "fade", "duration": 500 } },
   { "target": "#hero-subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 100 } },
   { "target": "#hero-ctas", "config": { "preset": "fade-up", "duration": 600, "delay": 150 } },
   { "target": "#hero-card", "config": { "preset": "zoom-in", "duration": 600, "delay": 200 } },
@@ -59,15 +60,15 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 ]}
 ```
 
-Total duration is computed (§3.3 Rule L), never declared. Headline words are separate `<span class="word">` elements so the stagger has targets. The staggered words are a nested parallel sequence — one step per word, with the stagger on the nested sequence (library §3.3): stagger is sequence-level, never a step-config field, so a step config carrying `stagger` would fail validation. **The ken-burns image is deliberately NOT a step in this sequence:** it runs as its own load-triggered animation (`{ "preset": "ken-burns", "duration": 12000 }` on `#hero-image`, started by its own `animin()` call, not by the sequence). A 12 s step inside a serial sequence would hold up every step after it — the badge pulse would not fire until the drift finished. The image drifts in parallel with the sequence from page load.
+Total duration is computed (§3.3 Rule L), never declared. Headline words are separate `<span class="word">` elements so the stagger has targets. The staggered words are a nested parallel sequence — one step per word, with the stagger on the nested sequence (library §3.3): stagger is sequence-level, never a step-config field, so a step config carrying `stagger` would fail validation. **The ken-burns image is deliberately NOT a step in this sequence:** it runs as its own load-triggered animation (`{ "preset": "ken-burns", "duration": 5000, "scale": 1.3 }` on `#hero-image`, started by its own `animin()` call, not by the sequence). A 5 s step inside a serial sequence would hold up every step after it — the badge pulse would not fire until the drift finished. The image drifts in parallel with the sequence from page load. **The demo override (#73):** the preset default is the slow 12 s drift at scale 1.15 (library §8.4) — the demo runs it at 5 s and scale 1.3 so the zoom reads in the first seconds instead of drifting almost imperceptibly (15% over 12 s is ~1.25% per second; measured on the gallery card, the 64 px sample grew 0.11–1.24 px per second). The preset default is unchanged; only the demo's configs override it. **Square (#73):** the image is square (`aspect-ratio: 1 / 1`, `object-fit: cover`) — and `height: auto` is load-bearing, not cosmetic: the `<img>` tags carry `height="675"` attributes, and a definite height from the attribute makes `aspect-ratio` a no-op, so the images rendered 675 px tall on every viewport (a 728 px hero panel at 360 px). With `height: auto` the aspect ratio governs and the square shrinks with the column (312 px at 360 px).
 
-**Labelling (added #61).** The image panel carries a visible `<figcaption>`: `ken-burns — a slow zoom and pan · 12 s, alternate, looping`, and the hero's shown config lists the parallel animation alongside the timeline (`{ "target": "#hero-image", "config": { "preset": "ken-burns", "duration": 12000 } }` — the `alternate` direction and infinite iterations are the preset's defaults, library §8.4). The label and the listing are the same fact in two places: the effect is named where it is seen and where its config is read. The story chapter images (§4.4) carry no such label — their figcaptions are the narrative, and the drift there is ambient, not the demonstration. **Clipping.** The image wrapper clips (`overflow: hidden`): the drift scales the image to 1.15×, and without the clip the zoom spills past the frame — measured at 360 px, it covered the top ~20 px of the Replay button below for the second half of each drift (peak overlap ≈ 1,800 px²). The same clip applies to every animated image wrapper (`.hero-scene-image-wrap`; `.story-chapter` already clips).
+**Labelling (added #61).** The image panel carries a visible `<figcaption>`: `ken-burns — a fast zoom and pan · 5 s, alternate, looping`, and the hero's shown config lists the parallel animation alongside the timeline (`{ "target": "#hero-image", "config": { "preset": "ken-burns", "duration": 5000, "scale": 1.3 } }` — the `alternate` direction and infinite iterations are the preset's defaults, library §8.4). The label and the listing are the same fact in two places: the effect is named where it is seen and where its config is read. The story chapter images (§4.4) carry no such label — their figcaptions are the narrative, and the drift there is ambient, not the demonstration. **Clipping.** The image wrapper clips (`overflow: hidden`): the drift scales the image to 1.3×, and without the clip the zoom spills past the frame — measured at 360 px, it covered the top ~20 px of the Replay button below for the second half of each drift (peak overlap ≈ 1,800 px²). The same clip applies to every animated image wrapper (`.hero-scene-image-wrap`; `.story-chapter` already clips). **Story chapters clip at the card (#73):** the `ken-burns` attributes sit on each chapter `<img>`, not the `<figure>` — the chapter card (`.story-chapter`, `overflow: hidden`) clips the 1.3× drift at the card's border box, so the image zooms inside its card and the caption never scales. Wired onto the figure, the whole card drifted and at the 1.3× peak its visual box spilled 15 px over the chapter title below (measured at 360 px in Chromium, peak overlap 4,614 px² — the 32 px grid gap absorbed the 1.15× spill but not the 1.3× one; screenshot-verified: the card's background struck through the "Morning — the city wakes" heading). `.story-frame` carries `overflow: hidden` as well, which holds the drift inside the column.
 
 ### 3.2 Act 2 — Preset gallery
 
 **What the visitor sees.** All 25 presets (§8 of the library spec) on 21 cards in a grid (#68): the four fade directions share one Directional fade card (Direction switches the preset) and wipe-in/out share one Wipe card (Direction sets the wipe edge; Mode flips in/out). Slide-out carries a Direction group of its own (Left/Right — its registry edge map has no up/down travel). The catalogue is unchanged — 25 presets, grouped in the gallery only. Each card: preset name + family, a live sample element, a control panel (four sliders + easing, mode and direction push buttons, §6.1), a "Play" button, the config as JSON in a `<pre>`, and a copy button.
 
-**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec), each usable in both directions (library §3.1 Rule M — the Enter/Exit buttons replay the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
+**What it demonstrates.** The complete v0.1 catalogue, each preset at its defaults (§8 of the library spec) — except the Ken Burns card, which starts at the demo override (`duration: 5000, scale: 1.3`, §3.1, #73) so the zoom reads — each usable in both directions (library §3.1 Rule M — the Enter/Exit buttons replay the same preset with `mode` flipped, which is itself the demonstration that direction is a parameter, not a name).
 
 **What the visitor can do.** Play any preset; tune its parameters on the card's sliders and push buttons and watch the shown config update live, then Play to see the new values run; flip enter/exit and replay; switch a grouped card's direction and replay; copy the config; trigger one card without disturbing any other (each card owns its animation instance; replay cancels per the `interrupt: "cancel"` default).
 
@@ -151,7 +152,7 @@ Each scene is a buildable unit: layout, real copy, the exact timeline config (li
     { "target": "#scene-hero .card .row:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 500 } }
   ] } },
   { "target": "#scene-hero .badge", "config": { "preset": "pulse", "duration": 500, "iterations": 1, "delay": 300 } },
-  { "target": "#scene-hero .image", "config": { "preset": "ken-burns", "duration": 12000 } }
+  { "target": "#scene-hero .image", "config": { "preset": "ken-burns", "duration": 5000, "scale": 1.3 } }
 ]}
 ```
 
@@ -255,7 +256,7 @@ Captions cross-fade: each caption's `fade-up` is preceded by the previous captio
 
 ### 4.4 Scene D — Story: "tell it in pictures"
 
-**Layout.** Three chapters, full-width within the page (max width 960 px). Each chapter: a full-bleed image (16:9, `ken-burns` drift), a chapter title wiping in, a caption fading up on scroll (in-view trigger, threshold 0.2, `once: true`).
+**Layout.** Three chapters, full-width within the page (max width 960 px). Each chapter: a full-bleed square image (1:1, `ken-burns` drift), a chapter title wiping in, a caption fading up on scroll (in-view trigger, threshold 0.2, `once: true`).
 
 **Exact copy (locked).** A journey narrative — a day in a city:
 
@@ -263,18 +264,21 @@ Captions cross-fade: each caption's `fade-up` is preceded by the previous captio
 - Chapter 2 — title `Midday — the work` · caption `By noon the city is all motion: hands, wheels, windows, weather.`
 - Chapter 3 — title `Evening — the return` · caption `The light goes gold, the streets slow down, and the day files itself away.`
 
-**Images [Proposal].** `picsum.photos` with fixed IDs (deterministic URLs, free to use, no generation cost, no licensing): chapter 1 `https://picsum.photos/id/1015/1200/675`, chapter 2 `https://picsum.photos/id/1016/1200/675`, chapter 3 `https://picsum.photos/id/1018/1200/675`. The builder must verify each URL returns 200 and swaps the ID if any 404s — the IDs are a proposal, not a guarantee. Images load lazily (`loading="lazy"`, excluded from the first-load budget, §10.2); if an image fails to load, the chapter still renders on a coloured panel and the `ken-burns` treatment applies to the panel — a missing photo never breaks the scene.
+**Images [Proposal].** `picsum.photos` with fixed IDs (deterministic URLs, free to use, no generation cost, no licensing): chapter 1 `https://picsum.photos/id/1015/1200/675`, chapter 2 `https://picsum.photos/id/1016/1200/675`, chapter 3 `https://picsum.photos/id/1018/1200/675`. The builder must verify each URL returns 200 and swaps the ID if any 404s — the IDs are a proposal, not a guarantee. Images load lazily (`loading="lazy"`, excluded from the first-load budget, §10.2); if an image fails to load, the chapter still renders on a coloured panel and the `ken-burns` treatment still applies to the image element — a missing photo never breaks the scene.
 
 **Timeline per chapter (attribute surface — declarative markup, not JS):**
 
 ```html
-<figure data-animin="ken-burns" data-animin-duration="12000"
-        data-animin-trigger="in-view" data-animin-once="true">
-  <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn" loading="lazy">
+<figure>
+  <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn" loading="lazy"
+       data-animin="ken-burns" data-animin-duration="5000" data-animin-scale="1.3"
+       data-animin-trigger="in-view" data-animin-once="true">
   <figcaption data-animin="fade-up" data-animin-trigger="in-view">…</figcaption>
 </figure>
 <h3 data-animin="wipe-in" data-animin-trigger="in-view">Morning — the city wakes</h3>
 ```
+
+The `ken-burns` attributes sit on the `<img>`, not the `<figure>` (#73): the chapter card (`.story-chapter`, `overflow: hidden`) clips the 1.3× drift at the card's border box, so the image zooms inside its card and the caption never scales. Wired onto the figure, the whole card drifted — image and caption — and at the 1.3× peak its visual box spilled 15 px over the chapter title below (measured at 360 px in Chromium, peak overlap 4,614 px²; the 32 px grid gap absorbed the 1.15× spill but not the 1.3× one). `.story-frame` carries `overflow: hidden` as well, which holds the drift inside the column.
 
 **Depends on:** library steps 2–10 (schema through attribute surfaces) — this scene is the attribute-surface showcase: its motion is declared in markup, and `animin.scan()` wires it.
 
@@ -290,7 +294,7 @@ Captions cross-fade: each caption's `fade-up` is preceded by the previous captio
 | 2 | The compiler | 10–25 s | `The compiler turns that config into native animation work — keyframes, variables, timing.` | `draw-in` on the arrow path; the assemble expansion on the compiler labels (three `<text>` children, `fade-up` 600 ms, staggered 80 ms) |
 | 3 | The browser moves | 25–40 s | `Then it steps aside. CSS and the Web Animations API do the moving — no ticker, no per-frame JS.` | The Browser node `zoom-in`; a sample element loops `float` |
 | 4 | The diagram builds | 40–52 s | `The same engine draws diagrams, assembles groups, and staggers a hundred targets.` | the assemble expansion over the diagram's six children (`fade-up` 600 ms, staggered 80 ms); `fade-up` captions |
-| 5 | The payoff | 52–60 s | `One tiny core. Every animation. Fifteen kilobytes.` | Caption 5 fades out before the payoff fades up (the payoff replaces it — same words, larger type — so the two must never share the stage); headline `fade-up`; size badge `pulse` once |
+| 5 | The payoff | 52–60 s | `One tiny core. Mighty Tiny Animation Library.` | Caption 5 fades out before the payoff fades up (the payoff replaces it — same words, larger type — so the two must never share the stage); headline `fade-up`; size badge `pulse` once |
 
 **Timeline (serial, `at` offsets pin chapters; total computed = 60,000 ms):** chapter steps use `at` (0, 10000, 25000, 40000, 52000) with durations that sum to the chapter lengths above; every step is an `AnimationConfig` or nested `SequenceConfig` per library §3.3. The player seeks by chapter (§6.3). Captions are the voiceover stand-in in v0.1 (§2); a real voiceover track is a later addition (§11 Q7), not a v0.1 promise.
 
@@ -391,7 +395,7 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 - Cards are independent: playing one never cancels another (each card owns its instance; there is no shared timeline across cards).
 - **Per-card controls (#60).** One control panel per card, rendered server-side from the same `presets.json` record as the card (so the controls exist from first paint, like Play). Control inventory, locked:
   - **Sliders** (native `<input type="range">`, each with a visible value readout): duration, distance, stagger gap, delay.
-    - Duration: 100–`max(2000, default)` ms, step 50, starting at the preset's default duration (600 / 400 / 500 / 700 / 1200 / 2000 / 3000 / 8000 / 12000). The 2000 ms floor is what makes the issue's example reachable — duration 1500 on a 600 ms preset must be settable.
+    - Duration: 100–`max(2000, default)` ms, step 50, starting at the preset's default duration (600 / 400 / 500 / 700 / 1200 / 2000 / 3000 / 8000 / 12000) — except the Ken Burns card, which starts at the demo override (5000 ms, scale 1.3 — §3.1, #73) and whose slider tops out at 5000. The 2000 ms floor is what makes the issue's example reachable — duration 1500 on a 600 ms preset must be settable.
     - Distance: 0–96 px, step 4, starting at the preset's default distance (24). Applies only where the preset's effects reference `distance` (fade-up/down/left/right, rise-out — computed from the record's effects at render time); otherwise disabled, value readout "—".
     - Stagger gap: 0–400 ms, step 10, starting at the preset's default gap (80). Applies only to `assemble` (the only preset whose defaults carry `gap`); otherwise disabled, value readout "—".
     - Delay: 0–2000 ms, step 50, starting at 0. Delay is a universal config field; it applies to every preset. At 0 the `delay` key is absent from the shown config; above 0 it is present.

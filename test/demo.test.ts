@@ -24,7 +24,10 @@ import { parseAttributes } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
 import {
   DIRECTIONS,
+  cardConfig,
   cardRecords,
+  durationMax,
+  effectiveDefaults,
   EASING_BUTTONS,
   groupCardFor,
   renderGallery,
@@ -156,12 +159,15 @@ describe("gallery generation", () => {
       const config = cardShownConfig(card) as Record<string, unknown> | null;
       expect(config).not.toBeNull();
       expect(config?.preset).toBe(record.name);
-      for (const [key, value] of Object.entries(record.defaults)) {
+      // The effective defaults (§3.2, #73): the Ken Burns card starts
+      // at the demo override (5000 ms, scale 1.3), not the preset
+      // default — the rendered card is compared against those.
+      for (const [key, value] of Object.entries(effectiveDefaults(record))) {
         expect(config?.[key]).toEqual(value);
       }
       // At-rest identity (§6.1): the shown config is exactly
-      // `{ preset, ...defaults }` — no extra keys at rest.
-      expect(config).toEqual({ preset: record.name, ...record.defaults });
+      // `{ preset, ...effectiveDefaults }` — no extra keys at rest.
+      expect(config).toEqual({ preset: record.name, ...effectiveDefaults(record) });
       // Mode group: present on every card, live only where `mode` has
       // an effect (direction-neutral presets ignore it at compile time).
       // Buttons read Enter / Exit (#68); the config value they flip is
@@ -215,6 +221,7 @@ describe("gallery generation", () => {
           `[data-control="${key}"]`,
         ) as HTMLInputElement;
       const duration = byKey("duration");
+      const startDuration = effectiveDefaults(record).duration as number;
       expect([
         duration.min,
         duration.max,
@@ -223,14 +230,14 @@ describe("gallery generation", () => {
         duration.disabled,
       ]).toEqual([
         "100",
-        String(Math.max(2000, Number(record.defaults.duration))),
+        String(Math.max(2000, startDuration)),
         "50",
-        String(record.defaults.duration),
+        String(startDuration),
         false,
       ]);
       expect(
         card.querySelector('[data-value="duration"]')?.textContent,
-      ).toBe(`${record.defaults.duration} ms`);
+      ).toBe(`${startDuration} ms`);
       const distance = byKey("distance");
       expect([distance.min, distance.max, distance.step]).toEqual([
         "0",
@@ -960,8 +967,8 @@ describe("scene timelines", () => {
   });
 
   it("hero totals are computed, never declared", () => {
-    expect(totalDuration(HERO_TIMELINE)).toBe(4490);
-    expect(totalDuration(SCENE_A_TIMELINE)).toBe(17250);
+    expect(totalDuration(HERO_TIMELINE)).toBe(4570);
+    expect(totalDuration(SCENE_A_TIMELINE)).toBe(10250);
     // 10,200, not 9,640: the labels step is the assemble expansion
     // (7 × 80 + 600 = 1,160 ms); totalDuration() counts a bare assemble
     // step as 600 ms because it cannot see the children.
@@ -1141,19 +1148,23 @@ describe("confusion matrix", () => {
 describe("story attribute equivalence", () => {
   it("attribute markup and the same config as JSON compile identically", () => {
     document.body.innerHTML = `
-      <figure data-animin="ken-burns" data-animin-duration="12000"
-              data-animin-trigger="in-view" data-animin-once="true">
-        <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn">
+      <figure>
+        <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn"
+             data-animin="ken-burns" data-animin-duration="5000" data-animin-scale="1.3"
+             data-animin-trigger="in-view" data-animin-once="true">
         <figcaption data-animin="fade-up" data-animin-trigger="in-view">cap</figcaption>
       </figure>`;
-    const figure = document.querySelector("figure") as HTMLElement;
-    const parsed = parseAttributes(figure);
+    // The ken-burns sits on the <img>, not the <figure> (#73): the
+    // chapter card clips the drift, so the caption never scales.
+    const img = document.querySelector("img") as HTMLElement;
+    const parsed = parseAttributes(img);
     expect(parsed.errors).toEqual([]);
     const fromAttrs = compile(parsed.config, resolvePreset);
     const fromJson = compile(
       {
         preset: "ken-burns",
-        duration: 12000,
+        duration: 5000,
+        scale: 1.3,
         trigger: { type: "in-view", once: true },
       },
       resolvePreset,
@@ -1166,9 +1177,10 @@ describe("story attribute equivalence", () => {
   it("Replay unwires and re-scans the story scope", () => {
     document.body.innerHTML = `
       <div id="story">
-        <figure data-animin="ken-burns" data-animin-duration="12000"
-                data-animin-trigger="in-view" data-animin-once="true">
-          <img src="https://picsum.photos/id/1015/1200/675" alt="x">
+        <figure>
+          <img src="https://picsum.photos/id/1015/1200/675" alt="x"
+               data-animin="ken-burns" data-animin-duration="5000" data-animin-scale="1.3"
+               data-animin-trigger="in-view" data-animin-once="true">
         </figure>
       </div>
       <button type="button" id="story-replay">Replay</button>
@@ -1179,10 +1191,10 @@ describe("story attribute equivalence", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     wireStory();
-    const figure = document.querySelector("figure") as HTMLElement;
-    figure.setAttribute("data-animin-wired", "");
+    const img = document.querySelector("img") as HTMLElement;
+    img.setAttribute("data-animin-wired", "");
     (document.querySelector("#story-replay") as HTMLButtonElement).click();
-    expect(figure.hasAttribute("data-animin-wired")).toBe(true);
+    expect(img.hasAttribute("data-animin-wired")).toBe(true);
     warn.mockRestore();
   });
 });
@@ -1240,8 +1252,8 @@ describe("ui scene", () => {
 describe("hero", () => {
   it("plays on load: eyebrow, words, and the parallel ken-burns", () => {
     document.body.innerHTML = `
-      <p id="hero-eyebrow">Animin — v0.1.0</p>
-      <h1 id="hero-headline"><span class="word">Every</span> <span class="word">animation.</span><br><span class="word">Fifteen</span> <span class="word">kilobytes.</span></h1>
+      <h1 id="hero-headline"><span class="word">Animin</span><br><span class="word">Mighty</span> <span class="word">Tiny</span> <span class="word">Animation</span> <span class="word">Library</span></h1>
+      <p id="hero-eyebrow">V0.1.0</p>
       <p id="hero-subcopy">sub</p><p id="hero-ctas">ctas</p>
       <div id="hero-card"><span id="hero-badge">core</span></div>
       <img id="hero-image" src="https://picsum.photos/id/1015/1200/675" alt="x">
@@ -1264,7 +1276,12 @@ describe("hero", () => {
       (c) => c.target === document.querySelector("#hero-image"),
     );
     expect(imageCalls).toHaveLength(1);
-    expect(imageCalls[0].options.duration).toBe(12000);
+    expect(imageCalls[0].options.duration).toBe(5000);
+    // The demo override (#73): the keyframes zoom to 1.3, not the
+    // preset default 1.15 — the code the visitor reads says so.
+    expect(imageCalls[0].keyframes[1]).toMatchObject({
+      transform: "translate(-8px, -6px) scale(1.3)",
+    });
     expect(PRESET_NAMES.has("ken-burns")).toBe(true);
     // The shown config lists the parallel ken-burns animation
     // alongside the timeline (demo spec §3.1, #61) — the effect
@@ -1273,7 +1290,18 @@ describe("hero", () => {
       document.querySelector("#hero-config")?.textContent ?? "";
     expect(configText).toContain("ken-burns");
     expect(configText).toContain("#hero-image");
-    expect(configText).toContain("12000");
+    expect(configText).toContain("5000");
+    expect(configText).toContain("1.3");
+    // The entrance follows the visual order (#77): the headline
+    // staggers in first, then the eyebrow below it — in the DOM and
+    // in the shown config alike.
+    const inOrder = [
+      ...document.querySelectorAll("#hero-headline, #hero-eyebrow"),
+    ].map((el) => el.id);
+    expect(inOrder).toEqual(["hero-headline", "hero-eyebrow"]);
+    expect(configText.indexOf("#hero-headline")).toBeLessThan(
+      configText.indexOf("#hero-eyebrow"),
+    );
     warn.mockRestore();
   });
 });
@@ -1385,5 +1413,107 @@ describe("title face (issue #62)", () => {
   it("the demo spec names Bricolage, never Fraunces", () => {
     expect(spec).toContain("Bricolage Grotesque");
     expect(spec).not.toContain("Fraunces");
+  });
+});
+
+describe("ken-burns demo (issue #73)", () => {
+  const html = readFileSync(join(process.cwd(), "demo", "index.html"), "utf8");
+  const css = readFileSync(
+    join(process.cwd(), "demo", "src", "styles.css"),
+    "utf8",
+  );
+  const demoSpec = readFileSync(
+    join(process.cwd(), "docs", "demo", "spec.md"),
+    "utf8",
+  );
+  const libSpec = readFileSync(
+    join(process.cwd(), "docs", "prd", "spec.md"),
+    "utf8",
+  );
+
+  it("the preset default is unchanged: 12 s, scale 1.15", () => {
+    const compiled = compile({ preset: "ken-burns" }, resolvePreset);
+    expect(compiled.timing.duration).toBe(12000);
+    expect(compiled.keyframes[1]).toMatchObject({
+      transform: "translate(-8px, -6px) scale(1.15)",
+    });
+    const kb = PRESETS.find((p) => p.name === "ken-burns");
+    expect(kb?.defaults).toMatchObject({ duration: 12000, scale: 1.15 });
+  });
+
+  it("the scale param overrides: scale 1.3 compiles to scale(1.3)", () => {
+    const compiled = compile(
+      { preset: "ken-burns", duration: 5000, scale: 1.3 },
+      resolvePreset,
+    );
+    expect(compiled.timing.duration).toBe(5000);
+    expect(compiled.keyframes[1]).toMatchObject({
+      transform: "translate(-8px, -6px) scale(1.3)",
+    });
+  });
+
+  it("ken-burns images are square with height auto — the 675 px attribute must not win", () => {
+    // Root cause (#73): the <img> height="675" attribute is a definite
+    // height, so aspect-ratio is a no-op and the image renders 675 px
+    // tall on every viewport. `height: auto` lets the ratio govern.
+    const heroRule =
+      /\.hero-image-wrap img, \.hero-scene-image-wrap img \{[^}]+\}/.exec(
+        css,
+      )?.[0] ?? "";
+    expect(heroRule).toContain("aspect-ratio: 1 / 1;");
+    expect(heroRule).toContain("height: auto;");
+    expect(heroRule).not.toContain("16 / 9");
+    const storyRule = /\.story-chapter img \{[^}]+\}/.exec(css)?.[0] ?? "";
+    expect(storyRule).toContain("aspect-ratio: 1 / 1;");
+    expect(storyRule).toContain("height: auto;");
+    expect(storyRule).not.toContain("16 / 9");
+  });
+
+  it("the ken-burns runs on the chapter image, clipped by its card — never over the title below", () => {
+    // First wiring had the animation on the <figure> itself (#73):
+    // at the 1.3× peak the whole card drifted 15 px over the chapter
+    // title below (4,614 px² at 360 px — the 32 px grid gap absorbed
+    // the 1.15× spill but not the 1.3× one). On the <img>, the card's
+    // own overflow clips the drift at the card's border box, so the
+    // caption never scales and nothing paints past the card.
+    const chapterRule = /\.story-chapter \{[^}]+\}/.exec(css)?.[0] ?? "";
+    expect(chapterRule).toContain("overflow: hidden;");
+    const frameRule = /\.story-frame \{[^}]+\}/.exec(css)?.[0] ?? "";
+    expect(frameRule).toContain("overflow: hidden;");
+    const imgs = html.match(/<img[^>]*data-animin="ken-burns"[^>]*>/g) ?? [];
+    expect(imgs).toHaveLength(3);
+    expect(html).not.toMatch(/<figure[^>]*data-animin="ken-burns"/);
+    expect(demoSpec).toContain("sit on the `<img>`, not the `<figure>`");
+  });
+
+  it("the gallery card starts at the demo override, not the preset default", () => {
+    const kb = PRESETS.find((p) => p.name === "ken-burns");
+    expect(cardConfig(kb)).toEqual({
+      preset: "ken-burns",
+      duration: 5000,
+      easing: "ease-in-out",
+      direction: "alternate",
+      iterations: "infinite",
+      scale: 1.3,
+    });
+    expect(durationMax(kb)).toBe(5000);
+    // No other card is touched by the override.
+    const fadeUp = PRESETS.find((p) => p.name === "fade-up");
+    expect(cardConfig(fadeUp).duration).toBe(600);
+    expect("scale" in (cardConfig(fadeUp) as Record<string, unknown>)).toBe(
+      false,
+    );
+  });
+
+  it("the demo markup and specs name the new values", () => {
+    expect(html).toContain(
+      "ken-burns — a fast zoom and pan · 5 s, alternate, looping",
+    );
+    expect(html.match(/data-animin-scale="1.3"/g)).toHaveLength(3);
+    expect(html).not.toContain('data-animin-duration="12000"');
+    expect(demoSpec).toContain(
+      '{ "preset": "ken-burns", "duration": 5000, "scale": 1.3 }',
+    );
+    expect(libSpec).toContain('scale `1 → "scale"` (param, default `1.15`)');
   });
 });

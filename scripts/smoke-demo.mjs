@@ -38,6 +38,12 @@ const CORE_SIZE = String(
   execFileSync("gzip", ["-9", "-c", BUNDLE]).length,
 );
 
+// The version the eyebrow must show: the package version, so the
+// hero can never claim a version the package does not have (#77).
+const PKG_VERSION = JSON.parse(
+  readFileSync(join(ROOT, "package.json"), "utf8"),
+).version;
+
 function fail(message) {
   console.error(`smoke-demo: FAIL: ${message}`);
   process.exit(1);
@@ -126,8 +132,14 @@ const heroWords = [...document.querySelectorAll("#hero-headline .word")]
   .join(" ");
 check(
   "hero headline",
-  heroWords === "Every animation. Fifteen kilobytes.",
+  heroWords === "Animin Mighty Tiny Animation Library",
   heroWords,
+);
+check(
+  "hero eyebrow is the package version, below the title",
+  document.querySelector("#hero-eyebrow")?.textContent?.trim() ===
+    `V${PKG_VERSION}`,
+  document.querySelector("#hero-eyebrow")?.textContent?.trim(),
 );
 check(
   "gallery has 21 cards",
