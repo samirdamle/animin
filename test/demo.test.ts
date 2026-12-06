@@ -967,7 +967,7 @@ describe("scene timelines", () => {
   });
 
   it("hero totals are computed, never declared", () => {
-    expect(totalDuration(HERO_TIMELINE)).toBe(4490);
+    expect(totalDuration(HERO_TIMELINE)).toBe(4570);
     expect(totalDuration(SCENE_A_TIMELINE)).toBe(10250);
     // 10,200, not 9,640: the labels step is the assemble expansion
     // (7 × 80 + 600 = 1,160 ms); totalDuration() counts a bare assemble
@@ -1252,8 +1252,8 @@ describe("ui scene", () => {
 describe("hero", () => {
   it("plays on load: eyebrow, words, and the parallel ken-burns", () => {
     document.body.innerHTML = `
-      <p id="hero-eyebrow">Animin — v0.1.0</p>
-      <h1 id="hero-headline"><span class="word">Every</span> <span class="word">animation.</span><br><span class="word">Fifteen</span> <span class="word">kilobytes.</span></h1>
+      <h1 id="hero-headline"><span class="word">Animin</span><br><span class="word">Mighty</span> <span class="word">Tiny</span> <span class="word">Animation</span> <span class="word">Library</span></h1>
+      <p id="hero-eyebrow">V0.1.0</p>
       <p id="hero-subcopy">sub</p><p id="hero-ctas">ctas</p>
       <div id="hero-card"><span id="hero-badge">core</span></div>
       <img id="hero-image" src="https://picsum.photos/id/1015/1200/675" alt="x">
@@ -1292,6 +1292,16 @@ describe("hero", () => {
     expect(configText).toContain("#hero-image");
     expect(configText).toContain("5000");
     expect(configText).toContain("1.3");
+    // The entrance follows the visual order (#77): the headline
+    // staggers in first, then the eyebrow below it — in the DOM and
+    // in the shown config alike.
+    const inOrder = [
+      ...document.querySelectorAll("#hero-headline, #hero-eyebrow"),
+    ].map((el) => el.id);
+    expect(inOrder).toEqual(["hero-headline", "hero-eyebrow"]);
+    expect(configText.indexOf("#hero-headline")).toBeLessThan(
+      configText.indexOf("#hero-eyebrow"),
+    );
     warn.mockRestore();
   });
 });

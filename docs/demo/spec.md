@@ -30,9 +30,9 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 
 **Exact copy (locked).**
 
-- Eyebrow: `Animin — v0.1`
-- Headline (three lines, staggered): `Every animation.` / `Fifteen kilobytes.`
-- Subcopy: `Animin is the most versatile animation library on the web — and the smallest. One tiny core, seven primitives, twenty-five presets, zero dependencies.`
+- Eyebrow (below the title, #77): `V0.1.0` — just the version number, injected at build time from `package.json` (`V{{ANIMIN_VERSION}}` in the source; never hardcoded, §7.3).
+- Headline (two lines, staggered): `Animin` / `Mighty Tiny Animation Library` — five `.word` spans, so the stagger runs over five words.
+- Subcopy: `Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 25 presets.`
 - Primary CTA: `See it move` (anchor to #gallery). Secondary CTA: `npm i @samirdamle/animin` (copies the install command, §6.4).
 - Featured card: a code sample (`import { animin } from "@samirdamle/animin"` + one `fade-up` call) above the size badge. The badge reads the measured core size, injected at build time (§7.3) — never a hardcoded number.
 - Image panel: a single square image with a fast `ken-burns` drift (5 s, `alternate`, scale 1.3). The image is the story-scene lead image (§4.4), reused so the page pays for one hero image, not two. The panel carries a visible label naming the effect and its config (see the ken-burns paragraph below) — an unlabelled drifting photo reads as a static picture, and the label is what makes the treatment legible.
@@ -45,13 +45,14 @@ One page, six acts, in this order. Each act is a `<section>` with an `id` and a 
 
 ```json
 { "mode": "serial", "steps": [
-  { "target": "#hero-eyebrow", "config": { "preset": "fade", "duration": 500 } },
   { "config": { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
     { "target": "#hero-headline .word:nth-of-type(1)", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#hero-headline .word:nth-of-type(2)", "config": { "preset": "fade-up", "duration": 600 } },
     { "target": "#hero-headline .word:nth-of-type(3)", "config": { "preset": "fade-up", "duration": 600 } },
-    { "target": "#hero-headline .word:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 600 } }
+    { "target": "#hero-headline .word:nth-of-type(4)", "config": { "preset": "fade-up", "duration": 600 } },
+    { "target": "#hero-headline .word:nth-of-type(5)", "config": { "preset": "fade-up", "duration": 600 } }
   ] } },
+  { "target": "#hero-eyebrow", "config": { "preset": "fade", "duration": 500 } },
   { "target": "#hero-subcopy", "config": { "preset": "fade-up", "duration": 600, "delay": 100 } },
   { "target": "#hero-ctas", "config": { "preset": "fade-up", "duration": 600, "delay": 150 } },
   { "target": "#hero-card", "config": { "preset": "zoom-in", "duration": 600, "delay": 200 } },
@@ -293,7 +294,7 @@ The `ken-burns` attributes sit on the `<img>`, not the `<figure>` (#73): the cha
 | 2 | The compiler | 10–25 s | `The compiler turns that config into native animation work — keyframes, variables, timing.` | `draw-in` on the arrow path; the assemble expansion on the compiler labels (three `<text>` children, `fade-up` 600 ms, staggered 80 ms) |
 | 3 | The browser moves | 25–40 s | `Then it steps aside. CSS and the Web Animations API do the moving — no ticker, no per-frame JS.` | The Browser node `zoom-in`; a sample element loops `float` |
 | 4 | The diagram builds | 40–52 s | `The same engine draws diagrams, assembles groups, and staggers a hundred targets.` | the assemble expansion over the diagram's six children (`fade-up` 600 ms, staggered 80 ms); `fade-up` captions |
-| 5 | The payoff | 52–60 s | `One tiny core. Every animation. Fifteen kilobytes.` | Caption 5 fades out before the payoff fades up (the payoff replaces it — same words, larger type — so the two must never share the stage); headline `fade-up`; size badge `pulse` once |
+| 5 | The payoff | 52–60 s | `One tiny core. Mighty Tiny Animation Library.` | Caption 5 fades out before the payoff fades up (the payoff replaces it — same words, larger type — so the two must never share the stage); headline `fade-up`; size badge `pulse` once |
 
 **Timeline (serial, `at` offsets pin chapters; total computed = 60,000 ms):** chapter steps use `at` (0, 10000, 25000, 40000, 52000) with durations that sum to the chapter lengths above; every step is an `AnimationConfig` or nested `SequenceConfig` per library §3.3. The player seeks by chapter (§6.3). Captions are the voiceover stand-in in v0.1 (§2); a real voiceover track is a later addition (§11 Q7), not a v0.1 promise.
 
