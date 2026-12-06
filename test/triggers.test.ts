@@ -535,4 +535,51 @@ describe("sequence triggers", () => {
       ),
     ).toBe(true);
   });
+
+  it("a second click restarts even a step that already finished (#66)", () => {
+    div("a");
+    div("b");
+    const tl = sequence(twoSteps(), { trigger: { type: "click" } });
+    const triggerEl = document.getElementById("a")!;
+    triggerEl.dispatchEvent(new Event("click"));
+    tl.animations[0].finish();
+    triggerEl.dispatchEvent(new Event("click"));
+    // The restart reuses the same animations — no second animate().
+    expect(animateCalls).toHaveLength(2);
+    expect(
+      tl.animations.every(
+        (a) =>
+          (a as unknown as FakeAnimation).calls.filter((c) => c === "play")
+            .length === 2 && a.currentTime === 0,
+      ),
+    ).toBe(true);
+  });
+
+  it("a second click with interrupt: finish finishes-then-restarts (#66)", () => {
+    div("a");
+    div("b");
+    const tl = sequence(
+      [
+        { target: "#a", config: fade600({ interrupt: "finish" }) },
+        { target: "#b", config: fade600({ interrupt: "finish" }) },
+      ],
+      { trigger: { type: "click" } },
+    );
+    const triggerEl = document.getElementById("a")!;
+    triggerEl.dispatchEvent(new Event("click"));
+    triggerEl.dispatchEvent(new Event("click"));
+    expect(animateCalls).toHaveLength(2);
+    expect(
+      tl.animations.every(
+        (a) =>
+          (a as unknown as FakeAnimation).calls.filter((c) => c === "play")
+            .length === 2 &&
+          a.currentTime === 0 &&
+          a.playState === "running",
+      ),
+    ).toBe(true);
+    expect(
+      (tl.animations[0] as unknown as FakeAnimation).calls,
+    ).toContain("finish");
+  });
 });

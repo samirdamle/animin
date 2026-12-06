@@ -1141,6 +1141,38 @@ describe("confusion matrix", () => {
     expect(animateCalls[12].anim.calls).not.toContain("finish");
     expect(animateCalls[12].target.id).toBe("cm-cell-tp");
   });
+
+  it("Play after a pause resumes — finished grid steps do not replay (#66)", () => {
+    mountCm();
+    const plays = (i: number) =>
+      animateCalls[i].anim.calls.filter((c) => c === "play").length;
+    const gridCalls = animateCalls.filter((c) =>
+      (c.target as Element).tagName.toLowerCase() === "path",
+    );
+    expect(gridCalls).toHaveLength(3);
+    // First Play is on a fresh timeline: restart() replays the
+    // starting frame from the top.
+    (document.querySelector("#cm-play") as HTMLButtonElement).click();
+    expect(gridCalls.every((c) => c.anim.calls.includes("play"))).toBe(true);
+    expect(gridCalls.every((c) => c.anim.playState === "running")).toBe(true);
+    // A grid step finishes mid-run; Pause, then Play resumes.
+    gridCalls[0].anim.finish();
+    (document.querySelector("#cm-pause") as HTMLButtonElement).click();
+    // Pause holds the finished step at its end (currentTime 1200) and
+    // flips its playState to "paused" (platform rule) — only
+    // currentTime tells it apart from the in-flight steps.
+    expect(gridCalls[0].anim.currentTime).toBe(1200);
+    const before = gridCalls[0].anim.calls.filter((c) => c === "play").length;
+    (document.querySelector("#cm-play") as HTMLButtonElement).click();
+    expect(gridCalls[0].anim.calls.filter((c) => c === "play").length).toBe(
+      before,
+    );
+    expect(gridCalls[0].anim.currentTime).toBe(1200);
+    expect(gridCalls[0].anim.playState).toBe("paused");
+    // The in-flight steps resume instead.
+    expect(plays(12)).toBe(2);
+    expect(animateCalls[12].anim.playState).toBe("running");
+  });
 });
 
 // --- Story equivalence (§10.1) --------------------------------------------
@@ -1373,6 +1405,31 @@ describe("player wiring", () => {
     expect(animateCalls.length).toBeGreaterThan(before);
     expect(markers[2].getAttribute("aria-current")).toBe("true");
     expect(document.querySelector("#player-time")?.textContent).toMatch(/^0:25 /);
+  });
+
+  it("Play after a pause resumes — finished steps do not replay (#66)", () => {
+    mountPlayer();
+    const plays = (i: number) =>
+      animateCalls[i].anim.calls.filter((c) => c === "play").length;
+    // First Play is on a fresh timeline: restart() replays the
+    // opening (Config node + caption 1) from the top.
+    (document.querySelector("#player-play") as HTMLButtonElement).click();
+    expect(plays(0)).toBe(1);
+    expect(animateCalls[0].anim.playState).toBe("running");
+    expect(plays(2)).toBe(1);
+    // The Config node finishes mid-run; Pause, then Play resumes.
+    animateCalls[0].anim.finish();
+    (document.querySelector("#player-pause") as HTMLButtonElement).click();
+    // Pause holds the finished step at its end (currentTime 600) and
+    // flips its playState to "paused" (platform rule).
+    expect(animateCalls[0].anim.currentTime).toBe(600);
+    (document.querySelector("#player-play") as HTMLButtonElement).click();
+    expect(plays(0)).toBe(1);
+    expect(animateCalls[0].anim.currentTime).toBe(600);
+    expect(animateCalls[0].anim.playState).toBe("paused");
+    // The in-flight arrow draw-in resumes instead.
+    expect(plays(2)).toBe(2);
+    expect(animateCalls[2].anim.playState).toBe("running");
   });
 });
 

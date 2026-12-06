@@ -22,10 +22,11 @@
 // grid draw-ins, the 8 label fade-ups, caption 1's fade-up — the
 // first 12 animations in schedule order), so at rest the stage shows
 // the completed diagram and caption 1 instead of a blank stage with
-// stacked captions. Play restarts finished animations (the platform
-// contract — `play()` on a finished animation seeks to the start),
-// so the diagram redraws from the top exactly as the visitor
-// expects. Restart rebuilds and re-applies the same finish.
+// stacked captions. Play on a fresh timeline restarts them via
+// `Timeline.restart()` (library §9.2, #66) — `play()` resumes and
+// skips finished steps, so the diagram redraws from the top only
+// through `restart()`. Restart rebuilds and re-applies the same
+// finish.
 
 import { sequence, type Timeline } from "@samirdamle/animin";
 import { showConfig } from "../chrome";
@@ -115,6 +116,7 @@ export function wireExplainer(root: ParentNode = document): void {
   // finishes the starting frame (see the module header), so the stage
   // shows the completed diagram and caption 1 at rest.
   let tl: Timeline | null = null;
+  let fresh = false; // the timeline was just built: its opening is finished (#66)
   const build = (): Timeline => {
     const timeline = sequence(applyMotionToSteps(CM_TIMELINE.steps), {
       mode: CM_TIMELINE.mode,
@@ -122,15 +124,26 @@ export function wireExplainer(root: ParentNode = document): void {
     timeline.animations
       .slice(0, STARTING_FRAME_ANIMS)
       .forEach((a) => a.finish());
+    fresh = true;
     return timeline;
   };
   tl = build();
 
-  root.querySelector("#cm-play")?.addEventListener("click", () => tl?.play());
+  // Play on a fresh timeline restarts the opening from the top; Play
+  // after a pause resumes from the pause point (#66).
+  root.querySelector("#cm-play")?.addEventListener("click", () => {
+    if (fresh) {
+      tl?.restart();
+      fresh = false;
+    } else {
+      tl?.play();
+    }
+  });
   root.querySelector("#cm-pause")?.addEventListener("click", () => tl?.pause());
   root.querySelector("#cm-restart")?.addEventListener("click", () => {
     tl?.cancel();
     tl = build();
-    tl.play();
+    tl.restart();
+    fresh = false;
   });
 }
