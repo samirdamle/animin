@@ -24,20 +24,23 @@ import {
   type TimelineJson,
 } from "./helpers";
 
-/** Act 1 hero timeline (demo spec §3.1). Total computed 4,490 ms. */
+/** Act 1 hero timeline (demo spec §3.1). Total computed 4,570 ms.
+ *  The entrance follows the visual order: the headline staggers in
+ *  first, then the eyebrow (the version, below the title) fades in,
+ *  then subcopy, CTAs, card, badge. */
 export const HERO_TIMELINE: TimelineJson = {
   mode: "serial",
   trigger: { type: "load" },
   steps: [
-    { target: "#hero-eyebrow", config: { preset: "fade", duration: 500 } },
     {
       config: staggerSteps(
         "#hero-headline .word",
-        4,
+        5,
         { preset: "fade-up", duration: 600 },
         80,
       ),
     },
+    { target: "#hero-eyebrow", config: { preset: "fade", duration: 500 } },
     {
       target: "#hero-subcopy",
       config: { preset: "fade-up", duration: 600, delay: 100 },
