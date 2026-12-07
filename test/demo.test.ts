@@ -1574,3 +1574,47 @@ describe("ken-burns demo (issue #73)", () => {
     expect(libSpec).toContain('scale `1 → "scale"` (param, default `1.15`)');
   });
 });
+
+describe("gallery track hardening (issue #81)", () => {
+  const css = readFileSync(
+    join(process.cwd(), "demo", "src", "styles.css"),
+    "utf8",
+  );
+  const demoSpec = readFileSync(
+    join(process.cwd(), "docs", "demo", "spec.md"),
+    "utf8",
+  );
+
+  it("every gallery track is minmax(0, 1fr) — never a bare 1fr", () => {
+    // #71's root condition: a bare 1fr track's minimum is the widest
+    // item's min-content, so the slider rows floored the single-column
+    // track at 331 px in a 312 px container (5 px of headroom), and a
+    // "12000 ms" readout pushed it to 339.8 px / scrollWidth 364.
+    // minmax(0, 1fr) caps the track at the container at all three
+    // breakpoints (1 / 2 / 3 columns).
+    const gridRules =
+      css.match(/\.gallery-grid \{[^}]+\}/g) ?? [];
+    expect(gridRules).toHaveLength(3);
+    for (const rule of gridRules) {
+      expect(rule).toContain("minmax(0, 1fr)");
+      // No bare 1fr survives once the minmax() wrappers are stripped.
+      expect(rule.replaceAll("minmax(0, 1fr)", "")).not.toContain("1fr");
+    }
+    expect(gridRules[0]).toBe(
+      ".gallery-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--dm-space) * 2); }",
+    );
+    expect(gridRules[1]).toContain("repeat(2, minmax(0, 1fr))");
+    expect(gridRules[2]).toContain("repeat(3, minmax(0, 1fr))");
+  });
+
+  it("the demo spec names the minmax(0, 1fr) gallery rule and its numbers", () => {
+    // Spec §5.5 is the no-overflow rule's home; the gallery is the
+    // exception to its item-level min-width: 0 rule, so the spec must
+    // say so — otherwise the next reader "simplifies" the tracks back
+    // to bare 1fr and the overflow returns.
+    expect(demoSpec).toContain("minmax(0, 1fr)");
+    expect(demoSpec).toContain("331 px in a 312 px container");
+    expect(demoSpec).toContain("339.8 px");
+    expect(demoSpec).toContain('forced back to "12000 ms"');
+  });
+});
