@@ -1,40 +1,49 @@
-// Gallery runtime wiring (demo spec §3.2, §6.1; step D4).
+// Gallery runtime wiring (demo spec §3.2, §6.1; step D4; #91 single panel).
 //
-// The cards are server-rendered by scripts/gallery.mjs from
-// presets.json. This module wires them: Play runs the card's shown
-// config on its sample element; the per-card control panel edits that
-// shown config — sliders update the code live and never replay,
-// push buttons (easing, mode, direction) update the code and replay.
+// The tiles are server-rendered by scripts/gallery.mjs from
+// presets.json. One shared panel drives all 21 tiles: the panel is a
+// single DOM node that lives in the left column at ≥ 1100 px and in
+// the bottom sheet below it — reparented by matchMedia, so there is
+// exactly one panel and one shared state, never two copies that could
+// disagree. The fixed bottom bar (Controls + Play + readout) is the
+// panel's mobile handle: it shows only while the gallery is in view.
 //
-// The shown config is the source of truth: Play parses the card's
-// <code> text — what you see is what runs. Each card owns its instance:
-// replaying cancels the previous animation on that sample (§5.3
-// interrupt "cancel" is the default).
+// The shown config is the source of truth: Play parses each tile's
+// <code> text — what you see is what runs. Each tile owns its
+// instance: replaying cancels the previous animation on that sample
+// (§5.3 interrupt "cancel" is the default).
 //
-// Shared control state (#86): duration, distance, stagger gap, delay,
-// easing, and Mode are ONE state for the whole gallery, not per-card.
-// Changing any of them on any card writes the shared state first, then
-// re-renders all 21 cards (slider positions + readouts, `aria-pressed`,
-// shown code). Each card keeps its own preset — syncing never changes
-// what a card animates, only how. Direction is the deliberate
-// exception: it stays per-card, because on the Fade card it swaps the
-// preset, on Wipe/slide-out it sets an edge, and elsewhere it is
-// disabled — syncing it would change other cards' presets, which is
-// not "the same selection".
+// Shared control state (#86, moved into the panel by #91): duration,
+// distance, stagger gap, delay, easing, Mode, and Direction are ONE
+// state for the whole gallery. Changing any of them in the panel
+// writes the shared state first, then re-renders all 21 tiles (shown
+// code; Direction also swaps the Directional fade tile's preset /
+// sets the Wipe edge). At rest the shared state is empty: no
+// push-button group shows a pressed button, and the sliders sit at
+// their #60 starting values (the values a move writes, not values
+// already applied to the tiles).
+//
+// Loop owns repetition (#91): in the gallery, no preset repeats on its
+// own. The tile code never carries `iterations` (scripts/gallery.mjs
+// strips it at render); a Loop-on run adds `iterations: "infinite"` at
+// run time, a Loop-off run plays once. Turning Loop on starts all
+// tiles looping at once (there is no Play while Loop is on, so the
+// toggle is the only way to start them); turning it off cancels the
+// running loops and the tiles return to rest.
 //
 // At-rest identity (§6.1): with every control at its starting position
-// the shown config is exactly `{ preset, ...defaults }`. A control that
-// returns to its starting value removes the key it added — `delay` is
-// present only above 0, `mode` only when flipped from the card's natural
-// direction (rendered as `data-natural` on the card). Direction is the
-// exception that proves the rule: on a "key" card (Wipe, slide-out)
-// `direction` is a defaults key, so returning to the starting direction
+// the shown config is exactly `{ preset, ...defaults }` minus
+// `iterations`. A control that returns to its starting value removes
+// the key it added — `delay` is present only above 0, `mode` only when
+// flipped from the tile's natural direction (rendered as
+// `data-natural` on the tile). Direction is a defaults key on "key"
+// tiles (Wipe, slide-out), so returning to the starting direction
 // restores the default value instead of deleting the key.
 //
-// 21 cards for 25 presets (#68): the four fade directions share one
-// Directional fade card (Direction swaps the preset) and wipe-in/out share one
-// Wipe card (Direction sets the `direction` key). The catalogue is
-// unchanged — 25 presets, grouped in the gallery only.
+// 21 tiles for 25 presets (#68): the four fade directions share one
+// Directional fade tile (Direction swaps the preset) and wipe-in/out
+// share one Wipe tile (Direction sets the `direction` key). The
+// catalogue is unchanged — 25 presets, grouped in the gallery only.
 
 import { animin, type AnimationConfig } from "@samirdamle/animin";
 // PRESETS is imported as a USED value, not a bare side-effect import:
@@ -44,13 +53,18 @@ import { animin, type AnimationConfig } from "@samirdamle/animin";
 // scripts/smoke-demo.mjs. Importing the catalogue array pulls all 25
 // preset modules into the graph, and each self-registers on import.
 import { PRESETS } from "@samirdamle/animin/presets";
-import { motionConfig } from "./chrome";
+import { isReducedMotion, motionConfig } from "./chrome";
 
 /** The gallery card count (demo spec §3.2, #68): 25 presets − 3 folded
  *  fade directions − 1 folded wipe-out = 21 cards. test/demo.test.ts
  *  cross-checks this against `renderGallery`, so drift fails loudly
  *  instead of shipping a short gallery. */
 export const GALLERY_CARD_COUNT = 21;
+
+/** Cascade between tile starts on a Play / Loop-on replay (§6.1, #91):
+ *  40 ms is a feel judgement — a one-line change if Samir's eye
+ *  disagrees. */
+export const PLAY_CASCADE_MS = 40;
 
 /** The element a card's preset animates (demo spec §6.1). */
 export function sampleElement(card: Element): Element | null {
@@ -95,37 +109,37 @@ export function formatControlValue(key: string, value: number): string {
   return key === "distance" ? `${value} px` : `${value} ms`;
 }
 
-function playCard(card: Element): void {
-  const config = cardShownConfig(card);
-  const sample = sampleElement(card);
-  if (!config || !sample) return;
-  animin(sample, { ...config, ...motionConfig() });
+/** "ease-in-out" -> "Ease-in-out" (first letter only). */
+function labelCase(name: string): string {
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** Keys synced across all gallery cards (#86). Direction is the
- *  deliberate exception — it stays per-card (see `wireDirectionButton`).
- *  Slider keys are numbers; `easing` is a built-in name; `mode` is the
- *  config value behind the Enter / Exit labels (library Rule M). */
+/** Keys synced across all gallery tiles (#86, #91). Direction joined
+ *  the shared state in #91 — the per-card exception is retired. Slider
+ *  keys are numbers; `easing` is a built-in name; `mode` is the config
+ *  value behind the Enter / Exit labels (library Rule M); `direction`
+ *  is Up / Down / Left / Right. */
 type SharedControlKey =
   | "duration"
   | "distance"
   | "gap"
   | "delay"
   | "easing"
-  | "mode";
+  | "mode"
+  | "direction";
 
 /** Slider keys of the shared state. */
 type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
 
-/** One shared control state for the gallery (#86): the values every
- *  card shows for the synced keys. A key absent here is at rest — the
- *  card shows its own default. The state holds VALUES, not per-card
- *  defaults: once a value is set, every card it applies to shows that
- *  value (clamped to the card's own slider range), and there is no
- *  per-card "back to my default" — reload restores the at-rest gallery.
- *  The only key-removing cases are the existing ones — delay 0 and
- *  mode-at-natural — now applied to all cards. Created fresh per
- *  `wireGallery` call, so a re-render starts from at-rest. */
+/** One shared control state for the gallery (#86, #91): the values
+ *  every tile shows for the synced keys, plus the Loop switch. A key
+ *  absent here is at rest — the tile shows its own default. The state
+ *  holds VALUES, not per-tile defaults: once a value is set, every tile
+ *  it applies to shows that value (clamped to the tile's own range),
+ *  and there is no per-tile "back to my default" — reload restores the
+ *  at-rest gallery. The only key-removing cases are the existing ones —
+ *  delay 0 and mode-at-natural — now applied to all tiles. Created
+ *  fresh per `wireGallery` call, so a re-render starts from at-rest. */
 type GallerySharedState = {
   duration?: number;
   distance?: number;
@@ -133,17 +147,22 @@ type GallerySharedState = {
   delay?: number;
   easing?: string;
   mode?: "in" | "out";
+  direction?: "up" | "down" | "left" | "right";
+  loop: boolean;
 };
 
-/** Apply one shared key to one card (#86): write the value into the
- *  shown config (through `writeShownConfig`, so the code stays the
- *  source of truth), move the slider / pressed state to match. A
- *  control that does not apply to this card (disabled slider or button
- *  group) is skipped — the card's config is untouched for that key,
- *  and its control stays disabled with "—". Slider values clamp to the
- *  card's own range (duration ranges differ: max is `max(2000,
- *  default)`), so the slider, readout, and code always agree on the
- *  applied value. */
+/** Apply one shared key to one tile (#86, #91): write the value into
+ *  the shown config (through `writeShownConfig`, so the code stays the
+ *  source of truth). A control that does not apply to this tile is
+ *  skipped — the tile's config is untouched for that key. Applicability
+ *  comes from the tile's rendered data attributes (scripts/gallery.mjs
+ *  is the single source): `data-duration-max` is the tile's own
+ *  duration clamp, `data-uses-distance` / `data-has-gap` say whether
+ *  the distance / gap keys apply, `data-natural` says whether `mode`
+ *  has an effect, and `data-direction-kind` + `data-direction-map`
+ *  (JSON) say how a Direction value lands on the tile. Slider values
+ *  clamp to the tile's own range (duration ranges differ: max is
+ *  `max(2000, default)`), so the code always shows the applied value. */
 function applySharedKey(
   card: Element,
   shared: GallerySharedState,
@@ -160,22 +179,17 @@ function applySharedKey(
   ) {
     const value = shared[key];
     if (value === undefined) return;
-    const slider = card.querySelector<HTMLInputElement>(
-      `[data-control="${key}"]`,
-    );
-    if (!slider || slider.disabled) return;
-    const applied = Math.min(
-      Math.max(value, Number(slider.min)),
-      Number(slider.max),
-    );
+    const data = (card as HTMLElement).dataset;
+    if (key === "distance" && data.usesDistance !== "true") return;
+    if (key === "gap" && data.hasGap !== "true") return;
+    let applied = value;
+    if (key === "duration") {
+      const max = Number(data.durationMax ?? 2000);
+      applied = Math.min(Math.max(value, 100), max);
+    }
     if (key === "delay" && applied === 0) delete shown.delay;
     else shown[key] = applied;
     writeShownConfig(card, shown);
-    slider.value = String(applied);
-    const output = card.querySelector<HTMLOutputElement>(
-      `[data-value="${key}"]`,
-    );
-    if (output) output.textContent = formatControlValue(key, applied);
     return;
   }
   if (key === "easing") {
@@ -183,38 +197,59 @@ function applySharedKey(
     if (value === undefined) return;
     shown.easing = value;
     writeShownConfig(card, shown);
-    for (const button of Array.from(
-      card.querySelectorAll<HTMLButtonElement>("[data-gallery-easing]"),
-    )) {
-      button.setAttribute(
-        "aria-pressed",
-        String(button.dataset.galleryEasing === value),
-      );
-    }
     return;
   }
-  // mode
-  const value = shared.mode;
-  if (value === undefined) return;
-  const natural = (card as HTMLElement).dataset.natural ?? "none";
-  const buttons = Array.from(
-    card.querySelectorAll<HTMLButtonElement>("[data-gallery-mode]"),
-  );
-  if (buttons.length === 0 || buttons.every((b) => b.disabled)) return;
-  if (value === natural) delete shown.mode;
-  else shown.mode = value;
-  writeShownConfig(card, shown);
-  for (const button of buttons) {
-    button.setAttribute(
-      "aria-pressed",
-      String(button.dataset.galleryMode === value),
-    );
+  if (key === "mode") {
+    const value = shared.mode;
+    if (value === undefined) return;
+    const natural = (card as HTMLElement).dataset.natural ?? "none";
+    if (natural !== "in" && natural !== "out") return;
+    if (value === natural) delete shown.mode;
+    else shown.mode = value;
+    writeShownConfig(card, shown);
+    return;
   }
+  // direction — a missing key or an explicit null (slide-out's
+  // up/down) means the direction is unsupported for this tile: the
+  // tap leaves the tile's config untouched.
+  const dir = shared.direction;
+  if (dir === undefined) return;
+  const kind = (card as HTMLElement).dataset.directionKind ?? "";
+  if (!kind) return;
+  let map: Record<string, string | null> | null = null;
+  try {
+    map = JSON.parse(
+      (card as HTMLElement).dataset.directionMap ?? "null",
+    ) as Record<string, string | null> | null;
+  } catch {
+    return;
+  }
+  const value = map?.[dir];
+  if (value === undefined || value === null) return;
+  if (kind === "preset") {
+    shown.preset = value;
+    (card as HTMLElement).dataset.preset = value;
+    const def = PRESETS.find((p) => p.name === value);
+    const description = card.querySelector(".description");
+    if (def?.description && description) {
+      description.textContent = def.description;
+    }
+    // The new preset's own duration clamp (all fade directions share
+    // 600 ms / 2000 max, but recompute so the attribute never lies).
+    const d = (def?.defaults as Record<string, unknown> | undefined)
+      ?.duration;
+    if (typeof d === "number") {
+      (card as HTMLElement).dataset.durationMax = String(Math.max(2000, d));
+    }
+  } else {
+    shown.direction = value;
+  }
+  writeShownConfig(card, shown);
 }
 
-/** Write one shared key, then re-render every card with it (#86).
- *  Only the card whose control was touched replays (and only for push
- *  buttons — sliders never replay); the other cards update silently. */
+/** Write one shared key, then re-render every tile with it (#86).
+ *  The panel is the only writer, so nothing here replays — the caller
+ *  decides (sliders never replay; push buttons replay all). */
 function syncSharedKey(
   cards: Element[],
   shared: GallerySharedState,
@@ -223,126 +258,181 @@ function syncSharedKey(
   for (const card of cards) applySharedKey(card, shared, key);
 }
 
-/** One slider row: `input` writes the shared state, then re-renders
- *  every card with the new value (spec §6.1 — buttons act, sliders
- *  set). `delay` is the only slider whose key is conditional: 0 removes
- *  it, above 0 adds it — now on all cards, not just this one. */
-function wireSlider(
-  card: Element,
-  slider: HTMLInputElement,
-  cards: Element[],
+/** Set every push button's pressed state in the panel from the shared
+ *  state. At rest (a key unset) no button in its group is pressed —
+ *  the panel shows the shared state, and an unset key has no value to
+ *  show as pressed. */
+function syncPanelPressed(
+  panel: Element,
   shared: GallerySharedState,
 ): void {
-  const key = slider.dataset.control ?? "";
-  if (
-    key !== "duration" &&
-    key !== "distance" &&
-    key !== "gap" &&
-    key !== "delay"
-  ) {
+  for (const button of Array.from(
+    panel.querySelectorAll<HTMLButtonElement>("[data-panel-easing]"),
+  )) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.panelEasing === shared.easing),
+    );
+  }
+  for (const button of Array.from(
+    panel.querySelectorAll<HTMLButtonElement>("[data-panel-mode]"),
+  )) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.panelMode === shared.mode),
+    );
+  }
+  for (const button of Array.from(
+    panel.querySelectorAll<HTMLButtonElement>("[data-panel-direction]"),
+  )) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.panelDirection === shared.direction),
+    );
+  }
+  const loop = panel.querySelector<HTMLButtonElement>("[data-panel-loop]");
+  loop?.setAttribute("aria-pressed", String(shared.loop));
+}
+
+/** Play is visible only while Loop is off (§6.1, #91) — both the
+ *  panel's button and the bottom bar's (same attribute, two buttons). */
+function syncPlayVisibility(
+  root: ParentNode,
+  shared: GallerySharedState,
+): void {
+  for (const button of Array.from(
+    root.querySelectorAll<HTMLElement>("[data-panel-play]"),
+  )) {
+    button.hidden = shared.loop;
+  }
+}
+
+/** The bottom bar readout (§6.1, #91): the shared duration and easing
+ *  once set, or "Defaults" while the shared state is empty — and
+ *  "Looping" while Loop is on, when Play is hidden and the bar shows
+ *  the looping state instead. */
+function syncBarReadout(
+  readout: Element | null,
+  shared: GallerySharedState,
+): void {
+  if (!readout) return;
+  if (shared.loop) {
+    readout.textContent = "Looping";
     return;
   }
-  const sliderKey: SharedSliderKey = key;
-  slider.addEventListener("input", () => {
-    const config = cardShownConfig(card);
-    if (!config) return;
-    shared[sliderKey] = Number(slider.value);
-    syncSharedKey(cards, shared, sliderKey);
-  });
+  const parts: string[] = [];
+  if (shared.duration !== undefined) {
+    parts.push(formatControlValue("duration", shared.duration));
+  }
+  if (shared.easing !== undefined) parts.push(labelCase(shared.easing));
+  readout.textContent = parts.length > 0 ? parts.join(" · ") : "Defaults";
 }
 
-/** One easing push button: write the shared state, re-render every
- *  card, and replay this card immediately — a discrete choice shows
- *  itself at once. */
-function wireEasingButton(
+/** Run one tile's shown config on its sample. Repetition is panel
+ *  state, never preset data (#91): Loop on adds `iterations:
+ *  "infinite"` at run time; Loop off bounds the presets whose
+ *  defaults repeat forever (float / spin / marquee / ken-burns) to a
+ *  single iteration — the shown config never carries `iterations`,
+ *  so a Loop-off run plays once. A finite preset count (pulse's 2)
+ *  is the preset's shape, not repetition, and is left alone: the
+ *  gallery shows each preset at its defaults (§3.2), and the panel's
+ *  Loop state stays the sole source of repetition. Returns the
+ *  animation so the caller can cancel it (Loop off / reduced motion
+ *  on) — for assemble that is the first child's animation; the whole
+ *  run is cancelled through getAnimations() (see cancelAll). */
+function runTile(
   card: Element,
-  button: HTMLButtonElement,
+  shared: GallerySharedState,
+  running: Map<Element, Animation>,
+): void {
+  const config = cardShownConfig(card);
+  const sample = sampleElement(card);
+  if (!config || !sample) return;
+  const preset = PRESETS.find((p) => p.name === config.preset);
+  const repeatsForever =
+    (preset?.defaults as Record<string, unknown> | undefined)
+      ?.iterations === "infinite";
+  const anim = animin(sample, {
+    ...config,
+    ...motionConfig(),
+    ...(shared.loop
+      ? { iterations: "infinite" as const }
+      : repeatsForever
+        ? { iterations: 1 as const }
+        : {}),
+  });
+  running.set(card, anim);
+}
+
+function clearPending(timers: number[]): void {
+  for (const timer of timers) window.clearTimeout(timer);
+  timers.length = 0;
+}
+
+/** Replay all tiles at once, in tile order (DOM order) with a fixed
+ *  40 ms cascade between starts (§6.1, #91): tile i starts at i × 40
+ *  ms, so the first tile fires at once (synchronously, not through a
+ *  0 ms timer — the click must act immediately) and the rest stagger.
+ *  A new call cancels any cascade still pending, so a double-tap
+ *  never double-runs a tile. */
+function playAll(
   cards: Element[],
   shared: GallerySharedState,
+  running: Map<Element, Animation>,
+  timers: number[],
 ): void {
-  const easing = button.dataset.galleryEasing ?? "";
-  button.addEventListener("click", () => {
-    const config = cardShownConfig(card);
-    if (!config) return;
-    shared.easing = easing;
-    syncSharedKey(cards, shared, "easing");
-    playCard(card);
+  clearPending(timers);
+  cards.forEach((card, i) => {
+    if (i === 0) {
+      runTile(card, shared, running);
+      return;
+    }
+    timers.push(
+      window.setTimeout(
+        () => runTile(card, shared, running),
+        i * PLAY_CASCADE_MS,
+      ),
+    );
   });
 }
 
-/** One mode push button (Enter / Exit): write the shared state,
- *  re-render every card, and replay this card — the same behaviour the
- *  old single toggle had, as two buttons. The labels are human words;
- *  the config value they write is still `mode: "in" | "out"` (library
- *  Rule M). When the chosen direction IS a card's natural one the
- *  `mode` key drops out of that card's shown config; otherwise it is
- *  explicit — per card, from the one shared direction. */
-function wireModeButton(
-  card: Element,
-  button: HTMLButtonElement,
+/** Stop everything the gallery is running: cancel pending cascade
+ *  starts and cancel the animations still running. Finished runs are
+ *  left alone — a finished tile already sits at its end state, and
+ *  cancelling it would pull it back to rest. The cancel reaches every
+ *  animation the tile's run created: `animin()` returns only the
+ *  first animation, so for assemble (which fans out over its three
+ *  child squares) cancelling the returned handle alone would leave
+ *  two children looping — `getAnimations({ subtree: true })` on the
+ *  sample returns the whole run, children included. The map's handle
+ *  is the fallback for an environment without getAnimations. */
+function cancelAll(
   cards: Element[],
-  shared: GallerySharedState,
+  running: Map<Element, Animation>,
+  timers: number[],
 ): void {
-  const dir = button.dataset.galleryMode ?? "";
-  if (dir !== "in" && dir !== "out") return;
-  button.addEventListener("click", () => {
-    const config = cardShownConfig(card);
-    if (!config) return;
-    shared.mode = dir;
-    syncSharedKey(cards, shared, "mode");
-    playCard(card);
-  });
-}
-
-/** One direction push button (Up / Down / Left / Right, #68): update
- *  the code, mark this button pressed, and replay. What the button
- *  changes depends on the card's `data-direction-kind`:
- *  - "preset" (the Fade card): the button's `data-direction-value` is
- *    the preset name — the shown `preset` swaps, `data-preset` follows
- *    it, and the description updates to the new preset's, so the card
- *    never describes a preset it is not showing. Every other key is
- *    preserved: direction picks the axis, the distance slider still
- *    picks the magnitude, and `mode` still inverts.
- *  - "key" (Wipe, slide-out): the value is the edge — the shown
- *    `direction` key is set to it. `direction` is a defaults key on
- *    these cards, so returning to the starting direction restores the
- *    default value; the key is never deleted. */
-function wireDirectionButton(
-  card: Element,
-  button: HTMLButtonElement,
-): void {
-  const kind = (card as HTMLElement).dataset.directionKind ?? "";
-  const value = button.dataset.directionValue ?? "";
-  button.addEventListener("click", () => {
-    const config = cardShownConfig(card);
-    if (!config) return;
-    const shown: Record<string, unknown> = { ...config };
-    if (kind === "preset") {
-      shown.preset = value;
-      (card as HTMLElement).dataset.preset = value;
-      const def = PRESETS.find((p) => p.name === value);
-      const description = card.querySelector(".description");
-      if (def?.description && description) {
-        description.textContent = def.description;
+  clearPending(timers);
+  for (const card of cards) {
+    const sample = sampleElement(card);
+    let cancelled = false;
+    if (sample && typeof sample.getAnimations === "function") {
+      for (const anim of sample.getAnimations({ subtree: true })) {
+        if (anim.playState === "running") {
+          anim.cancel();
+          cancelled = true;
+        }
       }
-    } else {
-      shown.direction = value;
     }
-    writeShownConfig(card, shown);
-    for (const other of Array.from(
-      card.querySelectorAll<HTMLButtonElement>("[data-gallery-direction]"),
-    )) {
-      other.setAttribute(
-        "aria-pressed",
-        String(other === button),
-      );
+    if (!cancelled) {
+      const anim = running.get(card);
+      if (anim && anim.playState === "running") anim.cancel();
     }
-    playCard(card);
-  });
+  }
+  running.clear();
 }
 
 export function wireGallery(root: ParentNode = document): void {
-  // The cards are server-rendered from presets.json, but the runtime
+  // The tiles are server-rendered from presets.json, but the runtime
   // bundle must register the same catalogue or every Play click throws.
   // This check is the second line of defence after the build-time
   // fail-loud rule (scripts/build-demo.mjs); the PRESETS import itself
@@ -353,44 +443,281 @@ export function wireGallery(root: ParentNode = document): void {
       `gallery: ${cards.length} cards rendered but the gallery has ${GALLERY_CARD_COUNT} cards — the build and the bundle disagree`,
     );
   }
-  // One shared control state for the gallery (#86), created fresh per
-  // wiring — a re-render starts from at-rest, with every card showing
-  // its own defaults.
-  const shared: GallerySharedState = {};
-  for (const card of cards) {
-    const play = card.querySelector<HTMLButtonElement>("[data-gallery-play]");
-    play?.addEventListener("click", () => playCard(card));
+  const panel = root.querySelector<HTMLElement>("[data-gallery-panel]");
+  const bar = root.querySelector<HTMLElement>("[data-gallery-bar]");
+  const barReadout = root.querySelector("[data-bar-readout]");
+  const sheet = root.querySelector<HTMLElement>("[data-gallery-sheet]");
+  const scrim = root.querySelector<HTMLElement>("[data-gallery-scrim]");
+  const controlsButton = root.querySelector<HTMLButtonElement>(
+    "[data-bar-controls]",
+  );
+  const closeButton = root.querySelector<HTMLButtonElement>(
+    "[data-sheet-close]",
+  );
+  const grabber = root.querySelector<HTMLElement>("[data-sheet-grabber]");
 
-    for (const slider of Array.from(
-      card.querySelectorAll<HTMLInputElement>('input[type="range"]'),
-    )) {
-      wireSlider(card, slider, cards, shared);
-    }
-    for (const button of Array.from(
-      card.querySelectorAll<HTMLButtonElement>("[data-gallery-easing]"),
-    )) {
-      wireEasingButton(card, button, cards, shared);
-    }
-    // Direction-neutral cards render their mode group disabled (§6.1)
-    // — `mode` is ignored for them, so a live button would lie. A
-    // disabled button fires no click, so there is nothing to wire;
-    // the loop below is a no-op for them by construction.
-    for (const button of Array.from(
-      card.querySelectorAll<HTMLButtonElement>(
-        "[data-gallery-mode]:not([disabled])",
-      ),
-    )) {
-      wireModeButton(card, button, cards, shared);
-    }
-    // Direction buttons are disabled where they cannot change what
-    // the card does (every card but Fade, Wipe, slide-out, and the
-    // Up/Down pair on slide-out) — same rule as mode, same no-op.
-    for (const button of Array.from(
-      card.querySelectorAll<HTMLButtonElement>(
-        "[data-gallery-direction]:not([disabled])",
-      ),
-    )) {
-      wireDirectionButton(card, button);
+  // One shared control state for the gallery (#86, #91), created fresh
+  // per wiring — a re-render starts from at-rest, with every tile
+  // showing its own defaults.
+  const shared: GallerySharedState = { loop: false };
+  const running = new Map<Element, Animation>();
+  const timers: number[] = [];
+
+  // --- Panel placement: one node, two homes (#91). Wide (≥ 1100 px)
+  // the panel lives in the sidebar slot; narrow it lives in the sheet
+  // slot. Moving the node keeps its wiring and state — there is never
+  // a second copy. Crossing to wide closes the sheet.
+  const panelSlot = root.querySelector(".gallery-panel-slot");
+  const sheetSlot = root.querySelector(".gallery-sheet-slot");
+  const mq =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(min-width: 1100px)")
+      : null;
+  let sheetOpen = false;
+  function closeSheet(returnFocus: boolean): void {
+    if (!sheet || !scrim || !controlsButton) return;
+    sheet.hidden = true;
+    scrim.hidden = true;
+    sheet.style.transform = "";
+    controlsButton.setAttribute("aria-expanded", "false");
+    sheetOpen = false;
+    syncBar();
+    if (returnFocus) controlsButton.focus();
+  }
+  function placePanel(): void {
+    if (!panel || !panelSlot || !sheetSlot) return;
+    if (mq?.matches) {
+      panelSlot.appendChild(panel);
+      if (sheetOpen) closeSheet(false);
+    } else {
+      sheetSlot.appendChild(panel);
     }
   }
+  mq?.addEventListener("change", placePanel);
+  placePanel();
+
+  // --- Bottom bar visibility (§6.1, #91): the bar shows only while
+  // the gallery is in view and the sheet is closed. No
+  // IntersectionObserver (jsdom) means always in view — the bar is
+  // visible, which is what the tests need.
+  const section =
+    root.querySelector("#gallery") ?? root.querySelector(".gallery-layout");
+  let galleryInView = false;
+  function syncBar(): void {
+    bar?.classList.toggle("is-visible", galleryInView && !sheetOpen);
+  }
+  if (typeof IntersectionObserver === "function" && section) {
+    const io = new IntersectionObserver((entries) => {
+      galleryInView = entries.some((entry) => entry.isIntersecting);
+      syncBar();
+    });
+    io.observe(section);
+  } else {
+    galleryInView = true;
+    syncBar();
+  }
+
+  // --- Bottom sheet (§6.1, #91). Opens from the bar's Controls
+  // button; closes by Close, scrim tap, Escape, or a downward swipe
+  // on the grabber. Play inside the sheet replays without closing it.
+  function openSheet(): void {
+    if (!sheet || !scrim || !controlsButton) return;
+    sheet.hidden = false;
+    scrim.hidden = false;
+    controlsButton.setAttribute("aria-expanded", "true");
+    sheetOpen = true;
+    syncBar();
+    closeButton?.focus();
+  }
+  controlsButton?.addEventListener("click", () => {
+    if (sheetOpen) closeSheet(true);
+    else openSheet();
+  });
+  closeButton?.addEventListener("click", () => closeSheet(true));
+  scrim?.addEventListener("click", () => closeSheet(true));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && sheetOpen && panel && document.contains(panel)) {
+      closeSheet(true);
+    }
+  });
+  if (grabber && sheet) {
+    let swipeStartY: number | null = null;
+    let swipeDy = 0;
+    grabber.addEventListener("pointerdown", (event) => {
+      swipeStartY = event.clientY;
+      swipeDy = 0;
+      try {
+        grabber.setPointerCapture(event.pointerId);
+      } catch {
+        // No pointer capture (jsdom) — the up handler still closes.
+      }
+    });
+    grabber.addEventListener("pointermove", (event) => {
+      if (swipeStartY === null) return;
+      swipeDy = Math.max(0, event.clientY - swipeStartY);
+      sheet.style.transform = `translateY(${swipeDy}px)`;
+    });
+    const endSwipe = (): void => {
+      if (swipeStartY === null) return;
+      const dy = swipeDy;
+      swipeStartY = null;
+      swipeDy = 0;
+      sheet.style.transform = "";
+      if (dy > 80) closeSheet(true);
+    };
+    grabber.addEventListener("pointerup", endSwipe);
+    grabber.addEventListener("pointercancel", () => {
+      swipeStartY = null;
+      swipeDy = 0;
+      sheet.style.transform = "";
+    });
+  }
+
+  // --- Panel wiring. Sliders write the shared state and re-render
+  // every tile, never replaying — unless Loop is on, when the loops
+  // are already running and a new value must restart them (there is
+  // no Play while Loop is on, so a restart is the only way the new
+  // value can ever show). Push buttons write, re-render, and replay
+  // all tiles with the cascade: buttons act, sliders set.
+  if (panel) {
+    for (const slider of Array.from(
+      panel.querySelectorAll<HTMLInputElement>("[data-panel-control]"),
+    )) {
+      const key = slider.dataset.panelControl ?? "";
+      if (
+        key !== "duration" &&
+        key !== "distance" &&
+        key !== "gap" &&
+        key !== "delay"
+      ) {
+        continue;
+      }
+      const sliderKey: SharedSliderKey = key;
+      slider.addEventListener("input", () => {
+        shared[sliderKey] = Number(slider.value);
+        syncSharedKey(cards, shared, sliderKey);
+        const output = panel.querySelector<HTMLOutputElement>(
+          `[data-panel-value="${sliderKey}"]`,
+        );
+        if (output) {
+          output.textContent = formatControlValue(
+            sliderKey,
+            shared[sliderKey] as number,
+          );
+        }
+        syncBarReadout(barReadout, shared);
+        if (shared.loop) playAll(cards, shared, running, timers);
+      });
+    }
+    for (const button of Array.from(
+      panel.querySelectorAll<HTMLButtonElement>("[data-panel-easing]"),
+    )) {
+      const easing = button.dataset.panelEasing ?? "";
+      button.addEventListener("click", () => {
+        shared.easing = easing;
+        syncSharedKey(cards, shared, "easing");
+        syncPanelPressed(panel, shared);
+        syncBarReadout(barReadout, shared);
+        playAll(cards, shared, running, timers);
+      });
+    }
+    for (const button of Array.from(
+      panel.querySelectorAll<HTMLButtonElement>("[data-panel-mode]"),
+    )) {
+      const dir = button.dataset.panelMode ?? "";
+      if (dir !== "in" && dir !== "out") continue;
+      button.addEventListener("click", () => {
+        shared.mode = dir;
+        syncSharedKey(cards, shared, "mode");
+        syncPanelPressed(panel, shared);
+        syncBarReadout(barReadout, shared);
+        playAll(cards, shared, running, timers);
+      });
+    }
+    for (const button of Array.from(
+      panel.querySelectorAll<HTMLButtonElement>("[data-panel-direction]"),
+    )) {
+      const dir = button.dataset.panelDirection ?? "";
+      if (
+        dir !== "up" &&
+        dir !== "down" &&
+        dir !== "left" &&
+        dir !== "right"
+      ) {
+        continue;
+      }
+      button.addEventListener("click", () => {
+        shared.direction = dir as "up" | "down" | "left" | "right";
+        syncSharedKey(cards, shared, "direction");
+        syncPanelPressed(panel, shared);
+        syncBarReadout(barReadout, shared);
+        playAll(cards, shared, running, timers);
+      });
+    }
+    const loopButton = panel.querySelector<HTMLButtonElement>(
+      "[data-panel-loop]",
+    );
+    loopButton?.addEventListener("click", () => {
+      shared.loop = !shared.loop;
+      syncPanelPressed(panel, shared);
+      syncPlayVisibility(root, shared);
+      syncBarReadout(barReadout, shared);
+      // Loop on starts the loops at once (Play is hidden, so the
+      // toggle is the only way to start them); Loop off stops the
+      // running loops and the tiles return to rest.
+      if (shared.loop) playAll(cards, shared, running, timers);
+      else cancelAll(cards, running, timers);
+    });
+  }
+
+  // Play — the panel's button and the bottom bar's (same attribute,
+  // two buttons, one behaviour): replay all tiles with the cascade.
+  for (const button of Array.from(
+    root.querySelectorAll<HTMLButtonElement>("[data-panel-play]"),
+  )) {
+    button.addEventListener("click", () => {
+      playAll(cards, shared, running, timers);
+    });
+  }
+
+  // Clicking a tile replays just that tile — every part of it except
+  // its code (selecting text must not replay) and its Copy button.
+  for (const card of cards) {
+    card.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.(".card-config, .card-actions")) return;
+      runTile(card, shared, running);
+    });
+  }
+
+  // --- Reduced motion (§6.5, #91): while the toggle is on, Loop and
+  // Play render disabled — the run would degrade to instant, so the
+  // panel must not promise motion it cannot deliver. A run already
+  // looping is cancelled (the toggle must mean what it says for the
+  // gallery); turning the toggle back off resumes the loops when Loop
+  // is on. The initial state comes from isReducedMotion() — the toggle
+  // is wired before the gallery in main.ts, so its change event fires
+  // before this listener exists. Detached galleries (tests replacing
+  // body HTML) ignore later toggle changes.
+  function syncReducedState(): void {
+    const reduced = isReducedMotion();
+    const loopButton = panel?.querySelector<HTMLButtonElement>(
+      "[data-panel-loop]",
+    );
+    if (loopButton) loopButton.disabled = reduced;
+    for (const button of Array.from(
+      root.querySelectorAll<HTMLButtonElement>("[data-panel-play]"),
+    )) {
+      button.disabled = reduced;
+    }
+    if (reduced) cancelAll(cards, running, timers);
+    else if (shared.loop) playAll(cards, shared, running, timers);
+  }
+  document.addEventListener("animin:motion-change", () => {
+    if (panel && !document.contains(panel)) return;
+    syncReducedState();
+  });
+  syncReducedState();
+  syncPlayVisibility(root, shared);
+  syncBarReadout(barReadout, shared);
 }
