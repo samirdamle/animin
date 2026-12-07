@@ -1841,6 +1841,65 @@ describe("ken-burns demo (issue #73)", () => {
   });
 });
 
+describe("ken-burns image clip (issue #84)", () => {
+  const html = readFileSync(join(process.cwd(), "demo", "index.html"), "utf8");
+  const css = readFileSync(
+    join(process.cwd(), "demo", "src", "styles.css"),
+    "utf8",
+  );
+  const demoSpec = readFileSync(
+    join(process.cwd(), "docs", "demo", "spec.md"),
+    "utf8",
+  );
+
+  it("every ken-burns image with a caption sits inside a .kb-clip wrapper, with the caption outside it", () => {
+    // #84: the figure/card clip only cuts at the figure's bottom edge —
+    // BELOW the figcaption, which lives inside the same figure — so at
+    // the 1.3× peak the image painted over its own caption (hero
+    // 12,716 px² at 360 px; story chapters 8,021–12,379 px²). The clip
+    // has to sit on the image's box: a wrapper around just the <img>.
+    expect(html.match(/<div class="kb-clip">/g)).toHaveLength(4);
+    expect(html).toMatch(
+      /<figure class="hero-image-wrap">\s*<div class="kb-clip">\s*<img id="hero-image"/,
+    );
+    expect(
+      html.match(
+        /<figure class="story-chapter">\s*<div class="kb-clip">\s*<img[^>]*data-animin="ken-burns"/g,
+      ),
+    ).toHaveLength(3);
+    // The caption closes the wrapper first — it is a sibling of the
+    // clip, never inside it (a caption inside the clip would scale
+    // with the image and be painted over by it anyway). Pin the exact
+    // sequence: wrapper opens, img, wrapper closes, then figcaption.
+    expect(
+      html.match(
+        /<div class="kb-clip">\s*<img[^>]*>\s*<\/div>\s*<figcaption/g,
+      ),
+    ).toHaveLength(4);
+    // Scene A needs no wrapper: its figure holds no caption, so the
+    // figure clip already is the image box (measured 0 px²).
+    expect(html).not.toMatch(
+      /<figure class="hero-scene-image-wrap">\s*<div class="kb-clip">/,
+    );
+    expect(html).not.toMatch(
+      /<figure class="hero-scene-image-wrap">[^<]*<figcaption/,
+    );
+  });
+
+  it("the .kb-clip rule clips with the same rounded corners", () => {
+    const clipRule = /\.kb-clip \{[^}]+\}/.exec(css)?.[0] ?? "";
+    expect(clipRule).toContain("overflow: hidden;");
+    expect(clipRule).toContain("border-radius: var(--dm-radius-card);");
+  });
+
+  it("the demo spec names the image-box clip and its numbers", () => {
+    expect(demoSpec).toContain(".kb-clip");
+    expect(demoSpec).toContain("12,716 px²");
+    expect(demoSpec).toContain("8,021");
+    expect(demoSpec).toContain("The clip has to sit on the image's box");
+  });
+});
+
 describe("gallery track hardening (issue #81)", () => {
   const css = readFileSync(
     join(process.cwd(), "demo", "src", "styles.css"),
