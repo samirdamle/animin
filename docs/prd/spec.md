@@ -247,7 +247,7 @@ The common authoring pattern for "one config over *N* elements" is a nested para
 - **Interruption:** calling `play()` on a target that already has a running Animin animation, with `interrupt: "cancel"` (default), cancels the running animation and starts the new one from the new config's `from` state. With `interrupt: "finish"`, the running animation jumps to its end state (`finish()`), then the new one starts. There is no queueing in v0.1 — an animation either cancels or finishes what is running; a queue is a timeline's job, not a single animation's.
 - **Reversal:** `animation.reverse()` (native WAAPI) plays the current keyframes backwards from the current position. For a declarative-path (CSS keyframe) animation there is no live object to reverse — reversal is a JS-API-only capability, and the docs say so. Reversing a finished animation replays it backwards from its end state.
 - **Mode vs reversal:** `mode: "out"` (§3.1 Rule M) is compile-time inversion — it *defines* the animation as an exit, with the exit duration default. `reverse()` is run-time playback reversal of an animation already defined. Prefer `mode` when authoring an exit; use `reverse()` for hover/focus leave-behaviour and imperative control (§6).
-- **Pause:** `pause()` freezes at the current position; `play()` resumes. `cancel()` returns the element to its pre-animation state (per `fill: "both"`, the `from` state is held only while the animation is active — after cancel, inline styles the compiler set are removed, except CSS variables, which persist as harmless inert state).
+- **Pause:** `pause()` freezes at the current position; `play()` resumes. On a `Timeline`, `play()` resumes from the pause point: a step whose currentTime has reached the end of its active interval is skipped — it stays at its end state — the in-flight step continues, later steps keep their schedule, so `play()` never replays a finished step (#66). The check is on currentTime, not playState: `pause()` holds a finished animation at its end and flips its playState to "paused" (verified in real Chromium), so playState cannot tell a finished step from an in-flight one. `play()` on a fully finished timeline is a no-op. `restart()` replays the whole timeline from the top (rewind every step, including finished ones, then play). `cancel()` returns the element to its pre-animation state (per `fill: "both"`, the `from` state is held only while the animation is active — after cancel, inline styles the compiler set are removed, except CSS variables, which persist as harmless inert state).
 - **Finished state:** with `fill: "both"` (default), the end state holds after the animation finishes until cancelled or replaced. With `fill: "none"`, the element returns to its pre-animation state on finish.
 
 ### 5.4 Nesting rules
@@ -376,7 +376,7 @@ function sequence(
 ): Timeline;
 
 interface Timeline {
-  play(): void; pause(): void; reverse(): void;
+  play(): void; pause(): void; restart(): void; reverse(): void;
   cancel(): void; finish(): void;
   readonly totalDuration: number;            // ms, computed (§3.3 Rule L)
   readonly animations: Animation[];          // native animations, in step order
@@ -386,6 +386,7 @@ interface Timeline {
 
 - `steps` use the `Step` shape from §3.3. `options.target` is the default target for steps that omit one. `options.trigger` is the sequence trigger (only the outermost trigger is honoured, §5.4).
 - `Timeline` is the one custom object in the API — it has to exist, because the platform has no sequence object. It is kept minimal: playback controls delegate to the underlying native animations, in order (serial: `reverse()` reverses step order; parallel: all at once).
+- **Resume vs replay (#66):** `play()` resumes from the pause point — a step whose currentTime has reached the end of its active interval is skipped (it stays at its end state), the in-flight step continues, later steps keep their schedule; on a fully finished timeline it is a no-op. `restart()` is the explicit from-the-top path: it rewinds every step (`currentTime = 0`, including finished ones) and plays. A click/event trigger re-fire restarts via `restart()` (§6).
 
 ### 9.3 Registry functions
 
@@ -492,7 +493,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 39894 | 13847 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 40148 | 13899 | 2026-12-04 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |

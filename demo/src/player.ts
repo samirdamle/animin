@@ -122,13 +122,15 @@ export function effectiveTotal(): number {
 // Resting state (demo spec §4.5, §6.3): the build finishes the
 // starting-frame animations (the Config node + caption 1 — the first
 // 2 animations in schedule order), so at rest the stage shows the
-// opening frame instead of a blank stage. Play restarts finished
-// animations (the platform contract — `play()` on a finished
-// animation seeks to the start), so the opening replays from the
-// top. The finish is applied on every build (initial, restart, seek
-// suffix): a suffix timeline's first steps are its chapter's
-// opening, and the `play()` that follows the build restarts them
-// immediately, in the same task, so nothing paints in between.
+// opening frame instead of a blank stage. A freshly built timeline
+// is played with `restart()` (library §9.2, #66): `play()` resumes
+// and skips finished steps, so only `restart()` replays the opening
+// from the top. The finish is applied on every build (initial,
+// restart, seek suffix): a suffix timeline's first steps are its
+// chapter's opening, and the `restart()` that follows the build
+// replays them immediately, in the same task, so nothing paints in
+// between. Play after a pause uses `play()` and resumes — finished
+// chapters stay finished.
 const STARTING_FRAME_ANIMS = 2;
 
 export function wirePlayer(root: ParentNode = document): void {
@@ -160,6 +162,7 @@ export function wirePlayer(root: ParentNode = document): void {
   let elapsed = 0; // ms accumulated across pauses
   let startedAt: number | null = null;
   let playing = false;
+  let fresh = false; // the timeline was just built: its opening is finished (#66)
   let raf = 0;
 
   const build = (steps: Step[]): Timeline => {
@@ -167,6 +170,7 @@ export function wirePlayer(root: ParentNode = document): void {
     timeline.animations
       .slice(0, STARTING_FRAME_ANIMS)
       .forEach((a) => a.finish());
+    fresh = true;
     return timeline;
   };
 
@@ -204,7 +208,15 @@ export function wirePlayer(root: ParentNode = document): void {
       restart();
       return;
     }
-    tl.play();
+    // A freshly built timeline carries its opening finished (resting
+    // state) — Play from the top restarts it, so the opening animates
+    // in. Any later Play resumes from the pause point (#66).
+    if (fresh) {
+      tl.restart();
+      fresh = false;
+    } else {
+      tl.play();
+    }
     startedAt = performance.now();
     playing = true;
     playBtn.textContent = "Play";
@@ -233,7 +245,9 @@ export function wirePlayer(root: ParentNode = document): void {
     startedAt = performance.now();
     playing = true;
     playBtn.textContent = "Play";
-    tl.play();
+    // Freshly built: restart replays the opening from the top (#66).
+    tl.restart();
+    fresh = false;
     raf = requestAnimationFrame(tick);
   };
 
@@ -268,7 +282,10 @@ export function wirePlayer(root: ParentNode = document): void {
     startedAt = performance.now();
     playing = true;
     playBtn.textContent = "Play";
-    tl.play();
+    // Freshly built suffix: restart plays the chapter's opening from
+    // the top (#66).
+    tl.restart();
+    fresh = false;
     update(performance.now());
     raf = requestAnimationFrame(tick);
   };

@@ -43,6 +43,8 @@ import { parseTime, totalDuration, validate } from "./validate";
 export interface Timeline {
   play(): void;
   pause(): void;
+  /** Replay from the top: rewind every step, including finished ones, then play (#66). */
+  restart(): void;
   reverse(): void;
   cancel(): void;
   finish(): void;
@@ -60,6 +62,8 @@ interface Rec {
   el: Element;
   cfg: AnimationConfig;
   owner: object | null;
+  /** End of the active interval in animation time (delay + duration × iterations; Infinity) — `play()` skips a step at/after it (#66). */
+  end: number;
 }
 
 /** Validate and throw the first error (§3.4, §9.1). */
@@ -333,6 +337,15 @@ function makeAnim(
     direction: timing.direction,
     fill: timing.fill,
   };
+  // End of the active interval in animation time (#66): the WAAPI
+  // delay is `start + timing.delay`, and the effect runs
+  // `duration × iterations` after it. `play()` skips a step at/after
+  // this time. Infinity iterations never end.
+  const end =
+    start +
+    timing.delay +
+    timing.duration *
+      (timing.iterations === "infinite" ? Infinity : timing.iterations);
 
   let anim: Animation;
   if (typeof (el as Element).animate === "function") {
@@ -355,7 +368,7 @@ function makeAnim(
     cleanup();
     if (active.get(el)?.anim === anim) active.delete(el);
   });
-  return { anim, el, cfg, owner };
+  return { anim, el, cfg, owner, end };
 }
 
 /**
@@ -849,8 +862,42 @@ export function sequence(
   let handle: TriggerHandle | undefined;
   const tl: Timeline = {
     play() {
+      // Resume semantics (#66): a step whose currentTime has reached
+      // the end of its active interval stays put — the platform's
+      // `play()` rewinds an animation at its end back to the start, so
+      // calling it on every step would replay the steps that already
+      // finished. The check is on currentTime, not playState: `pause()`
+      // holds a finished animation at its end and flips its playState
+      // to "paused" (verified in real Chromium), so playState cannot
+      // tell a finished step from an in-flight one — but currentTime
+      // can. A step paused mid-way (or still in its delay) plays from
+      // its current position, so later steps keep their schedule. A
+      // step that reversed to its start (currentTime 0) is not skipped:
+      // it plays forward from the top. `play()` on a fully finished
+      // timeline is a no-op; `restart()` is the from-the-top path.
+      for (const r of recs) {
+        // `currentTime` is `CSSNumberish | null` in the DOM types —
+        // the library never sets a CSS number, so a plain number
+        // check is the honest guard here.
+        if (
+          typeof r.anim.currentTime === "number" &&
+          r.anim.currentTime >= r.end
+        )
+          continue;
+        interruptFor(r.el, r.cfg, owner);
+        r.anim.play();
+        active.set(r.el, { anim: r.anim, owner });
+      }
+      started = true;
+    },
+    restart() {
+      // From the top (#66): rewind every step — including finished
+      // ones — then play. `currentTime = 0` on a finished animation
+      // seeks it to the start (platform contract); `play()` then runs
+      // it. This is the explicit replay path; `play()` resumes.
       for (const r of recs) {
         interruptFor(r.el, r.cfg, owner);
+        r.anim.currentTime = 0;
         r.anim.play();
         active.set(r.el, { anim: r.anim, owner });
       }
@@ -896,21 +943,28 @@ export function sequence(
     if (triggerEl !== undefined) {
       const fire = () => {
         if (restartOnRefire && started) {
-          // Restart via `currentTime = 0`, not cancel(): a cancel
-          // would fire the `cancel` event and disconnect an in-view
-          // observer (§6, §9.4), and the restart must keep the
-          // trigger wired. Only restart a timeline that has actually
-          // started — a paused-but-never-played one just plays.
+          // Click/event re-fire restarts from the `from` state (§6):
+          // the interrupt rule finishes what is running, then
+          // `restart()` rewinds every step — including finished ones,
+          // which `play()` now skips (#66 resume semantics). Restart
+          // via `currentTime = 0`, not cancel(): a cancel would fire
+          // the `cancel` event and disconnect an in-view observer
+          // (§6, §9.4), and the restart must keep the trigger wired.
+          // Only restart a timeline that has actually started — a
+          // paused-but-never-played one just plays.
           const interrupt = recs[0]?.cfg.interrupt ?? "cancel";
-          for (const r of recs) {
-            if (
-              r.anim.playState === "running" ||
-              r.anim.playState === "paused"
-            ) {
-              if (interrupt === "finish") r.anim.finish();
-              else r.anim.currentTime = 0;
+          if (interrupt === "finish") {
+            for (const r of recs) {
+              if (
+                r.anim.playState === "running" ||
+                r.anim.playState === "paused"
+              ) {
+                r.anim.finish();
+              }
             }
           }
+          tl.restart();
+          return;
         }
         tl.play();
       };
