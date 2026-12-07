@@ -12,38 +12,42 @@ const THEME_KEY = "animin-demo-theme";
 const MOTION_KEY = "animin-demo-motion";
 
 // --- Reduced motion (demo spec §6.5) -------------------------------------
-// When the toggle is on, every animin()/sequence() call the demo makes
-// spreads motionConfig() in and passes reducedMotion: "instant". When
-// off, it passes nothing and the library default ("auto", honouring the
-// OS) applies. The toggle affects the next run of each animation, not
-// a running one. CSS-path (scan-wired) elements are degraded by the
-// stylesheet rule in styles.css instead.
+// The header toggle is the demo's motion switch, and it means what it
+// says (#85): when on, every animin()/sequence() call the demo makes
+// spreads motionConfig() in and passes reducedMotion: "instant"; when
+// off, it passes reducedMotion: "off" — full motion at the chosen
+// duration, on any OS. The old shape (off passed nothing, so the
+// library default "auto" still capped duration at 200 ms on a
+// reduced-motion OS) made the toggle a lie: off did not mean off, and
+// the gallery's duration slider promised 2000 ms while the animation
+// ran in 0 ms. Default state follows the OS; the toggle overrides it
+// and persists in localStorage. The toggle affects the next run of
+// each animation, not a running one. CSS-path (scan-wired) elements
+// are degraded by the stylesheet rule in styles.css instead.
 let reduced = false;
 
 export function isReducedMotion(): boolean {
   return reduced;
 }
 
-/** Spread into every demo config at creation time. */
-export function motionConfig(): { reducedMotion?: "instant" } {
-  return reduced ? { reducedMotion: "instant" } : {};
+/** Spread into every demo config at creation time. The toggle is a
+ *  true switch (#85): on passes "instant", off passes "off" — full
+ *  motion at the chosen duration, on any OS. Never `{}`: an empty
+ *  spread would fall back to the library default "auto", which still
+ *  caps duration at 200 ms on a reduced-motion OS. */
+export function motionConfig(): { reducedMotion: "instant" | "off" } {
+  return reduced ? { reducedMotion: "instant" } : { reducedMotion: "off" };
 }
 
 /**
  * The degradation actually in force for a run made right now: the
- * toggle ("instant") wins; otherwise the OS preference ("auto"); null
- * when nothing degrades. The player (player.ts) uses this so its
- * progress bar tracks the degraded total, not the nominal one.
+ * toggle (on → "instant") wins; when it is off the demo passes "off",
+ * so the OS preference no longer degrades demo runs and there is
+ * nothing to track — null. The player (player.ts) uses this so its
+ * progress bar tracks the same reality the runs do.
  */
-export function effectiveDegradation(): "instant" | "auto" | null {
-  if (reduced) return "instant";
-  if (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    return "auto";
-  }
-  return null;
+export function effectiveDegradation(): "instant" | null {
+  return reduced ? "instant" : null;
 }
 
 // --- Theme toggle (demo spec §5.3) ---------------------------------------
@@ -88,6 +92,14 @@ export function wireMotionToggle(button: HTMLButtonElement): void {
     button.setAttribute("aria-pressed", String(on));
     if (on) document.documentElement.dataset.motion = "reduced";
     else delete document.documentElement.dataset.motion;
+    // The gallery notice (#85): visible exactly while reduced motion
+    // is in force, so the user sees WHY the animations run instantly
+    // and where the switch is.
+    for (const note of Array.from(
+      document.querySelectorAll("[data-motion-note]"),
+    )) {
+      (note as HTMLElement).hidden = !on;
+    }
     try {
       localStorage.setItem(MOTION_KEY, on ? "on" : "off");
     } catch {

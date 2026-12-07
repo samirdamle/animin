@@ -46,6 +46,11 @@ import {
   wireGallery,
 } from "../demo/src/gallery";
 import {
+  effectiveDegradation,
+  motionConfig,
+  wireMotionToggle,
+} from "../demo/src/chrome";
+import {
   HERO_TIMELINE,
   SCENE_A_TIMELINE,
   wireHero,
@@ -1616,5 +1621,138 @@ describe("gallery track hardening (issue #81)", () => {
     expect(demoSpec).toContain("331 px in a 312 px container");
     expect(demoSpec).toContain("339.8 px");
     expect(demoSpec).toContain('forced back to "12000 ms"');
+  });
+});
+
+describe("easing duration (issue #85)", () => {
+  const TOGGLE_HTML =
+    '<button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button><p data-motion-note hidden>note</p>';
+
+  /** Wire the header toggle on a fresh button; returns it. The
+   *  module-level `reduced` state is reset by the wire itself (apply
+   *  runs at wire time from the OS / stored value), so each test is
+   *  self-contained regardless of file order. */
+  function wireToggle(): HTMLButtonElement {
+    localStorage.removeItem("animin-demo-motion");
+    document.body.innerHTML = TOGGLE_HTML;
+    const button = document.querySelector(
+      "#motion-toggle",
+    ) as HTMLButtonElement;
+    wireMotionToggle(button);
+    return button;
+  }
+
+  it("every option path replays the card's current duration and delay", () => {
+    // The toggle must be off for the runs to carry the chosen values:
+    // on a reduced-motion OS the toggle defaults on and the runs are
+    // instant by design (§6.5) — the audit below is the no-degradation
+    // case, and the toggle tests pin which state is which.
+    wireToggle();
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const setSlider = (key: string, value: string): void => {
+      const slider = card.querySelector(
+        `[data-control="${key}"]`,
+      ) as HTMLInputElement;
+      slider.value = value;
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    setSlider("duration", "2000");
+    setSlider("delay", "500");
+    expect(cardShownConfig(card)?.duration).toBe(2000);
+    expect(cardShownConfig(card)?.delay).toBe(500);
+    // Each push-button path replays: the last animate() call must
+    // carry the CURRENT slider values, never a stale default.
+    const click = (selector: string): void => {
+      (card.querySelector(selector) as HTMLButtonElement).click();
+      const last = animateCalls.at(-1);
+      expect(last?.options.duration).toBe(2000);
+      expect(last?.options.delay).toBe(500);
+    };
+    click('[data-gallery-easing="smooth"]');
+    click('[data-gallery-easing="linear"]');
+    click("[data-gallery-play]");
+    click('[data-gallery-mode="out"]');
+    click('[data-gallery-direction="down"]');
+  });
+
+  it("motionConfig() is a true switch: off passes reducedMotion 'off', on passes 'instant'", () => {
+    const button = wireToggle();
+    // This file's matchMedia stub is no-preference: default off.
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(motionConfig()).toEqual({ reducedMotion: "off" });
+    expect(effectiveDegradation()).toBeNull();
+    expect(
+      document.querySelector("[data-motion-note]")?.hasAttribute("hidden"),
+    ).toBe(true);
+    button.click();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(motionConfig()).toEqual({ reducedMotion: "instant" });
+    expect(effectiveDegradation()).toBe("instant");
+    expect(document.documentElement.dataset.motion).toBe("reduced");
+    expect(
+      document.querySelector("[data-motion-note]")?.hasAttribute("hidden"),
+    ).toBe(false);
+    button.click();
+    expect(motionConfig()).toEqual({ reducedMotion: "off" });
+    expect(effectiveDegradation()).toBeNull();
+    expect(document.documentElement.dataset.motion).toBeUndefined();
+    expect(
+      document.querySelector("[data-motion-note]")?.hasAttribute("hidden"),
+    ).toBe(true);
+  });
+
+  it("on a reduced-motion OS the toggle defaults on and the notice shows", () => {
+    // Override the file's no-preference matchMedia stub for this test.
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("prefers-reduced-motion"),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const button = wireToggle();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(motionConfig()).toEqual({ reducedMotion: "instant" });
+    expect(effectiveDegradation()).toBe("instant");
+    expect(document.documentElement.dataset.motion).toBe("reduced");
+    expect(
+      document.querySelector("[data-motion-note]")?.hasAttribute("hidden"),
+    ).toBe(false);
+    // And switching it off is the escape: full motion, notice hidden.
+    button.click();
+    expect(motionConfig()).toEqual({ reducedMotion: "off" });
+    expect(effectiveDegradation()).toBeNull();
+    expect(
+      document.querySelector("[data-motion-note]")?.hasAttribute("hidden"),
+    ).toBe(true);
+  });
+
+  it("the demo spec locks the toggle semantics and the gallery notice", () => {
+    const demoSpec = readFileSync(
+      join(process.cwd(), "docs", "demo", "spec.md"),
+      "utf8",
+    );
+    expect(demoSpec).toContain('passes `reducedMotion: "off"`');
+    expect(demoSpec).toContain("[data-motion-note]");
+    expect(demoSpec).toContain("2000 ms duration slider ran in 0 ms");
+    expect(demoSpec).toContain(
+      "Every replay runs the shown values (#85)",
+    );
+  });
+
+  it("the built gallery carries the motion notice, hidden by default", () => {
+    const html = readFileSync(
+      join(process.cwd(), "demo", "index.html"),
+      "utf8",
+    );
+    expect(html).toContain('data-motion-note hidden');
+    expect(html).toContain("Reduced motion is on");
+    expect(html).toContain("Turn off Reduce motion above");
   });
 });
