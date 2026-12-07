@@ -740,6 +740,267 @@ describe("gallery generation", () => {
   });
 });
 
+// --- Gallery control sync (#86) -------------------------------------------
+//
+// One shared control state for the gallery: duration, distance, stagger
+// gap, delay, easing, and Mode sync across all 21 cards. Direction is
+// the deliberate exception — it stays per-card (on the Fade card it
+// swaps the preset, on Wipe/slide-out it sets an edge, elsewhere it is
+// disabled), so syncing it would change other cards' presets.
+
+describe("gallery control sync (#86)", () => {
+  function allCards(): HTMLElement[] {
+    return Array.from(
+      document.querySelectorAll(".gallery-card"),
+    ) as HTMLElement[];
+  }
+
+  function setSliderOn(
+    card: Element,
+    key: string,
+    value: string,
+  ): void {
+    const slider = card.querySelector(
+      `[data-control="${key}"]`,
+    ) as HTMLInputElement;
+    slider.value = value;
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  it("duration slider on one card syncs every card's slider, readout, and shown code — and never replays", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const first = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const before = animateCalls.length;
+    setSliderOn(first, "duration", "1500");
+    expect(animateCalls.length).toBe(before);
+    for (const card of allCards()) {
+      const slider = card.querySelector(
+        '[data-control="duration"]',
+      ) as HTMLInputElement;
+      expect(slider.value).toBe("1500");
+      expect(card.querySelector('[data-value="duration"]')?.textContent).toBe(
+        "1500 ms",
+      );
+      expect(cardShownConfig(card)?.duration).toBe(1500);
+    }
+  });
+
+  it("easing button on one card syncs every card's pressed state and shown code, and only that card replays", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const source = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const linear = source.querySelector(
+      '[data-gallery-easing="linear"]',
+    ) as HTMLButtonElement;
+    const before = animateCalls.length;
+    linear.click();
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls.at(-1)?.target).toBe(sampleElement(source));
+    expect(animateCalls.at(-1)?.options.easing).toBe("linear");
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.easing).toBe("linear");
+      const buttons = Array.from(
+        card.querySelectorAll("[data-gallery-easing]"),
+      ) as HTMLButtonElement[];
+      for (const button of buttons) {
+        expect(button.getAttribute("aria-pressed")).toBe(
+          String(button.dataset.galleryEasing === "linear"),
+        );
+      }
+    }
+  });
+
+  it("distance, stagger gap, and delay sync; delay 0 removes the key on all cards", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const fadeUp = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const assemble = document.querySelector(
+      '.gallery-card[data-preset="assemble"]',
+    ) as HTMLElement;
+    setSliderOn(fadeUp, "distance", "48");
+    for (const card of allCards()) {
+      const slider = card.querySelector(
+        '[data-control="distance"]',
+      ) as HTMLInputElement;
+      if (slider.disabled) {
+        // The parameter does not apply to this preset: the sync skips
+        // the card — no key added, readout still "—".
+        expect(cardShownConfig(card)?.distance).toBeUndefined();
+        expect(
+          card.querySelector('[data-value="distance"]')?.textContent,
+        ).toBe("—");
+      } else {
+        expect(slider.value).toBe("48");
+        expect(cardShownConfig(card)?.distance).toBe(48);
+      }
+    }
+    // Stagger gap applies only to assemble — the only card whose gap
+    // slider is live — so syncing it changes that card alone.
+    setSliderOn(assemble, "gap", "200");
+    expect(cardShownConfig(assemble)?.gap).toBe(200);
+    for (const card of allCards()) {
+      if (card === assemble) continue;
+      expect(cardShownConfig(card)?.gap).toBeUndefined();
+    }
+    setSliderOn(fadeUp, "delay", "500");
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.delay).toBe(500);
+    }
+    setSliderOn(fadeUp, "delay", "0");
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.delay).toBeUndefined();
+      expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
+        "0 ms",
+      );
+    }
+  });
+
+  it("Mode syncs across cards and respects each card's natural: Exit then Enter", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const fadeUp = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const exit = fadeUp.querySelector(
+      '[data-gallery-mode="out"]',
+    ) as HTMLButtonElement;
+    const enter = fadeUp.querySelector(
+      '[data-gallery-mode="in"]',
+    ) as HTMLButtonElement;
+    exit.click();
+    for (const card of allCards()) {
+      const buttons = Array.from(
+        card.querySelectorAll("[data-gallery-mode]"),
+      ) as HTMLButtonElement[];
+      if (buttons.every((b) => b.disabled)) {
+        // Direction-neutral card: mode is ignored, the sync skips it.
+        expect(cardShownConfig(card)?.mode).toBeUndefined();
+        continue;
+      }
+      const natural = (card as HTMLElement).dataset.natural ?? "none";
+      expect(
+        card
+          .querySelector('[data-gallery-mode="out"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true");
+      if (natural === "out") expect(cardShownConfig(card)?.mode).toBeUndefined();
+      else expect(cardShownConfig(card)?.mode).toBe("out");
+    }
+    enter.click();
+    for (const card of allCards()) {
+      const buttons = Array.from(
+        card.querySelectorAll("[data-gallery-mode]"),
+      ) as HTMLButtonElement[];
+      if (buttons.every((b) => b.disabled)) continue;
+      const natural = (card as HTMLElement).dataset.natural ?? "none";
+      if (natural === "in") expect(cardShownConfig(card)?.mode).toBeUndefined();
+      else expect(cardShownConfig(card)?.mode).toBe("in");
+    }
+  });
+
+  it("duration clamps to each card's own slider range: 5000 on Ken Burns is 2000 on Fade", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const kenBurns = document.querySelector(
+      '.gallery-card[data-preset="ken-burns"]',
+    ) as HTMLElement;
+    const fadeUp = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    setSliderOn(kenBurns, "duration", "5000");
+    expect(cardShownConfig(kenBurns)?.duration).toBe(5000);
+    expect(
+      kenBurns.querySelector('[data-value="duration"]')?.textContent,
+    ).toBe("5000 ms");
+    // Fade's slider tops out at 2000 (max(2000, default)): the shared
+    // value is the request, the applied value is what the slider,
+    // readout, and code show.
+    const fadeSlider = fadeUp.querySelector(
+      '[data-control="duration"]',
+    ) as HTMLInputElement;
+    expect(fadeSlider.value).toBe("2000");
+    expect(cardShownConfig(fadeUp)?.duration).toBe(2000);
+    expect(fadeUp.querySelector('[data-value="duration"]')?.textContent).toBe(
+      "2000 ms",
+    );
+  });
+
+  it("Direction stays per-card: swapping the Fade preset changes no other card, and synced values survive the swap", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    const fade = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    setSliderOn(fade, "duration", "1500");
+    const before = new Map(
+      allCards().map((card) => [
+        card,
+        card.querySelector(".card-config")?.textContent,
+      ]),
+    );
+    const left = fade.querySelector(
+      '[data-gallery-direction="left"]',
+    ) as HTMLButtonElement;
+    left.click();
+    expect(cardShownConfig(fade)?.preset).toBe("fade-left");
+    expect(cardShownConfig(fade)?.duration).toBe(1500);
+    for (const card of allCards()) {
+      if (card === fade) continue;
+      expect(card.querySelector(".card-config")?.textContent).toBe(
+        before.get(card),
+      );
+    }
+  });
+
+  it("at-rest identity holds after a round-trip: synced delay and mode return to absent, duration stays shared", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    wireGallery();
+    // Fresh render: every card shows exactly its defaults.
+    for (const record of cardRecords(PRESETS)) {
+      const card = document.querySelector(
+        `.gallery-card[data-preset="${record.name}"]`,
+      ) as HTMLElement;
+      expect(cardShownConfig(card)).toEqual(cardConfig(record));
+    }
+    const fadeUp = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    setSliderOn(fadeUp, "duration", "1500");
+    setSliderOn(fadeUp, "delay", "500");
+    const exit = fadeUp.querySelector(
+      '[data-gallery-mode="out"]',
+    ) as HTMLButtonElement;
+    exit.click();
+    const enter = fadeUp.querySelector(
+      '[data-gallery-mode="in"]',
+    ) as HTMLButtonElement;
+    enter.click();
+    setSliderOn(fadeUp, "delay", "0");
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.delay).toBeUndefined();
+      const natural = (card as HTMLElement).dataset.natural ?? "none";
+      const buttons = Array.from(
+        card.querySelectorAll("[data-gallery-mode]"),
+      ) as HTMLButtonElement[];
+      if (buttons.every((b) => b.disabled)) continue;
+      // Back to the natural direction: the mode key is gone on the
+      // cards whose natural is "in", present as "in" on the rest.
+      if (natural === "in") expect(cardShownConfig(card)?.mode).toBeUndefined();
+      else expect(cardShownConfig(card)?.mode).toBe("in");
+      // Duration is a defaults key, not a conditional one: the shared
+      // value stays everywhere it applies.
+      expect(cardShownConfig(card)?.duration).toBe(1500);
+    }
+  });
+});
+
 // --- Playground (§3.4, §6.2) ----------------------------------------------
 
 describe("playground", () => {
