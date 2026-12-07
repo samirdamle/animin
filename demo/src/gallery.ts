@@ -11,6 +11,17 @@
 // replaying cancels the previous animation on that sample (§5.3
 // interrupt "cancel" is the default).
 //
+// Shared control state (#86): duration, distance, stagger gap, delay,
+// easing, and Mode are ONE state for the whole gallery, not per-card.
+// Changing any of them on any card writes the shared state first, then
+// re-renders all 21 cards (slider positions + readouts, `aria-pressed`,
+// shown code). Each card keeps its own preset — syncing never changes
+// what a card animates, only how. Direction is the deliberate
+// exception: it stays per-card, because on the Fade card it swaps the
+// preset, on Wipe/slide-out it sets an edge, and elsewhere it is
+// disabled — syncing it would change other cards' presets, which is
+// not "the same selection".
+//
 // At-rest identity (§6.1): with every control at its starting position
 // the shown config is exactly `{ preset, ...defaults }`. A control that
 // returns to its starting value removes the key it added — `delay` is
@@ -91,69 +102,194 @@ function playCard(card: Element): void {
   animin(sample, { ...config, ...motionConfig() });
 }
 
-/** One slider row: `input` updates the code + readout live and never
- *  replays (spec §6.1 — buttons act, sliders set). `delay` is the only
- *  slider whose key is conditional: 0 removes it, above 0 adds it. */
-function wireSlider(card: Element, slider: HTMLInputElement): void {
-  const key = slider.dataset.control ?? "";
-  const output = card.querySelector<HTMLOutputElement>(
-    `[data-value="${key}"]`,
+/** Keys synced across all gallery cards (#86). Direction is the
+ *  deliberate exception — it stays per-card (see `wireDirectionButton`).
+ *  Slider keys are numbers; `easing` is a built-in name; `mode` is the
+ *  config value behind the Enter / Exit labels (library Rule M). */
+type SharedControlKey =
+  | "duration"
+  | "distance"
+  | "gap"
+  | "delay"
+  | "easing"
+  | "mode";
+
+/** Slider keys of the shared state. */
+type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
+
+/** One shared control state for the gallery (#86): the values every
+ *  card shows for the synced keys. A key absent here is at rest — the
+ *  card shows its own default. The state holds VALUES, not per-card
+ *  defaults: once a value is set, every card it applies to shows that
+ *  value (clamped to the card's own slider range), and there is no
+ *  per-card "back to my default" — reload restores the at-rest gallery.
+ *  The only key-removing cases are the existing ones — delay 0 and
+ *  mode-at-natural — now applied to all cards. Created fresh per
+ *  `wireGallery` call, so a re-render starts from at-rest. */
+type GallerySharedState = {
+  duration?: number;
+  distance?: number;
+  gap?: number;
+  delay?: number;
+  easing?: string;
+  mode?: "in" | "out";
+};
+
+/** Apply one shared key to one card (#86): write the value into the
+ *  shown config (through `writeShownConfig`, so the code stays the
+ *  source of truth), move the slider / pressed state to match. A
+ *  control that does not apply to this card (disabled slider or button
+ *  group) is skipped — the card's config is untouched for that key,
+ *  and its control stays disabled with "—". Slider values clamp to the
+ *  card's own range (duration ranges differ: max is `max(2000,
+ *  default)`), so the slider, readout, and code always agree on the
+ *  applied value. */
+function applySharedKey(
+  card: Element,
+  shared: GallerySharedState,
+  key: SharedControlKey,
+): void {
+  const config = cardShownConfig(card);
+  if (!config) return;
+  const shown: Record<string, unknown> = { ...config };
+  if (
+    key === "duration" ||
+    key === "distance" ||
+    key === "gap" ||
+    key === "delay"
+  ) {
+    const value = shared[key];
+    if (value === undefined) return;
+    const slider = card.querySelector<HTMLInputElement>(
+      `[data-control="${key}"]`,
+    );
+    if (!slider || slider.disabled) return;
+    const applied = Math.min(
+      Math.max(value, Number(slider.min)),
+      Number(slider.max),
+    );
+    if (key === "delay" && applied === 0) delete shown.delay;
+    else shown[key] = applied;
+    writeShownConfig(card, shown);
+    slider.value = String(applied);
+    const output = card.querySelector<HTMLOutputElement>(
+      `[data-value="${key}"]`,
+    );
+    if (output) output.textContent = formatControlValue(key, applied);
+    return;
+  }
+  if (key === "easing") {
+    const value = shared.easing;
+    if (value === undefined) return;
+    shown.easing = value;
+    writeShownConfig(card, shown);
+    for (const button of Array.from(
+      card.querySelectorAll<HTMLButtonElement>("[data-gallery-easing]"),
+    )) {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.galleryEasing === value),
+      );
+    }
+    return;
+  }
+  // mode
+  const value = shared.mode;
+  if (value === undefined) return;
+  const natural = (card as HTMLElement).dataset.natural ?? "none";
+  const buttons = Array.from(
+    card.querySelectorAll<HTMLButtonElement>("[data-gallery-mode]"),
   );
+  if (buttons.length === 0 || buttons.every((b) => b.disabled)) return;
+  if (value === natural) delete shown.mode;
+  else shown.mode = value;
+  writeShownConfig(card, shown);
+  for (const button of buttons) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.galleryMode === value),
+    );
+  }
+}
+
+/** Write one shared key, then re-render every card with it (#86).
+ *  Only the card whose control was touched replays (and only for push
+ *  buttons — sliders never replay); the other cards update silently. */
+function syncSharedKey(
+  cards: Element[],
+  shared: GallerySharedState,
+  key: SharedControlKey,
+): void {
+  for (const card of cards) applySharedKey(card, shared, key);
+}
+
+/** One slider row: `input` writes the shared state, then re-renders
+ *  every card with the new value (spec §6.1 — buttons act, sliders
+ *  set). `delay` is the only slider whose key is conditional: 0 removes
+ *  it, above 0 adds it — now on all cards, not just this one. */
+function wireSlider(
+  card: Element,
+  slider: HTMLInputElement,
+  cards: Element[],
+  shared: GallerySharedState,
+): void {
+  const key = slider.dataset.control ?? "";
+  if (
+    key !== "duration" &&
+    key !== "distance" &&
+    key !== "gap" &&
+    key !== "delay"
+  ) {
+    return;
+  }
+  const sliderKey: SharedSliderKey = key;
   slider.addEventListener("input", () => {
     const config = cardShownConfig(card);
     if (!config) return;
-    const value = Number(slider.value);
-    const shown: Record<string, unknown> = { ...config };
-    if (key === "delay" && value === 0) delete shown.delay;
-    else shown[key] = value;
-    writeShownConfig(card, shown);
-    if (output) output.textContent = formatControlValue(key, value);
+    shared[sliderKey] = Number(slider.value);
+    syncSharedKey(cards, shared, sliderKey);
   });
 }
 
-/** One easing push button: update the code, mark this button pressed,
- *  and replay immediately — a discrete choice shows itself at once. */
-function wireEasingButton(card: Element, button: HTMLButtonElement): void {
+/** One easing push button: write the shared state, re-render every
+ *  card, and replay this card immediately — a discrete choice shows
+ *  itself at once. */
+function wireEasingButton(
+  card: Element,
+  button: HTMLButtonElement,
+  cards: Element[],
+  shared: GallerySharedState,
+): void {
   const easing = button.dataset.galleryEasing ?? "";
   button.addEventListener("click", () => {
     const config = cardShownConfig(card);
     if (!config) return;
-    const shown: Record<string, unknown> = { ...config, easing };
-    writeShownConfig(card, shown);
-    for (const other of Array.from(
-      card.querySelectorAll<HTMLButtonElement>("[data-gallery-easing]"),
-    )) {
-      other.setAttribute(
-        "aria-pressed",
-        String(other === button),
-      );
-    }
+    shared.easing = easing;
+    syncSharedKey(cards, shared, "easing");
     playCard(card);
   });
 }
 
-/** One mode push button (Enter / Exit): flip `mode` from the card's
- *  natural direction, update the code, mark this button pressed, and
- *  replay — the same behaviour the old single toggle had, as two
- *  buttons. The labels are human words; the config value they write is
- *  still `mode: "in" | "out"` (library Rule M). When the chosen
- *  direction IS the natural one the `mode` key drops out of the shown
- *  config; otherwise it is explicit. */
-function wireModeButton(card: Element, button: HTMLButtonElement): void {
-  const natural = (card as HTMLElement).dataset.natural ?? "none";
+/** One mode push button (Enter / Exit): write the shared state,
+ *  re-render every card, and replay this card — the same behaviour the
+ *  old single toggle had, as two buttons. The labels are human words;
+ *  the config value they write is still `mode: "in" | "out"` (library
+ *  Rule M). When the chosen direction IS a card's natural one the
+ *  `mode` key drops out of that card's shown config; otherwise it is
+ *  explicit — per card, from the one shared direction. */
+function wireModeButton(
+  card: Element,
+  button: HTMLButtonElement,
+  cards: Element[],
+  shared: GallerySharedState,
+): void {
   const dir = button.dataset.galleryMode ?? "";
+  if (dir !== "in" && dir !== "out") return;
   button.addEventListener("click", () => {
     const config = cardShownConfig(card);
     if (!config) return;
-    const shown: Record<string, unknown> = { ...config };
-    if (dir === natural) delete shown.mode;
-    else shown.mode = dir;
-    writeShownConfig(card, shown);
-    for (const other of Array.from(
-      card.querySelectorAll<HTMLButtonElement>("[data-gallery-mode]"),
-    )) {
-      other.setAttribute("aria-pressed", String(other === button));
-    }
+    shared.mode = dir;
+    syncSharedKey(cards, shared, "mode");
     playCard(card);
   });
 }
@@ -217,6 +353,10 @@ export function wireGallery(root: ParentNode = document): void {
       `gallery: ${cards.length} cards rendered but the gallery has ${GALLERY_CARD_COUNT} cards — the build and the bundle disagree`,
     );
   }
+  // One shared control state for the gallery (#86), created fresh per
+  // wiring — a re-render starts from at-rest, with every card showing
+  // its own defaults.
+  const shared: GallerySharedState = {};
   for (const card of cards) {
     const play = card.querySelector<HTMLButtonElement>("[data-gallery-play]");
     play?.addEventListener("click", () => playCard(card));
@@ -224,12 +364,12 @@ export function wireGallery(root: ParentNode = document): void {
     for (const slider of Array.from(
       card.querySelectorAll<HTMLInputElement>('input[type="range"]'),
     )) {
-      wireSlider(card, slider);
+      wireSlider(card, slider, cards, shared);
     }
     for (const button of Array.from(
       card.querySelectorAll<HTMLButtonElement>("[data-gallery-easing]"),
     )) {
-      wireEasingButton(card, button);
+      wireEasingButton(card, button, cards, shared);
     }
     // Direction-neutral cards render their mode group disabled (§6.1)
     // — `mode` is ignored for them, so a live button would lie. A
@@ -240,7 +380,7 @@ export function wireGallery(root: ParentNode = document): void {
         "[data-gallery-mode]:not([disabled])",
       ),
     )) {
-      wireModeButton(card, button);
+      wireModeButton(card, button, cards, shared);
     }
     // Direction buttons are disabled where they cannot change what
     // the card does (every card but Fade, Wipe, slide-out, and the
