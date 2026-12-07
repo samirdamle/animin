@@ -210,24 +210,70 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-card .card-actions { display: flex; gap: calc(var(--dm-space) * 1); flex-wrap: wrap; margin-top: auto; }
 .gallery-card .card-actions button { padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.5); font-size: 0.875rem; }
 
-/* --- Gallery control panel (demo spec §6.1, #60) ------------------------ */
-/* Sliders + push buttons, one panel per card. Rows are flex so the
- * slider takes whatever width the label/value leave — the panel stacks
- * vertically and the card never overflows at 360 px. Every target is
- * ≥ 44 px (§5.5); the pressed state reuses the global
+/* --- Gallery layout + single shared panel (demo spec §3.2, §6.1, #91) -- */
+/* Below 1100 px the layout is one column: the panel lives in the
+ * bottom sheet, the grid takes the full width. At ≥ 1100 px the panel
+ * sits in a ~320 px left column (sticky, 80 px below the viewport
+ * top: the 64 px sticky header + 16 px gap) and the tiles fill the
+ * right column. Every grid child carries min-width: 0 and the tile
+ * tracks are minmax(0, 1fr) (#81) — a bare 1fr track floors on
+ * min-content and re-opens the 360 px overflow. */
+.gallery-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--dm-space) * 2); align-items: start; }
+.gallery-layout > * { min-width: 0; }
+@media (min-width: 1100px) {
+  .gallery-layout { grid-template-columns: 320px minmax(0, 1fr); }
+  .gallery-panel-slot { position: sticky; top: 80px; }
+}
+/* The panel: one box of controls, rendered once (scripts/gallery.mjs
+ * renderPanel), with the same inventory as the old per-card panels
+ * (#60): sliders + push buttons. Rows are flex so the slider takes
+ * whatever width the label/value leave. Every target is ≥ 44 px
+ * (§5.5); the pressed state reuses the global
  * `button[aria-pressed="true"]` rule. */
-.gallery-card .card-controls { display: flex; flex-direction: column; gap: calc(var(--dm-space) * 0.5); }
-.gallery-card .control-row { display: flex; align-items: center; gap: calc(var(--dm-space) * 1); min-height: 44px; }
-.gallery-card .control-row > label,
-.gallery-card .control-row > .control-label { flex: 0 0 92px; font-size: 0.875rem; color: var(--dm-ink-muted); }
-.gallery-card .control-row input[type="range"] { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--dm-accent); }
-.gallery-card .control-row output { flex: 0 0 60px; font-size: 0.875rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.gallery-card .control-row input[type="range"]:disabled { opacity: 0.4; }
-.gallery-card .control-row input[type="range"]:disabled + output { opacity: 0.4; }
-.gallery-card .control-row:has(> input[type="range"]:disabled) > label { opacity: 0.4; }
-.gallery-card .control-buttons { flex-wrap: wrap; row-gap: calc(var(--dm-space) * 0.5); }
-.gallery-card .control-buttons button { min-height: 44px; padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.25); font-size: 0.875rem; }
-.gallery-card .control-buttons button:disabled { opacity: 0.4; }
+.gallery-panel { background: var(--dm-panel); border: 1px solid var(--dm-line); border-radius: var(--dm-radius-card); padding: calc(var(--dm-space) * 2); display: flex; flex-direction: column; gap: calc(var(--dm-space) * 0.5); }
+.gallery-panel h3 { margin: 0; font-size: 1.125rem; }
+.gallery-panel .control-row { display: flex; align-items: center; gap: calc(var(--dm-space) * 1); min-height: 44px; }
+.gallery-panel .control-row > label,
+.gallery-panel .control-row > .control-label { flex: 0 0 92px; font-size: 0.875rem; color: var(--dm-ink-muted); }
+.gallery-panel .control-row input[type="range"] { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--dm-accent); }
+.gallery-panel .control-row output { flex: 0 0 60px; font-size: 0.875rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gallery-panel .control-buttons { flex-wrap: wrap; row-gap: calc(var(--dm-space) * 0.5); }
+.gallery-panel .control-buttons button { min-height: 44px; padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.25); font-size: 0.875rem; }
+.gallery-panel .control-buttons button:disabled { opacity: 0.4; }
+.gallery-panel .panel-play { flex: 1 1 auto; min-height: 44px; }
+/* A tile is clickable — clicking it replays just that tile (§6.1, #91)
+ * — so it reads as one, with the code inside still selectable text. */
+.gallery-card { cursor: pointer; }
+.gallery-card:hover { border-color: var(--dm-accent); }
+.gallery-card .card-config { cursor: text; }
+
+/* --- Bottom sheet + bottom bar (demo spec §6.1, #91; below 1100 px) ----- */
+/* Desktop never sees them: the sheet, scrim and bar are display:none
+ * at ≥ 1100 px, where the panel lives in its sidebar slot. Below it,
+ * the bar is a fixed bottom strip (Controls + Play + readout) that
+ * appears only while the gallery is in view (`.is-visible`, set by
+ * IntersectionObserver in gallery.ts) and hides while the sheet is
+ * open. The sheet is half the viewport tall and slides up over the
+ * scrim; the grabber is the swipe handle (touch-action: none so the
+ * pointer events reach the runtime instead of the scroll). The
+ * section's bottom padding clears the bar so the last tile is never
+ * hidden under it. */
+.gallery-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); z-index: 30; }
+.gallery-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 60vh; overflow-y: auto; background: var(--dm-panel); border-top: 1px solid var(--dm-line); border-radius: var(--dm-radius-card) var(--dm-radius-card) 0 0; padding: calc(var(--dm-space) * 2); padding-bottom: calc(var(--dm-space) * 3); }
+.gallery-sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.gallery-sheet .sheet-grabber { width: 48px; height: 8px; border-radius: 4px; background: var(--dm-line); touch-action: none; cursor: grab; }
+.gallery-sheet .sheet-head button { min-height: 44px; }
+.gallery-sheet .gallery-panel { background: none; border: 0; padding: 0; border-radius: 0; }
+.gallery-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: none; align-items: center; gap: calc(var(--dm-space) * 1); background: var(--dm-panel); border-top: 1px solid var(--dm-line); padding: calc(var(--dm-space) * 1); }
+.gallery-bar.is-visible { display: flex; }
+.gallery-bar .bar-readout { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--dm-ink-muted); text-align: center; }
+.gallery-bar button { min-height: 44px; }
+@media (min-width: 1100px) {
+  .gallery-sheet, .gallery-scrim, .gallery-bar, .gallery-bar.is-visible { display: none; }
+}
+@media (max-width: 1099px) {
+  #gallery { padding-bottom: calc(var(--dm-space) * 9.5); }
+}
 
 /* --- Scenes (Act 3, demo spec §3.3) ------------------------------------- */
 .scene { margin-top: calc(var(--dm-space) * 6); }

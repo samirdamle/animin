@@ -57,14 +57,21 @@ const PRESETS = (
 
 function renderFullGallery(): void {
   document.body.innerHTML = renderGallery(PRESETS);
+  // Play runs ALL 21 tiles now (#91), so the draw-in tile runs on
+  // every Play — jsdom has no SVG geometry API, so stub its
+  // getTotalLength() or the run throws inside the cascade timer.
+  const drawIn = document.querySelector(
+    '.gallery-card[data-preset="draw-in"] .sample-svg path',
+  ) as unknown as { getTotalLength: () => number } | null;
+  if (drawIn) drawIn.getTotalLength = () => 100;
 }
 
-function playButton(preset: string): HTMLButtonElement {
-  const btn = document.querySelector(
-    `.gallery-card[data-preset="${preset}"] [data-gallery-play]`,
-  );
+function playButton(): HTMLButtonElement {
+  // The panel Play (#91): the first [data-panel-play] is the panel's
+  // own button (the bar's comes later in the markup).
+  const btn = document.querySelector("[data-panel-play]");
   if (!(btn instanceof HTMLButtonElement)) {
-    throw new Error(`no Play button for ${preset}`);
+    throw new Error("no panel Play button");
   }
   return btn;
 }
@@ -87,7 +94,7 @@ afterEach(() => {
 describe("early-click buffer (issue #59)", () => {
   it("replays a Play click that landed before wiring", () => {
     renderFullGallery();
-    const btn = playButton("shake");
+    const btn = playButton();
     // Before wiring: the click does nothing — the bug, reproduced.
     btn.click();
     expect(animateCalls).toHaveLength(0);
@@ -102,7 +109,7 @@ describe("early-click buffer (issue #59)", () => {
 
   it("replays every early click, in order", () => {
     renderFullGallery();
-    const btn = playButton("fade-up");
+    const btn = playButton();
     btn.click();
     btn.click();
     expect(win().__animinEarlyClicks).toHaveLength(2);
@@ -119,7 +126,7 @@ describe("early-click buffer (issue #59)", () => {
     renderFullGallery();
     wireGallery();
     drainEarlyClicks();
-    const btn = playButton("shake");
+    const btn = playButton();
     btn.click();
     expect(animateCalls).toHaveLength(1);
     expect(win().__animinEarlyClicks).toHaveLength(0);
