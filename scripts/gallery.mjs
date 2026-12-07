@@ -17,16 +17,20 @@
 //   - a sample element, deliberately boring (a plain square) except
 //     marquee (duplicated text strip), draw-in (an SVG path) and
 //     assemble (a container of three small squares);
-//   - the shown config: `{ preset, ...defaults }` from the record —
-//     exactly what Play runs, so the card never lies about its config;
-//   - a Play button, and — enter/exit presets only — a mode toggle
-//     (Enter / Exit) that flips `mode` and replays (gallery.ts owns
-//     the behaviour);
-//   - a Direction group (Up / Down / Left / Right) where the preset
-//     has a direction: it swaps the preset on the Fade card, sets the
-//     `direction` key on Wipe and slide-out, and is disabled everywhere
-//     else — a control that cannot change what the card does renders
-//     disabled, never omitted.
+//   - the shown config: `{ preset, ...defaults }` minus `iterations`
+//     (Loop owns repetition, #91) from the record — exactly what a
+//     Loop-off run plays, so the card never lies about its config;
+//   - a Copy button for that config.
+// No controls live on the cards (#91): every control is in the single
+// panel rendered once by `renderPanel()` — sliders, easing / mode /
+// direction push buttons, Loop, Play. A Direction group still exists
+// per card only as DATA (`data-direction-kind` + `data-direction-map`):
+// the panel's Direction buttons read the map to decide what a tap
+// does to that card — swap the preset on the Fade card, set the
+// `direction` key on Wipe and slide-out, nothing elsewhere. Tiles also
+// carry `data-duration-max` (their own clamp), `data-uses-distance`
+// and `data-has-gap` so the runtime can apply the shared state without
+// a copy of the records.
 //
 // The module is also imported by test/demo.test.ts, so it must stay
 // side-effect free and Node-importable (no DOM access at import time).
@@ -88,9 +92,18 @@ export function effectiveDefaults(record) {
   return { ...(record.defaults ?? {}), ...(CARD_OVERRIDES[record.name] ?? {}) };
 }
 
-/** The config a card shows and runs: `{ preset, ...defaults }`. */
+/** The config a card shows and runs: `{ preset, ...defaults }` — except
+ *  `iterations`, which the gallery never shows or runs from preset data
+ *  (Loop owns repetition, demo spec §6.1, #91): a tile run with Loop
+ *  off plays once, and with Loop on the panel adds
+ *  `iterations: "infinite"` at run time. The preset data is untouched
+ *  — float / spin / marquee / ken-burns (and pulse) still carry
+ *  `iterations: "infinite"` in presets.json; the gallery just does not
+ *  surface it, so the shown config is exactly what a Loop-off run does. */
 export function cardConfig(record) {
-  return { preset: record.name, ...effectiveDefaults(record) };
+  const shown = { preset: record.name, ...effectiveDefaults(record) };
+  delete shown.iterations;
+  return shown;
 }
 
 /**
@@ -133,13 +146,6 @@ export function durationMax(record) {
     );
   }
   return Math.max(2000, d);
-}
-
-/** True when `mode` has an effect on this preset: direction-neutral
- *  presets (natural null) ignore `mode` at compile time (library §8.5),
- *  so their mode group is rendered disabled, never live. */
-export function modeApplies(record) {
-  return record.natural === "in" || record.natural === "out";
 }
 
 /** Direction buttons, in display order (demo spec §6.1, #68). */
@@ -292,90 +298,73 @@ export function formatControlValue(key, value) {
   return key === "distance" ? `${value} px` : `${value} ms`;
 }
 
-/** One slider row. `disabled` sliders render with a "—" readout: the
- *  parameter does not apply to this preset, and the readout says so
- *  instead of showing a number that would do nothing. */
-export function renderSlider(record, key, { min, max, step, value, disabled, label }) {
-  const id = `${key}-${record.name}`;
-  const readout = disabled ? "—" : formatControlValue(key, value);
+/** Panel duration slider max (demo spec §6.1, #91): one shared slider,
+ *  so its max is the largest at-rest duration in the gallery —
+ *  marquee's 8000 ms (ken-burns is 5000 by the demo override, #73).
+ *  Each tile still clamps to its own max (`max(2000, default)`) when
+ *  the shared value is applied. */
+export const PANEL_DURATION_MAX = 8000;
+
+/** One panel slider row. The panel is rendered once, so ids are
+ *  `panel-<key>` — never per-card. */
+export function renderPanelSlider(key, { min, max, step, value, label }) {
+  const id = `panel-${key}`;
   return (
     `<div class="control-row">` +
     `<label for="${id}">${escapeHtml(label)}</label>` +
-    `<input type="range" id="${id}" data-control="${key}" min="${min}" max="${max}" step="${step}" value="${value}"${disabled ? " disabled" : ""} aria-label="${escapeHtml(label)}">` +
-    `<output for="${id}" data-value="${key}">${escapeHtml(readout)}</output>` +
+    `<input type="range" id="${id}" data-panel-control="${key}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${escapeHtml(label)}">` +
+    `<output for="${id}" data-panel-value="${key}">${escapeHtml(formatControlValue(key, value))}</output>` +
     `</div>`
   );
 }
 
-/** The per-card control panel (demo spec §6.1): four sliders + easing,
- *  mode and direction push-button groups. Rendered from the same record
- *  as the card, so the controls exist from first paint, like Play. */
-export function renderControls(record) {
-  const defaults = effectiveDefaults(record);
-  const easing = defaults.easing ?? "smooth";
+/** The single shared control panel (demo spec §3.2, §6.1, #91): the
+ *  §6.1 inventory from #60, moved unchanged from the per-card panels
+ *  into one panel rendered once. At rest the shared state is empty —
+ *  no push-button group shows a pressed button; the sliders sit at
+ *  their #60 starting values (duration 600, distance 24, gap 80,
+ *  delay 0), which are the values a move writes, not values already
+ *  applied to the tiles. Play is visible only while Loop is off (the
+ *  runtime hides it); Loop and Play disable while reduced motion is in
+ *  force (§6.5). */
+export function renderPanel() {
   const easingButtons = EASING_BUTTONS.map(
     (name) =>
-      `<button type="button" data-gallery-easing="${name}" aria-pressed="${name === easing ? "true" : "false"}">${escapeHtml(labelCase(name))}</button>`,
+      `<button type="button" data-panel-easing="${name}" aria-pressed="false">${escapeHtml(labelCase(name))}</button>`,
   ).join("");
-  const natural = record.natural;
-  const modeDisabled = !modeApplies(record);
-  // Mode buttons are labelled Enter / Exit (#68) — the config field
-  // they flip stays `mode: "in" | "out"` (library Rule M); the
-  // `data-gallery-mode` value is the config value, the label is the
-  // human word. The group used to be labelled "Direction" — that name
-  // now belongs to the Direction group below.
   const modeButton = (dir) =>
-    `<button type="button" data-gallery-mode="${dir}" aria-pressed="${natural === dir ? "true" : "false"}"${modeDisabled ? " disabled" : ""}>${dir === "in" ? "Enter" : "Exit"}</button>`;
-  // Direction buttons (#68): the button carries its own effect in
-  // `data-direction-value` — the preset name on a "preset" card
-  // (Fade), the edge on a "key" card (Wipe, slide-out) — so the
-  // runtime needs no copy of the map. A `null` map value (slide-out
-  // Up/Down) and every button on a card without a direction control
-  // render disabled with no value: a live button that could not change
-  // what the card does would lie.
-  const direction = record.direction;
-  const directionButton = (dir) => {
-    const value = direction?.map[dir] ?? null;
-    const pressed = direction?.initial === dir;
-    const disabled = value === null;
-    return (
-      `<button type="button" data-gallery-direction="${dir}"` +
-      (value === null ? "" : ` data-direction-value="${escapeHtml(value)}"`) +
-      ` aria-pressed="${pressed ? "true" : "false"}"${disabled ? " disabled" : ""}>${escapeHtml(directionLabel(dir))}</button>`
-    );
-  };
+    `<button type="button" data-panel-mode="${dir}" aria-pressed="false">${dir === "in" ? "Enter" : "Exit"}</button>`;
+  const directionButton = (dir) =>
+    `<button type="button" data-panel-direction="${dir}" aria-pressed="false">${escapeHtml(directionLabel(dir))}</button>`;
   return (
-    `<div class="card-controls">` +
-    renderSlider(record, "duration", {
+    `<div class="gallery-panel" data-gallery-panel>` +
+    `<h3>Controls</h3>` +
+    renderPanelSlider("duration", {
       min: 100,
-      max: durationMax(record),
+      max: PANEL_DURATION_MAX,
       step: 50,
-      value: defaults.duration,
-      disabled: false,
+      value: 600,
       label: "Duration",
     }) +
-    renderSlider(record, "distance", {
+    renderPanelSlider("distance", {
       min: 0,
       max: 96,
       step: 4,
-      value: defaults.distance ?? 24,
-      disabled: !usesDistance(record),
+      value: 24,
       label: "Distance",
     }) +
-    renderSlider(record, "gap", {
+    renderPanelSlider("gap", {
       min: 0,
       max: 400,
       step: 10,
-      value: defaults.gap ?? 80,
-      disabled: defaults.gap === undefined,
+      value: 80,
       label: "Stagger gap",
     }) +
-    renderSlider(record, "delay", {
+    renderPanelSlider("delay", {
       min: 0,
       max: 2000,
       step: 50,
       value: 0,
-      disabled: false,
       label: "Delay",
     }) +
     `<div class="control-row control-buttons" role="group" aria-label="Easing">` +
@@ -384,6 +373,9 @@ export function renderControls(record) {
     `<span class="control-label">Mode</span>${modeButton("in")}${modeButton("out")}</div>` +
     `<div class="control-row control-buttons" role="group" aria-label="Direction">` +
     `<span class="control-label">Direction</span>${DIRECTIONS.map(directionButton).join("")}</div>` +
+    `<div class="control-row control-buttons" role="group" aria-label="Loop">` +
+    `<span class="control-label">Loop</span><button type="button" data-panel-loop aria-pressed="false">Loop</button></div>` +
+    `<div class="control-row"><button type="button" class="panel-play" data-panel-play>Play</button></div>` +
     `</div>`
   );
 }
@@ -392,10 +384,16 @@ export function renderControls(record) {
  *  a presets.json record plus `cardTitle` and, where it applies,
  *  `direction`. Group cards render from their base record: the Fade
  *  card's shown config is fade-up's, the Wipe card's wipe-in's.
- *  `data-direction-kind` tells the runtime how a Direction tap changes
- *  the shown config ("preset" = swap the preset name, "key" = set the
- *  `direction` key); cards without a direction control carry no kind
- *  and their Direction buttons are all disabled. */
+ *  `data-direction-kind` tells the runtime how a panel Direction tap
+ *  changes the shown config ("preset" = swap the preset name, "key" =
+ *  set the `direction` key) and `data-direction-map` carries the
+ *  direction → value map as JSON (a direction missing from the map is
+ *  ignored for that card — slide-out's map has no up/down).
+ *  `data-duration-max` is the card's own duration clamp
+ *  (`max(2000, default)`); `data-uses-distance` / `data-has-gap` say
+ *  whether the shared distance / gap keys apply to the card. Clicking
+ *  the card (not its code or Copy button) replays just that card —
+ *  gallery.ts owns the behaviour. */
 export function renderCard(record) {
   if (!record || typeof record.name !== "string" || !record.name) {
     throw new Error("renderGallery: preset record is missing a name");
@@ -421,16 +419,17 @@ export function renderCard(record) {
   const configId = `card-config-${record.name}`;
   const title = record.cardTitle ?? titleCase(record.name);
   const kind = record.direction?.kind;
+  const directionMap = record.direction
+    ? ` data-direction-map="${escapeHtml(JSON.stringify(record.direction.map))}"`
+    : "";
   return (
-    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}" data-natural="${escapeHtml(record.natural ?? "none")}"${kind ? ` data-direction-kind="${escapeHtml(kind)}"` : ""}>` +
+    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}" data-natural="${escapeHtml(record.natural ?? "none")}"${kind ? ` data-direction-kind="${escapeHtml(kind)}"` : ""}${directionMap} data-duration-max="${durationMax(record)}"${usesDistance(record) ? ` data-uses-distance="true"` : ""}${record.defaults.gap !== undefined ? ` data-has-gap="true"` : ""}>` +
     `<div class="sample">${sampleHtml(record.name)}</div>` +
     `<h3>${escapeHtml(title)}</h3>` +
     `<p class="family">${escapeHtml(titleCase(record.family))}</p>` +
     `<p class="description">${escapeHtml(record.description)}</p>` +
-    renderControls(record) +
     `<pre class="card-config" id="${configId}">${escapeHtml(JSON.stringify(config))}</pre>` +
     `<p class="card-actions">` +
-    `<button type="button" data-gallery-play>Play</button>` +
     `<button type="button" data-copy-from="#${configId}">Copy</button>` +
     `</p>` +
     `</article>`
@@ -440,7 +439,12 @@ export function renderCard(record) {
 /**
  * Render the whole gallery from the presets.json records — 21 cards
  * for 25 records (#68, see `cardRecords`). Throws on a missing, empty,
- * or malformed list — never an empty grid.
+ * or malformed list — never an empty grid. Returns the gallery layout
+ * (panel slot + tiles grid) plus the mobile chrome (#91): the bottom
+ * sheet (which holds the panel below 1100 px — the runtime moves the
+ * single panel node into it) and the fixed bottom bar (Controls +
+ * Play + readout). The panel itself is rendered once, in the sidebar
+ * slot — its desktop home; the runtime reparents it on the breakpoint.
  */
 export function renderGallery(presets) {
   if (!Array.isArray(presets) || presets.length === 0) {
@@ -451,5 +455,20 @@ export function renderGallery(presets) {
   const cards = cardRecords(presets)
     .map((record) => renderCard(record))
     .join("\n");
-  return `<div class="gallery-grid" id="gallery-grid">\n${cards}\n</div>`;
+  return (
+    `<div class="gallery-layout">\n` +
+    `<div class="gallery-panel-slot">${renderPanel()}</div>\n` +
+    `<div class="gallery-grid" id="gallery-grid">\n${cards}\n</div>\n` +
+    `</div>\n` +
+    `<div class="gallery-scrim" data-gallery-scrim hidden></div>\n` +
+    `<div class="gallery-sheet" id="gallery-sheet" data-gallery-sheet role="dialog" aria-modal="true" aria-label="Gallery controls" hidden>\n` +
+    `<div class="sheet-head"><span class="sheet-grabber" data-sheet-grabber></span><button type="button" data-sheet-close>Close</button></div>\n` +
+    `<div class="gallery-sheet-slot"></div>\n` +
+    `</div>\n` +
+    `<div class="gallery-bar" data-gallery-bar>\n` +
+    `<button type="button" data-bar-controls aria-expanded="false" aria-controls="gallery-sheet">Controls</button>\n` +
+    `<span class="bar-readout" data-bar-readout>Defaults</span>\n` +
+    `<button type="button" class="panel-play" data-panel-play>Play</button>\n` +
+    `</div>`
+  );
 }

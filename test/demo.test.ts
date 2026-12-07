@@ -24,6 +24,7 @@ import { parseAttributes } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
 import {
   DIRECTIONS,
+  PANEL_DURATION_MAX,
   cardConfig,
   cardRecords,
   durationMax,
@@ -32,6 +33,7 @@ import {
   groupCardFor,
   renderGallery,
   renderCard,
+  renderPanel,
   usesDistance,
 } from "../scripts/gallery.mjs";
 import {
@@ -41,6 +43,7 @@ import {
 } from "../demo/src/playground";
 import {
   GALLERY_CARD_COUNT,
+  PLAY_CASCADE_MS,
   cardShownConfig,
   sampleElement,
   wireGallery,
@@ -96,6 +99,30 @@ function everyStepHasDuration(steps: unknown[]): boolean {
   });
 }
 
+/** jsdom has no SVG geometry API: draw-in measures the path with
+ *  getTotalLength(), so stub it whenever the gallery is mounted for a
+ *  test that runs tiles. Play / Loop / push-button taps run ALL 21
+ *  tiles now (#91), so the draw-in tile runs on every such tap —
+ *  without the stub its run throws inside the cascade timer. */
+function stubDrawInGeometry(): void {
+  const drawIn = document.querySelector(
+    '.gallery-card[data-preset="draw-in"] .sample-svg path',
+  ) as unknown as { getTotalLength: () => number } | null;
+  if (drawIn) drawIn.getTotalLength = () => 100;
+}
+
+/** Render + wire the gallery for a wiring test. */
+function mountGallery(): void {
+  document.body.innerHTML = renderGallery(PRESETS);
+  stubDrawInGeometry();
+  wireGallery();
+}
+
+/** One Play / Loop-on / push-button replay makes this many animate()
+ *  calls: 21 tiles, and assemble fans out over its three child
+ *  squares instead of animating the container once (+2). */
+const GALLERY_RUN_CALLS = GALLERY_CARD_COUNT + 2;
+
 beforeEach(() => {
   document.body.innerHTML = "";
   document.head.innerHTML = "";
@@ -146,7 +173,7 @@ describe("gallery generation", () => {
     );
   });
 
-  it("every card renders with the right name, family, config, and toggle visibility", () => {
+  it("every card renders with the right name, family, and config — and no controls of its own (#91)", () => {
     for (const record of cardRecords(PRESETS)) {
       const host = document.createElement("div");
       host.innerHTML = renderCard(record);
@@ -167,134 +194,53 @@ describe("gallery generation", () => {
       // The effective defaults (§3.2, #73): the Ken Burns card starts
       // at the demo override (5000 ms, scale 1.3), not the preset
       // default — the rendered card is compared against those.
-      for (const [key, value] of Object.entries(effectiveDefaults(record))) {
+      // `iterations` is the one key never shown (#91 — Loop owns
+      // repetition): the loop presets carry it in presets.json, the
+      // tile code does not.
+      const { iterations: _stripped, ...shownDefaults } =
+        effectiveDefaults(record);
+      for (const [key, value] of Object.entries(shownDefaults)) {
         expect(config?.[key]).toEqual(value);
       }
+      expect(config?.iterations).toBeUndefined();
       // At-rest identity (§6.1): the shown config is exactly
-      // `{ preset, ...effectiveDefaults }` — no extra keys at rest.
-      expect(config).toEqual({ preset: record.name, ...effectiveDefaults(record) });
-      // Mode group: present on every card, live only where `mode` has
-      // an effect (direction-neutral presets ignore it at compile time).
-      // Buttons read Enter / Exit (#68); the config value they flip is
-      // still `mode: "in" | "out"` (library Rule M).
-      const modeGroup = card.querySelector(
-        '[role="group"][aria-label="Mode"]',
+      // `{ preset, ...effectiveDefaults }` minus `iterations` — no
+      // extra keys at rest.
+      expect(config).toEqual({
+        preset: record.name,
+        ...shownDefaults,
+      });
+      // No controls live on the cards (#91): every control is in the
+      // single panel rendered once by renderPanel().
+      expect(card.querySelector(".card-controls")).toBeNull();
+      expect(card.querySelector("[data-control]")).toBeNull();
+      expect(card.querySelector("[data-gallery-play]")).toBeNull();
+      expect(card.querySelector("[data-gallery-easing]")).toBeNull();
+      expect(card.querySelector("[data-gallery-mode]")).toBeNull();
+      expect(card.querySelector("[data-gallery-direction]")).toBeNull();
+      // The runtime reads applicability from the tile's data
+      // attributes (scripts/gallery.mjs is the single source):
+      // the tile's own duration clamp, whether distance / gap apply,
+      // and how a panel Direction tap lands on it.
+      expect(card.getAttribute("data-duration-max")).toBe(
+        String(durationMax(record)),
       );
-      expect(modeGroup).not.toBeNull();
-      const modeIn = card.querySelector(
-        '[data-gallery-mode="in"]',
-      ) as HTMLButtonElement;
-      const modeOut = card.querySelector(
-        '[data-gallery-mode="out"]',
-      ) as HTMLButtonElement;
-      expect(modeIn).not.toBeNull();
-      expect(modeOut).not.toBeNull();
-      expect(modeIn.textContent).toBe("Enter");
-      expect(modeOut.textContent).toBe("Exit");
-      if (record.natural === "in" || record.natural === "out") {
-        expect(modeIn.disabled).toBe(false);
-        expect(modeOut.disabled).toBe(false);
-        expect(modeIn.getAttribute("aria-pressed")).toBe(
-          record.natural === "in" ? "true" : "false",
+      expect(card.hasAttribute("data-uses-distance")).toBe(
+        usesDistance(record),
+      );
+      expect(card.hasAttribute("data-has-gap")).toBe(
+        record.defaults.gap !== undefined,
+      );
+      if (record.direction) {
+        expect(card.getAttribute("data-direction-kind")).toBe(
+          record.direction.kind,
         );
-        expect(modeOut.getAttribute("aria-pressed")).toBe(
-          record.natural === "out" ? "true" : "false",
+        expect(JSON.parse(card.getAttribute("data-direction-map") ?? "")).toEqual(
+          record.direction.map,
         );
       } else {
-        expect(modeIn.disabled).toBe(true);
-        expect(modeOut.disabled).toBe(true);
-      }
-    }
-  });
-
-  it("every card renders four sliders with the spec ranges; inapplicable ones disabled", () => {
-    for (const record of cardRecords(PRESETS)) {
-      const host = document.createElement("div");
-      host.innerHTML = renderCard(record);
-      const card = host.firstElementChild as Element;
-      const sliders = Array.from(
-        card.querySelectorAll('input[type="range"]'),
-      ) as HTMLInputElement[];
-      expect(sliders.map((s) => s.dataset.control)).toEqual([
-        "duration",
-        "distance",
-        "gap",
-        "delay",
-      ]);
-      const byKey = (key: string) =>
-        card.querySelector(
-          `[data-control="${key}"]`,
-        ) as HTMLInputElement;
-      const duration = byKey("duration");
-      const startDuration = effectiveDefaults(record).duration as number;
-      expect([
-        duration.min,
-        duration.max,
-        duration.step,
-        duration.value,
-        duration.disabled,
-      ]).toEqual([
-        "100",
-        String(Math.max(2000, startDuration)),
-        "50",
-        String(startDuration),
-        false,
-      ]);
-      expect(
-        card.querySelector('[data-value="duration"]')?.textContent,
-      ).toBe(`${startDuration} ms`);
-      const distance = byKey("distance");
-      expect([distance.min, distance.max, distance.step]).toEqual([
-        "0",
-        "96",
-        "4",
-      ]);
-      expect(distance.disabled).toBe(!usesDistance(record));
-      expect(card.querySelector('[data-value="distance"]')?.textContent).toBe(
-        usesDistance(record) ? "24 px" : "—",
-      );
-      const gap = byKey("gap");
-      expect([gap.min, gap.max, gap.step]).toEqual(["0", "400", "10"]);
-      expect(gap.disabled).toBe(record.defaults.gap === undefined);
-      expect(card.querySelector('[data-value="gap"]')?.textContent).toBe(
-        record.defaults.gap === undefined ? "—" : "80 ms",
-      );
-      const delay = byKey("delay");
-      expect([delay.min, delay.max, delay.step, delay.value]).toEqual([
-        "0",
-        "2000",
-        "50",
-        "0",
-      ]);
-      expect(delay.disabled).toBe(false);
-      expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
-        "0 ms",
-      );
-    }
-  });
-
-  it("every card renders the seven easing buttons in spec order, pressed = default", () => {
-    for (const record of cardRecords(PRESETS)) {
-      const host = document.createElement("div");
-      host.innerHTML = renderCard(record);
-      const card = host.firstElementChild as Element;
-      const buttons = Array.from(
-        card.querySelectorAll("[data-gallery-easing]"),
-      ) as HTMLButtonElement[];
-      expect(buttons.map((b) => b.dataset.galleryEasing)).toEqual(
-        EASING_BUTTONS,
-      );
-      // The rendered list is the library's locked easing set (§7) —
-      // drift between the two fails loudly here.
-      expect(new Set(buttons.map((b) => b.dataset.galleryEasing))).toEqual(
-        new Set(Object.keys(EASING_VALUES)),
-      );
-      for (const button of buttons) {
-        expect(button.getAttribute("aria-pressed")).toBe(
-          button.dataset.galleryEasing === record.defaults.easing
-            ? "true"
-            : "false",
-        );
+        expect(card.hasAttribute("data-direction-kind")).toBe(false);
+        expect(card.hasAttribute("data-direction-map")).toBe(false);
       }
     }
   });
@@ -317,169 +263,6 @@ describe("gallery generation", () => {
     }
   });
 
-  it("Play runs the card's shown config on its sample; the mode buttons flip mode and replay", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    const play = card.querySelector(
-      "[data-gallery-play]",
-    ) as HTMLButtonElement;
-    const modeIn = card.querySelector(
-      '[data-gallery-mode="in"]',
-    ) as HTMLButtonElement;
-    const modeOut = card.querySelector(
-      '[data-gallery-mode="out"]',
-    ) as HTMLButtonElement;
-    play.click();
-    expect(animateCalls).toHaveLength(1);
-    expect(animateCalls[0].target).toBe(sampleElement(card));
-    expect(animateCalls[0].options.duration).toBe(600);
-    const before = animateCalls.length;
-    modeOut.click();
-    expect(modeOut.getAttribute("aria-pressed")).toBe("true");
-    expect(modeIn.getAttribute("aria-pressed")).toBe("false");
-    expect(cardShownConfig(card)?.mode).toBe("out");
-    expect(animateCalls.length).toBeGreaterThan(before);
-    modeIn.click();
-    expect(modeIn.getAttribute("aria-pressed")).toBe("true");
-    expect(cardShownConfig(card)?.mode).toBeUndefined();
-  });
-
-  it("mode buttons are dead on direction-neutral cards: disabled, clicking changes nothing", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="pulse"]',
-    ) as HTMLElement;
-    const modeOut = card.querySelector(
-      '[data-gallery-mode="out"]',
-    ) as HTMLButtonElement;
-    expect(modeOut.disabled).toBe(true);
-    const before = animateCalls.length;
-    const shownBefore = card.querySelector(".card-config")?.textContent;
-    modeOut.click();
-    expect(card.querySelector(".card-config")?.textContent).toBe(shownBefore);
-    expect(animateCalls.length).toBe(before);
-  });
-
-  it("slider input updates the shown code immediately and does not replay; Play then runs the new value", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    const slider = card.querySelector(
-      '[data-control="duration"]',
-    ) as HTMLInputElement;
-    const play = card.querySelector(
-      "[data-gallery-play]",
-    ) as HTMLButtonElement;
-    const before = animateCalls.length;
-    slider.value = "1500";
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(cardShownConfig(card)?.duration).toBe(1500);
-    expect(card.querySelector('[data-value="duration"]')?.textContent).toBe(
-      "1500 ms",
-    );
-    expect(animateCalls.length).toBe(before);
-    play.click();
-    expect(animateCalls.length).toBe(before + 1);
-    expect(animateCalls.at(-1)?.options.duration).toBe(1500);
-  });
-
-  it("delay 0 removes the key; above 0 adds it; returning to 0 removes it again — never replaying", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    const slider = card.querySelector(
-      '[data-control="delay"]',
-    ) as HTMLInputElement;
-    const before = animateCalls.length;
-    expect(cardShownConfig(card)?.delay).toBeUndefined();
-    slider.value = "500";
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(cardShownConfig(card)?.delay).toBe(500);
-    expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
-      "500 ms",
-    );
-    slider.value = "0";
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(cardShownConfig(card)?.delay).toBeUndefined();
-    expect(animateCalls.length).toBe(before);
-  });
-
-  it("easing button updates the code + pressed state and replays", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    const linear = card.querySelector(
-      '[data-gallery-easing="linear"]',
-    ) as HTMLButtonElement;
-    const smooth = card.querySelector(
-      '[data-gallery-easing="smooth"]',
-    ) as HTMLButtonElement;
-    const before = animateCalls.length;
-    linear.click();
-    expect(cardShownConfig(card)?.easing).toBe("linear");
-    expect(linear.getAttribute("aria-pressed")).toBe("true");
-    expect(smooth.getAttribute("aria-pressed")).toBe("false");
-    expect(animateCalls.length).toBe(before + 1);
-    expect(animateCalls.at(-1)?.options.easing).toBe("linear");
-  });
-
-  it("configs still validate after sweeping every control to its extremes", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    // jsdom has no SVG geometry API: draw-in measures the path with
-    // getTotalLength(), so stub it as the other draw-in tests do.
-    const drawIn = document.querySelector(
-      '.gallery-card[data-preset="draw-in"] .sample-svg path',
-    ) as unknown as { getTotalLength: () => number };
-    if (drawIn) drawIn.getTotalLength = () => 100;
-    for (const card of Array.from(
-      document.querySelectorAll(".gallery-card"),
-    )) {
-      const setSlider = (key: string, value: string): void => {
-        const slider = card.querySelector(
-          `[data-control="${key}"]`,
-        ) as HTMLInputElement;
-        if (slider.disabled) return;
-        slider.value = value;
-        slider.dispatchEvent(new Event("input", { bubbles: true }));
-      };
-      setSlider("duration", "2000");
-      setSlider("distance", "96");
-      setSlider("gap", "400");
-      setSlider("delay", "2000");
-      const overshoot = card.querySelector(
-        '[data-gallery-easing="overshoot"]',
-      ) as HTMLButtonElement;
-      overshoot.click();
-      const modeOut = card.querySelector(
-        '[data-gallery-mode="out"]',
-      ) as HTMLButtonElement;
-      if (!modeOut.disabled) modeOut.click();
-      // Every live direction button: the shown config must still
-      // validate (and the card must still be the card it started as).
-      for (const dir of Array.from(
-        card.querySelectorAll(
-          '[data-gallery-direction]:not([disabled])',
-        ),
-      ) as HTMLButtonElement[]) {
-        dir.click();
-      }
-      const config = cardShownConfig(card);
-      expect(config).not.toBeNull();
-      expect(validate(config).valid).toBe(true);
-    }
-  });
-
   it("every card config validates", () => {
     for (const record of cardRecords(PRESETS)) {
       const card = document.createElement("div");
@@ -490,9 +273,8 @@ describe("gallery generation", () => {
     }
   });
 
-  it("direction groups: Fade swaps the preset, Wipe sets the key, slide-out is Left/Right only (#68)", () => {
-    // Rendered state — which buttons are live, which is pressed, and
-    // what value each button carries (the button owns its own effect).
+  it("direction groups: Fade swaps the preset, Wipe sets the key, slide-out is Left/Right only (#68, #91)", () => {
+    // Record level — which maps exist and how they fold the catalogue.
     const fade = cardRecords(PRESETS).find((r) => r.cardTitle === "Directional fade");
     expect(fade?.name).toBe("fade-up");
     expect(fade?.direction).toEqual({
@@ -517,97 +299,57 @@ describe("gallery generation", () => {
     expect(cardRecords(PRESETS)).toHaveLength(21);
     expect(DIRECTIONS).toEqual(["up", "down", "left", "right"]);
 
+    // Rendered state (#91): the tiles carry the direction as DATA
+    // (`data-direction-kind` + `data-direction-map`) for the panel to
+    // read — there are no per-card Direction buttons any more. The
+    // panel's own Direction group is pinned in the #91 describe.
     document.body.innerHTML = renderGallery(PRESETS);
-    const dirButtons = (card: Element) =>
-      Array.from(
-        card.querySelectorAll("[data-gallery-direction]"),
-      ) as HTMLButtonElement[];
     const fadeCard = document.querySelector(
       '.gallery-card[data-preset="fade-up"]',
     ) as HTMLElement;
     expect(fadeCard.querySelector("h3")?.textContent).toBe("Directional fade");
     expect(fadeCard.dataset.directionKind).toBe("preset");
-    expect(dirButtons(fadeCard).map((b) => b.dataset.galleryDirection)).toEqual(
-      DIRECTIONS,
-    );
-    expect(dirButtons(fadeCard).map((b) => b.dataset.directionValue)).toEqual([
-      "fade-up",
-      "fade-down",
-      "fade-left",
-      "fade-right",
-    ]);
-    expect(dirButtons(fadeCard).map((b) => b.disabled)).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
-    expect(
-      dirButtons(fadeCard).map((b) => b.getAttribute("aria-pressed")),
-    ).toEqual(["true", "false", "false", "false"]);
-    expect(dirButtons(fadeCard).map((b) => b.textContent)).toEqual([
-      "Up",
-      "Down",
-      "Left",
-      "Right",
-    ]);
+    expect(JSON.parse(fadeCard.dataset.directionMap ?? "")).toEqual({
+      up: "fade-up",
+      down: "fade-down",
+      left: "fade-left",
+      right: "fade-right",
+    });
 
     const wipeCard = document.querySelector(
       '.gallery-card[data-preset="wipe-in"]',
     ) as HTMLElement;
     expect(wipeCard.querySelector("h3")?.textContent).toBe("Wipe");
     expect(wipeCard.dataset.directionKind).toBe("key");
-    expect(dirButtons(wipeCard).map((b) => b.dataset.directionValue)).toEqual([
-      "top",
-      "bottom",
-      "left",
-      "right",
-    ]);
-    expect(dirButtons(wipeCard).map((b) => b.disabled)).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
-    expect(
-      dirButtons(wipeCard).map((b) => b.getAttribute("aria-pressed")),
-    ).toEqual(["false", "true", "false", "false"]);
+    expect(JSON.parse(wipeCard.dataset.directionMap ?? "")).toEqual({
+      up: "top",
+      down: "bottom",
+      left: "left",
+      right: "right",
+    });
 
     const slideCard = document.querySelector(
       '.gallery-card[data-preset="slide-out"]',
     ) as HTMLElement;
     expect(slideCard.dataset.directionKind).toBe("key");
-    expect(dirButtons(slideCard).map((b) => b.dataset.directionValue)).toEqual([
-      undefined,
-      undefined,
-      "left",
-      "right",
-    ]);
-    expect(dirButtons(slideCard).map((b) => b.disabled)).toEqual([
-      true,
-      true,
-      false,
-      false,
-    ]);
-    expect(
-      dirButtons(slideCard).map((b) => b.getAttribute("aria-pressed")),
-    ).toEqual(["false", "false", "true", "false"]);
+    // The map carries explicit nulls for the unsupported directions
+    // (up/down) — the runtime treats null as "ignored", exactly as
+    // the old per-card buttons treated a null value as disabled.
+    expect(JSON.parse(slideCard.dataset.directionMap ?? "")).toEqual({
+      up: null,
+      down: null,
+      left: "left",
+      right: "right",
+    });
 
-    // Every other card: the Direction group is present and fully
-    // disabled — never omitted.
+    // Every other card: no direction data at all — a panel Direction
+    // tap leaves its shown config untouched (pinned in the #91
+    // describe's Direction test).
     const pulseCard = document.querySelector(
       '.gallery-card[data-preset="pulse"]',
     ) as HTMLElement;
     expect(pulseCard.dataset.directionKind).toBeUndefined();
-    expect(
-      pulseCard.querySelector('[role="group"][aria-label="Direction"]'),
-    ).not.toBeNull();
-    expect(dirButtons(pulseCard).map((b) => b.disabled)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(pulseCard.dataset.directionMap).toBeUndefined();
   });
 
   it("groupCardFor names the card and the control that reaches each folded preset (#68)", () => {
@@ -633,331 +375,210 @@ describe("gallery generation", () => {
     expect(groupCardFor("pulse")).toBeNull();
   });
 
-  it("Direction tap on the Fade card swaps the preset, the description, and replays", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    const left = card.querySelector(
-      '[data-gallery-direction="left"]',
-    ) as HTMLButtonElement;
-    const up = card.querySelector(
-      '[data-gallery-direction="up"]',
-    ) as HTMLButtonElement;
-    const before = animateCalls.length;
-    left.click();
-    expect(cardShownConfig(card)?.preset).toBe("fade-left");
-    expect(card.dataset.preset).toBe("fade-left");
-    expect(card.querySelector(".description")?.textContent).toBe(
-      "Fade in while moving left (enters from the right).",
-    );
-    expect(card.querySelector("h3")?.textContent).toBe("Directional fade");
-    expect(left.getAttribute("aria-pressed")).toBe("true");
-    expect(up.getAttribute("aria-pressed")).toBe("false");
-    expect(animateCalls.length).toBeGreaterThan(before);
-    // The other keys survive the swap: direction picks the axis, the
-    // distance slider still picks the magnitude.
-    expect(cardShownConfig(card)?.distance).toBe(24);
-    expect(validate(cardShownConfig(card)).valid).toBe(true);
-    // Back to Up restores fade-up and its description.
-    up.click();
-    expect(cardShownConfig(card)?.preset).toBe("fade-up");
-    expect(card.dataset.preset).toBe("fade-up");
-    expect(card.querySelector(".description")?.textContent).toBe(
-      "Fade in while rising from below.",
-    );
-  });
-
-  it("Direction tap on the Wipe card sets the edge; returning to Down restores the default (#68)", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="wipe-in"]',
-    ) as HTMLElement;
-    const left = card.querySelector(
-      '[data-gallery-direction="left"]',
-    ) as HTMLButtonElement;
-    const down = card.querySelector(
-      '[data-gallery-direction="down"]',
-    ) as HTMLButtonElement;
-    expect(cardShownConfig(card)?.direction).toBe("bottom");
-    const before = animateCalls.length;
-    left.click();
-    expect(cardShownConfig(card)?.preset).toBe("wipe-in");
-    expect(cardShownConfig(card)?.direction).toBe("left");
-    expect(animateCalls.length).toBeGreaterThan(before);
-    // Down is the starting direction and `direction` is a defaults
-    // key: returning restores "bottom", it never deletes the key.
-    down.click();
-    expect(cardShownConfig(card)?.direction).toBe("bottom");
-    expect(cardShownConfig(card)).toEqual({
-      preset: "wipe-in",
-      duration: 600,
-      easing: "smooth",
-      direction: "bottom",
-    });
-  });
-
-  it("Direction tap on slide-out sets left/right; Up/Down are dead (#68)", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="slide-out"]',
-    ) as HTMLElement;
-    const right = card.querySelector(
-      '[data-gallery-direction="right"]',
-    ) as HTMLButtonElement;
-    const up = card.querySelector(
-      '[data-gallery-direction="up"]',
-    ) as HTMLButtonElement;
-    expect(cardShownConfig(card)?.direction).toBe("left");
-    expect(up.disabled).toBe(true);
-    const before = animateCalls.length;
-    const shownBefore = card.querySelector(".card-config")?.textContent;
-    up.click();
-    expect(card.querySelector(".card-config")?.textContent).toBe(shownBefore);
-    expect(animateCalls.length).toBe(before);
-    right.click();
-    expect(cardShownConfig(card)?.direction).toBe("right");
-    expect(animateCalls.length).toBeGreaterThan(before);
-    expect(validate(cardShownConfig(card)).valid).toBe(true);
-  });
-
-  it("Mode buttons read Enter/Exit but the code still reads mode in/out (#68)", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    const enter = card.querySelector(
-      '[data-gallery-mode="in"]',
-    ) as HTMLButtonElement;
-    const exit = card.querySelector(
-      '[data-gallery-mode="out"]',
-    ) as HTMLButtonElement;
-    expect(enter.textContent).toBe("Enter");
-    expect(exit.textContent).toBe("Exit");
-    exit.click();
-    expect(cardShownConfig(card)?.mode).toBe("out");
-    enter.click();
-    expect(cardShownConfig(card)?.mode).toBeUndefined();
-  });
 });
 
-// --- Gallery control sync (#86) -------------------------------------------
+// --- Gallery control sync (#86, panel #91) --------------------------------
 //
-// One shared control state for the gallery: duration, distance, stagger
-// gap, delay, easing, and Mode sync across all 21 cards. Direction is
-// the deliberate exception — it stays per-card (on the Fade card it
-// swaps the preset, on Wipe/slide-out it sets an edge, elsewhere it is
-// disabled), so syncing it would change other cards' presets.
+// One shared control state for the gallery (#86), now driven by the
+// single panel (#91): duration, distance, stagger gap, delay, easing,
+// Mode, and Direction sync across all 21 cards. Direction joined the
+// shared state in #91 — the per-card exception is retired. Fake timers
+// are scoped to this describe: a push-button tap replays all tiles
+// with a 40 ms cascade (20 pending timers), and real timers would let
+// them fire into the next test's animateCalls.
 
-describe("gallery control sync (#86)", () => {
+describe("gallery control sync (#86, panel #91)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   function allCards(): HTMLElement[] {
     return Array.from(
       document.querySelectorAll(".gallery-card"),
     ) as HTMLElement[];
   }
 
-  function setSliderOn(
-    card: Element,
-    key: string,
-    value: string,
-  ): void {
-    const slider = card.querySelector(
-      `[data-control="${key}"]`,
+  function setPanelSlider(key: string, value: string): void {
+    const slider = document.querySelector(
+      `[data-panel-control="${key}"]`,
     ) as HTMLInputElement;
     slider.value = value;
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  it("duration slider on one card syncs every card's slider, readout, and shown code — and never replays", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const first = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
+  function panelButton(selector: string): HTMLButtonElement {
+    return document.querySelector(
+      `[data-gallery-panel] ${selector}`,
+    ) as HTMLButtonElement;
+  }
+
+  it("duration slider in the panel syncs every card's shown code — and never replays", () => {
+    mountGallery();
     const before = animateCalls.length;
-    setSliderOn(first, "duration", "1500");
+    setPanelSlider("duration", "1500");
     expect(animateCalls.length).toBe(before);
+    expect(
+      document.querySelector('[data-panel-value="duration"]')?.textContent,
+    ).toBe("1500 ms");
     for (const card of allCards()) {
-      const slider = card.querySelector(
-        '[data-control="duration"]',
-      ) as HTMLInputElement;
-      expect(slider.value).toBe("1500");
-      expect(card.querySelector('[data-value="duration"]')?.textContent).toBe(
-        "1500 ms",
-      );
       expect(cardShownConfig(card)?.duration).toBe(1500);
     }
   });
 
-  it("easing button on one card syncs every card's pressed state and shown code, and only that card replays", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const source = document.querySelector(
-      '.gallery-card[data-preset="pulse"]',
-    ) as HTMLElement;
-    const linear = source.querySelector(
-      '[data-gallery-easing="linear"]',
-    ) as HTMLButtonElement;
+  it("easing button in the panel syncs every card's shown code and replays all tiles with the cascade", () => {
+    mountGallery();
+    const linear = panelButton('[data-panel-easing="linear"]');
+    const smooth = panelButton('[data-panel-easing="smooth"]');
     const before = animateCalls.length;
     linear.click();
+    // The first tile fires at once (t = 0); the rest stagger at
+    // 40 ms. The last call so far is tile 0's — linear, on the first
+    // card's sample.
     expect(animateCalls.length).toBe(before + 1);
-    expect(animateCalls.at(-1)?.target).toBe(sampleElement(source));
+    expect(animateCalls.at(-1)?.target).toBe(
+      sampleElement(allCards()[0]),
+    );
     expect(animateCalls.at(-1)?.options.easing).toBe("linear");
+    expect(linear.getAttribute("aria-pressed")).toBe("true");
+    expect(smooth.getAttribute("aria-pressed")).toBe("false");
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.easing).toBe("linear");
-      const buttons = Array.from(
-        card.querySelectorAll("[data-gallery-easing]"),
-      ) as HTMLButtonElement[];
-      for (const button of buttons) {
-        expect(button.getAttribute("aria-pressed")).toBe(
-          String(button.dataset.galleryEasing === "linear"),
-        );
-      }
     }
+    expect(
+      animateCalls.slice(before).every((c) => c.options.easing === "linear"),
+    ).toBe(true);
   });
 
   it("distance, stagger gap, and delay sync; delay 0 removes the key on all cards", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const fadeUp = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
+    mountGallery();
     const assemble = document.querySelector(
       '.gallery-card[data-preset="assemble"]',
     ) as HTMLElement;
-    setSliderOn(fadeUp, "distance", "48");
+    setPanelSlider("distance", "48");
     for (const card of allCards()) {
-      const slider = card.querySelector(
-        '[data-control="distance"]',
-      ) as HTMLInputElement;
-      if (slider.disabled) {
-        // The parameter does not apply to this preset: the sync skips
-        // the card — no key added, readout still "—".
-        expect(cardShownConfig(card)?.distance).toBeUndefined();
-        expect(
-          card.querySelector('[data-value="distance"]')?.textContent,
-        ).toBe("—");
-      } else {
-        expect(slider.value).toBe("48");
+      if (card.dataset.usesDistance === "true") {
+        // The parameter applies to this preset: the sync writes it.
         expect(cardShownConfig(card)?.distance).toBe(48);
+      } else {
+        // The parameter does not apply: the sync skips the card —
+        // no key added.
+        expect(cardShownConfig(card)?.distance).toBeUndefined();
       }
     }
-    // Stagger gap applies only to assemble — the only card whose gap
-    // slider is live — so syncing it changes that card alone.
-    setSliderOn(assemble, "gap", "200");
+    expect(
+      document.querySelector('[data-panel-value="distance"]')?.textContent,
+    ).toBe("48 px");
+    // Stagger gap applies only to assemble — the only card whose
+    // defaults carry `gap` — so syncing it changes that card alone.
+    setPanelSlider("gap", "200");
     expect(cardShownConfig(assemble)?.gap).toBe(200);
     for (const card of allCards()) {
       if (card === assemble) continue;
       expect(cardShownConfig(card)?.gap).toBeUndefined();
     }
-    setSliderOn(fadeUp, "delay", "500");
+    setPanelSlider("delay", "500");
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.delay).toBe(500);
     }
-    setSliderOn(fadeUp, "delay", "0");
+    setPanelSlider("delay", "0");
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.delay).toBeUndefined();
-      expect(card.querySelector('[data-value="delay"]')?.textContent).toBe(
-        "0 ms",
-      );
     }
+    expect(
+      document.querySelector('[data-panel-value="delay"]')?.textContent,
+    ).toBe("0 ms");
   });
 
   it("Mode syncs across cards and respects each card's natural: Exit then Enter", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
-    const fadeUp = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    const exit = fadeUp.querySelector(
-      '[data-gallery-mode="out"]',
-    ) as HTMLButtonElement;
-    const enter = fadeUp.querySelector(
-      '[data-gallery-mode="in"]',
-    ) as HTMLButtonElement;
+    mountGallery();
+    const exit = panelButton('[data-panel-mode="out"]');
+    const enter = panelButton('[data-panel-mode="in"]');
     exit.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(exit.getAttribute("aria-pressed")).toBe("true");
+    expect(enter.getAttribute("aria-pressed")).toBe("false");
     for (const card of allCards()) {
-      const buttons = Array.from(
-        card.querySelectorAll("[data-gallery-mode]"),
-      ) as HTMLButtonElement[];
-      if (buttons.every((b) => b.disabled)) {
+      const natural = (card as HTMLElement).dataset.natural ?? "none";
+      if (natural !== "in" && natural !== "out") {
         // Direction-neutral card: mode is ignored, the sync skips it.
         expect(cardShownConfig(card)?.mode).toBeUndefined();
         continue;
       }
-      const natural = (card as HTMLElement).dataset.natural ?? "none";
-      expect(
-        card
-          .querySelector('[data-gallery-mode="out"]')
-          ?.getAttribute("aria-pressed"),
-      ).toBe("true");
       if (natural === "out") expect(cardShownConfig(card)?.mode).toBeUndefined();
       else expect(cardShownConfig(card)?.mode).toBe("out");
     }
     enter.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(enter.getAttribute("aria-pressed")).toBe("true");
+    expect(exit.getAttribute("aria-pressed")).toBe("false");
     for (const card of allCards()) {
-      const buttons = Array.from(
-        card.querySelectorAll("[data-gallery-mode]"),
-      ) as HTMLButtonElement[];
-      if (buttons.every((b) => b.disabled)) continue;
       const natural = (card as HTMLElement).dataset.natural ?? "none";
+      if (natural !== "in" && natural !== "out") continue;
       if (natural === "in") expect(cardShownConfig(card)?.mode).toBeUndefined();
       else expect(cardShownConfig(card)?.mode).toBe("in");
     }
   });
 
   it("duration clamps to each card's own slider range: 5000 on Ken Burns is 2000 on Fade", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
+    mountGallery();
     const kenBurns = document.querySelector(
       '.gallery-card[data-preset="ken-burns"]',
     ) as HTMLElement;
     const fadeUp = document.querySelector(
       '.gallery-card[data-preset="fade-up"]',
     ) as HTMLElement;
-    setSliderOn(kenBurns, "duration", "5000");
+    setPanelSlider("duration", "5000");
     expect(cardShownConfig(kenBurns)?.duration).toBe(5000);
-    expect(
-      kenBurns.querySelector('[data-value="duration"]')?.textContent,
-    ).toBe("5000 ms");
     // Fade's slider tops out at 2000 (max(2000, default)): the shared
-    // value is the request, the applied value is what the slider,
-    // readout, and code show.
-    const fadeSlider = fadeUp.querySelector(
-      '[data-control="duration"]',
-    ) as HTMLInputElement;
-    expect(fadeSlider.value).toBe("2000");
+    // value is the request, the applied value is what the tile code
+    // shows. The panel readout shows the request (5000 ms) — it is
+    // the shared slider's readout, not a tile's.
     expect(cardShownConfig(fadeUp)?.duration).toBe(2000);
-    expect(fadeUp.querySelector('[data-value="duration"]')?.textContent).toBe(
-      "2000 ms",
-    );
+    expect(
+      document.querySelector('[data-panel-value="duration"]')?.textContent,
+    ).toBe("5000 ms");
   });
 
-  it("Direction stays per-card: swapping the Fade preset changes no other card, and synced values survive the swap", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
+  it("Direction is panel state: swapping the Fade preset changes no other card's preset, and synced values survive the swap", () => {
+    mountGallery();
     const fade = document.querySelector(
       '.gallery-card[data-preset="fade-up"]',
     ) as HTMLElement;
-    setSliderOn(fade, "duration", "1500");
+    const wipe = document.querySelector(
+      '.gallery-card[data-preset="wipe-in"]',
+    ) as HTMLElement;
+    const slide = document.querySelector(
+      '.gallery-card[data-preset="slide-out"]',
+    ) as HTMLElement;
+    setPanelSlider("duration", "1500");
     const before = new Map(
       allCards().map((card) => [
         card,
         card.querySelector(".card-config")?.textContent,
       ]),
     );
-    const left = fade.querySelector(
-      '[data-gallery-direction="left"]',
-    ) as HTMLButtonElement;
+    const left = panelButton('[data-panel-direction="left"]');
     left.click();
     expect(cardShownConfig(fade)?.preset).toBe("fade-left");
     expect(cardShownConfig(fade)?.duration).toBe(1500);
+    // The direction-aware tiles follow the shared Direction — that
+    // is the specified behaviour (#91), not a sync leak: the Wipe
+    // edge moves to "left", slide-out already shows "left".
+    expect(cardShownConfig(wipe)?.direction).toBe("left");
+    expect(cardShownConfig(slide)?.direction).toBe("left");
+    // Every other card keeps its preset and its config exactly.
     for (const card of allCards()) {
-      if (card === fade) continue;
+      if (card === fade || card === wipe || card === slide) continue;
+      const beforeConfig = JSON.parse(
+        before.get(card) ?? "{}",
+      ) as { preset?: string };
+      expect(cardShownConfig(card)?.preset).toBe(beforeConfig.preset);
       expect(card.querySelector(".card-config")?.textContent).toBe(
         before.get(card),
       );
@@ -965,8 +586,7 @@ describe("gallery control sync (#86)", () => {
   });
 
   it("at-rest identity holds after a round-trip: synced delay and mode return to absent, duration stays shared", () => {
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
+    mountGallery();
     // Fresh render: every card shows exactly its defaults.
     for (const record of cardRecords(PRESETS)) {
       const card = document.querySelector(
@@ -974,27 +594,17 @@ describe("gallery control sync (#86)", () => {
       ) as HTMLElement;
       expect(cardShownConfig(card)).toEqual(cardConfig(record));
     }
-    const fadeUp = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    setSliderOn(fadeUp, "duration", "1500");
-    setSliderOn(fadeUp, "delay", "500");
-    const exit = fadeUp.querySelector(
-      '[data-gallery-mode="out"]',
-    ) as HTMLButtonElement;
-    exit.click();
-    const enter = fadeUp.querySelector(
-      '[data-gallery-mode="in"]',
-    ) as HTMLButtonElement;
-    enter.click();
-    setSliderOn(fadeUp, "delay", "0");
+    setPanelSlider("duration", "1500");
+    setPanelSlider("delay", "500");
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    panelButton('[data-panel-mode="in"]').click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    setPanelSlider("delay", "0");
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.delay).toBeUndefined();
       const natural = (card as HTMLElement).dataset.natural ?? "none";
-      const buttons = Array.from(
-        card.querySelectorAll("[data-gallery-mode]"),
-      ) as HTMLButtonElement[];
-      if (buttons.every((b) => b.disabled)) continue;
+      if (natural !== "in" && natural !== "out") continue;
       // Back to the natural direction: the mode key is gone on the
       // cards whose natural is "in", present as "in" on the rest.
       if (natural === "in") expect(cardShownConfig(card)?.mode).toBeUndefined();
@@ -1003,6 +613,606 @@ describe("gallery control sync (#86)", () => {
       // value stays everywhere it applies.
       expect(cardShownConfig(card)?.duration).toBe(1500);
     }
+  });
+});
+
+// --- Single shared panel (issue #91) --------------------------------------
+//
+// One panel for the whole gallery (sticky left column at ≥ 1100 px,
+// bottom sheet + bottom bar below it), one shared state, Loop owning
+// repetition. Fake timers are scoped to this describe for the same
+// reason as the #86 describe — Play / Loop-on / push-button taps
+// replay all tiles with a 40 ms cascade.
+
+describe("single shared panel (issue #91)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function allCards(): HTMLElement[] {
+    return Array.from(
+      document.querySelectorAll(".gallery-card"),
+    ) as HTMLElement[];
+  }
+
+  function setPanelSlider(key: string, value: string): void {
+    const slider = document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+    slider.value = value;
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function panelButton(selector: string): HTMLButtonElement {
+    return document.querySelector(
+      `[data-gallery-panel] ${selector}`,
+    ) as HTMLButtonElement;
+  }
+
+  function panelPlay(): HTMLButtonElement {
+    return document.querySelector(
+      "[data-panel-play]",
+    ) as HTMLButtonElement;
+  }
+
+  it("the panel carries the locked inventory, rendered once, and no card carries controls", () => {
+    const html = renderGallery(PRESETS);
+    expect((html.match(/data-gallery-panel/g) ?? []).length).toBe(1);
+    expect((html.match(/data-panel-play/g) ?? []).length).toBe(2);
+    // One panel per page, not one per card.
+    expect((html.match(/data-control="/g) ?? []).length).toBe(0);
+    expect((html.match(/data-gallery-play/g) ?? []).length).toBe(0);
+    expect((html.match(/card-controls/g) ?? []).length).toBe(0);
+    const host = document.createElement("div");
+    host.innerHTML = renderPanel();
+    const panel = host.firstElementChild as Element;
+    // Four sliders, the #60 ranges/steps, starting at the #60 values.
+    // Duration is the one change the shared panel forces: a single
+    // slider for all tiles, so its max is the largest at-rest duration
+    // in the gallery (marquee's 8000 ms) — tiles clamp to their own
+    // max when the shared value is applied (pinned in the #86
+    // describe). PANEL_DURATION_MAX is the single source.
+    const sliders = Array.from(
+      panel.querySelectorAll('input[type="range"]'),
+    ) as HTMLInputElement[];
+    expect(sliders.map((s) => s.dataset.panelControl)).toEqual([
+      "duration",
+      "distance",
+      "gap",
+      "delay",
+    ]);
+    const byKey = (key: string) =>
+      panel.querySelector(
+        `[data-panel-control="${key}"]`,
+      ) as HTMLInputElement;
+    expect(PANEL_DURATION_MAX).toBe(8000);
+    expect([
+      byKey("duration").min,
+      byKey("duration").max,
+      byKey("duration").step,
+      byKey("duration").value,
+    ]).toEqual(["100", "8000", "50", "600"]);
+    expect([
+      byKey("distance").min,
+      byKey("distance").max,
+      byKey("distance").step,
+      byKey("distance").value,
+    ]).toEqual(["0", "96", "4", "24"]);
+    expect([
+      byKey("gap").min,
+      byKey("gap").max,
+      byKey("gap").step,
+      byKey("gap").value,
+    ]).toEqual(["0", "400", "10", "80"]);
+    expect([
+      byKey("delay").min,
+      byKey("delay").max,
+      byKey("delay").step,
+      byKey("delay").value,
+    ]).toEqual(["0", "2000", "50", "0"]);
+    expect(panel.querySelector('[data-panel-value="duration"]')?.textContent).toBe("600 ms");
+    expect(panel.querySelector('[data-panel-value="distance"]')?.textContent).toBe("24 px");
+    expect(panel.querySelector('[data-panel-value="gap"]')?.textContent).toBe("80 ms");
+    expect(panel.querySelector('[data-panel-value="delay"]')?.textContent).toBe("0 ms");
+    // Easing: the seven built-ins, smooth first, cross-checked
+    // against the library's locked set (§7).
+    const easing = Array.from(
+      panel.querySelectorAll("[data-panel-easing]"),
+    ) as HTMLButtonElement[];
+    expect(easing.map((b) => b.dataset.panelEasing)).toEqual(EASING_BUTTONS);
+    expect(new Set(easing.map((b) => b.dataset.panelEasing))).toEqual(
+      new Set(Object.keys(EASING_VALUES)),
+    );
+    // Mode Enter / Exit; Direction Up / Down / Left / Right.
+    expect(
+      Array.from(panel.querySelectorAll("[data-panel-mode]")).map(
+        (b) => (b as HTMLButtonElement).textContent,
+      ),
+    ).toEqual(["Enter", "Exit"]);
+    expect(
+      Array.from(panel.querySelectorAll("[data-panel-direction]")).map(
+        (b) => (b as HTMLButtonElement).textContent,
+      ),
+    ).toEqual(["Up", "Down", "Left", "Right"]);
+    // Loop toggle + Play.
+    expect(panel.querySelector("[data-panel-loop]")?.textContent).toBe("Loop");
+    expect(panel.querySelector("[data-panel-play]")?.textContent).toBe("Play");
+  });
+
+  it("at rest no push button is pressed, the bar reads Defaults, and Play is visible", () => {
+    mountGallery();
+    const panel = document.querySelector("[data-gallery-panel]") as Element;
+    for (const button of Array.from(
+      panel.querySelectorAll(
+        "[data-panel-easing], [data-panel-mode], [data-panel-direction], [data-panel-loop]",
+      ),
+    ) as HTMLButtonElement[]) {
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+    }
+    expect(
+      document.querySelector("[data-bar-readout]")?.textContent,
+    ).toBe("Defaults");
+    for (const button of Array.from(
+      document.querySelectorAll("[data-panel-play]"),
+    ) as HTMLButtonElement[]) {
+      expect(button.hidden).toBe(false);
+    }
+  });
+
+  it("Play replays all 21 tiles with a fixed 40 ms cascade in tile order", () => {
+    mountGallery();
+    expect(PLAY_CASCADE_MS).toBe(40);
+    const before = animateCalls.length;
+    panelPlay().click();
+    // Tile 0 fires at once (t = 0); the rest stagger at 40 ms.
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls[before].target).toBe(
+      sampleElement(allCards()[0]),
+    );
+    vi.advanceTimersByTime(PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + 2);
+    expect(animateCalls[before + 1].target).toBe(
+      sampleElement(allCards()[1]),
+    );
+    vi.advanceTimersByTime(19 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
+    // The first run of each tile starts in tile order: the first
+    // animate() call belonging to a tile — the call on its sample,
+    // or, for assemble, on one of its child squares (its run fans
+    // out over the three children) — is strictly increasing down the
+    // tile list.
+    const firstRuns = allCards().map((card) => {
+      const sample = sampleElement(card);
+      return animateCalls.findIndex(
+        (c, i) =>
+          i >= before &&
+          (c.target === sample || (sample?.contains(c.target) ?? false)),
+      );
+    });
+    expect(firstRuns.every((i) => i >= 0)).toBe(true);
+    expect(firstRuns).toEqual([...firstRuns].sort((a, b) => a - b));
+    // A second Play cancels the pending cascade and restarts it —
+    // no tile runs twice from one press.
+    panelPlay().click();
+    expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS + 1);
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + 2 * GALLERY_RUN_CALLS);
+  });
+
+  it("Loop on repeats all 21; Loop off plays once — including the loop presets", () => {
+    mountGallery();
+    const loop = panelButton("[data-panel-loop]");
+    const plays = Array.from(
+      document.querySelectorAll("[data-panel-play]"),
+    ) as HTMLButtonElement[];
+    const before = animateCalls.length;
+    loop.click();
+    expect(loop.getAttribute("aria-pressed")).toBe("true");
+    // Play is visible only while Loop is off — both buttons hide.
+    for (const button of plays) expect(button.hidden).toBe(true);
+    expect(
+      document.querySelector("[data-bar-readout]")?.textContent,
+    ).toBe("Looping");
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
+    // Every run carries infinite iterations at the WAAPI level —
+    // including float / spin / marquee / ken-burns, whose shown
+    // configs never carry `iterations` (the panel adds it at run
+    // time only).
+    expect(
+      animateCalls.slice(before).every((c) => c.options.iterations === Infinity),
+    ).toBe(true);
+    loop.click();
+    expect(loop.getAttribute("aria-pressed")).toBe("false");
+    for (const button of plays) expect(button.hidden).toBe(false);
+    expect(
+      document.querySelector("[data-bar-readout]")?.textContent,
+    ).toBe("Defaults");
+    // Loop off cancels the running loops: the tiles return to rest.
+    expect(
+      animateCalls.slice(before).every((c) => c.anim.calls.includes("cancel")),
+    ).toBe(true);
+    // And a Loop-off Play plays once — no tile repeats, not even the
+    // loop presets.
+    const afterOff = animateCalls.length;
+    panelPlay().click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(afterOff + GALLERY_RUN_CALLS);
+    expect(
+      animateCalls.slice(afterOff).every((c) => c.options.iterations !== Infinity),
+    ).toBe(true);
+    // The bound is exact, not just "not infinite": a loop preset
+    // (float) is bounded to a single iteration, while a finite preset
+    // count (pulse's 2) is the preset's shape, not repetition, and
+    // survives — the gallery shows each preset at its defaults (§3.2).
+    const offFlush = animateCalls.slice(afterOff);
+    const pulseCard = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const floatCard = document.querySelector(
+      '.gallery-card[data-preset="float"]',
+    ) as HTMLElement;
+    expect(
+      offFlush.find((c) => c.target === sampleElement(pulseCard))?.options
+        .iterations,
+    ).toBe(2);
+    expect(
+      offFlush.find((c) => c.target === sampleElement(floatCard))?.options
+        .iterations,
+    ).toBe(1);
+  });
+
+  it("a slider move while Loop is on restarts the loops with the new value", () => {
+    mountGallery();
+    panelButton("[data-panel-loop]").click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    const before = animateCalls.length;
+    // There is no Play while Loop is on, so the restart is the only
+    // way the new value can ever show — otherwise the panel would
+    // lie (code says 2000, motion runs 600).
+    setPanelSlider("duration", "2000");
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
+    expect(
+      animateCalls.slice(before).every((c) => c.options.duration === 2000),
+    ).toBe(true);
+  });
+
+  it("clicking a tile replays just that tile; the code and Copy button do not replay", () => {
+    mountGallery();
+    const card = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const before = animateCalls.length;
+    // Clicking the sample replays the tile.
+    (sampleElement(card) as HTMLElement).click();
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls.at(-1)?.target).toBe(sampleElement(card));
+    // Clicking the code <pre> (selecting text) does not replay.
+    (card.querySelector(".card-config") as HTMLElement).click();
+    expect(animateCalls.length).toBe(before + 1);
+    // Clicking Copy does not replay either.
+    (card.querySelector("[data-copy-from]") as HTMLButtonElement).click();
+    expect(animateCalls.length).toBe(before + 1);
+  });
+
+  it("each tile's Copy button points at its own config, which is the exact shown JSON", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    for (const card of allCards()) {
+      const name = (card as HTMLElement).dataset.preset ?? "";
+      const copy = card.querySelector("[data-copy-from]") as HTMLButtonElement;
+      expect(copy?.dataset.copyFrom).toBe(`#card-config-${name}`);
+      const pre = card.querySelector(".card-config") as HTMLElement;
+      expect(pre?.id).toBe(`card-config-${name}`);
+      expect(pre?.textContent).toBe(
+        JSON.stringify(cardShownConfig(card)),
+      );
+    }
+  });
+
+  it("Direction in the panel swaps the Fade preset, sets the Wipe edge, and leaves slide-out's Up/Down ignored", () => {
+    mountGallery();
+    const fade = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const wipe = document.querySelector(
+      '.gallery-card[data-preset="wipe-in"]',
+    ) as HTMLElement;
+    const slide = document.querySelector(
+      '.gallery-card[data-preset="slide-out"]',
+    ) as HTMLElement;
+    const left = panelButton('[data-panel-direction="left"]');
+    const up = panelButton('[data-panel-direction="up"]');
+    const down = panelButton('[data-panel-direction="down"]');
+    const right = panelButton('[data-panel-direction="right"]');
+    const before = animateCalls.length;
+    left.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(cardShownConfig(fade)?.preset).toBe("fade-left");
+    expect(fade.dataset.preset).toBe("fade-left");
+    expect(fade.querySelector(".description")?.textContent).toBe(
+      "Fade in while moving left (enters from the right).",
+    );
+    expect(fade.querySelector("h3")?.textContent).toBe("Directional fade");
+    expect(left.getAttribute("aria-pressed")).toBe("true");
+    expect(up.getAttribute("aria-pressed")).toBe("false");
+    expect(cardShownConfig(fade)?.distance).toBe(24);
+    expect(validate(cardShownConfig(fade)).valid).toBe(true);
+    expect(cardShownConfig(wipe)?.direction).toBe("left");
+    // Slide-out's map has no up/down — but Up is still live in the
+    // panel (shared state, never disabled); the tap replays all tiles
+    // and leaves slide-out's config untouched.
+    const slideBefore = slide.querySelector(".card-config")?.textContent;
+    up.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(slide.querySelector(".card-config")?.textContent).toBe(slideBefore);
+    expect(cardShownConfig(slide)?.direction).toBe("left");
+    expect(animateCalls.length).toBeGreaterThan(before);
+    right.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(cardShownConfig(slide)?.direction).toBe("right");
+    expect(validate(cardShownConfig(slide)).valid).toBe(true);
+    // Back to Up restores fade-up and its description; Down restores
+    // the Wipe default (a defaults key, never deleted).
+    up.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(cardShownConfig(fade)?.preset).toBe("fade-up");
+    expect(fade.querySelector(".description")?.textContent).toBe(
+      "Fade in while rising from below.",
+    );
+    down.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(cardShownConfig(wipe)?.direction).toBe("bottom");
+    expect(cardShownConfig(wipe)).toEqual({
+      preset: "wipe-in",
+      duration: 600,
+      easing: "smooth",
+      direction: "bottom",
+    });
+  });
+
+  it("Mode buttons read Enter/Exit but the code still reads mode in/out (#68)", () => {
+    mountGallery();
+    const fade = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const enter = panelButton('[data-panel-mode="in"]');
+    const exit = panelButton('[data-panel-mode="out"]');
+    expect(enter.textContent).toBe("Enter");
+    expect(exit.textContent).toBe("Exit");
+    exit.click();
+    expect(cardShownConfig(fade)?.mode).toBe("out");
+    expect(exit.getAttribute("aria-pressed")).toBe("true");
+    enter.click();
+    expect(cardShownConfig(fade)?.mode).toBeUndefined();
+    expect(enter.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("configs still validate after sweeping every panel control to its extremes", () => {
+    mountGallery();
+    setPanelSlider("duration", "8000");
+    setPanelSlider("distance", "96");
+    setPanelSlider("gap", "400");
+    setPanelSlider("delay", "2000");
+    panelButton('[data-panel-easing="overshoot"]').click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    for (const dir of ["up", "down", "left", "right"]) {
+      panelButton(`[data-panel-direction="${dir}"]`).click();
+      vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    }
+    for (const card of allCards()) {
+      const config = cardShownConfig(card);
+      expect(config).not.toBeNull();
+      expect(validate(config).valid).toBe(true);
+    }
+  });
+
+  it("the bottom bar and sheet are gallery-scoped chrome: Controls opens, Close / scrim / Escape / swipe close", () => {
+    mountGallery();
+    const bar = document.querySelector("[data-gallery-bar]") as HTMLElement;
+    const sheet = document.querySelector(
+      "[data-gallery-sheet]",
+    ) as HTMLElement;
+    const scrim = document.querySelector(
+      "[data-gallery-scrim]",
+    ) as HTMLElement;
+    const controls = document.querySelector(
+      "[data-bar-controls]",
+    ) as HTMLButtonElement;
+    const close = document.querySelector(
+      "[data-sheet-close]",
+    ) as HTMLButtonElement;
+    const grabber = document.querySelector(
+      "[data-sheet-grabber]",
+    ) as HTMLElement;
+    expect(sheet.hidden).toBe(true);
+    expect(scrim.hidden).toBe(true);
+    expect(controls.getAttribute("aria-expanded")).toBe("false");
+    // No IntersectionObserver in jsdom: the bar is visible (the
+    // fallback — the gallery is in view).
+    expect(bar.classList.contains("is-visible")).toBe(true);
+    controls.click();
+    expect(sheet.hidden).toBe(false);
+    expect(scrim.hidden).toBe(false);
+    expect(controls.getAttribute("aria-expanded")).toBe("true");
+    expect(bar.classList.contains("is-visible")).toBe(false);
+    close.click();
+    expect(sheet.hidden).toBe(true);
+    expect(scrim.hidden).toBe(true);
+    expect(controls.getAttribute("aria-expanded")).toBe("false");
+    expect(bar.classList.contains("is-visible")).toBe(true);
+    controls.click();
+    scrim.click();
+    expect(sheet.hidden).toBe(true);
+    controls.click();
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape" }),
+    );
+    expect(sheet.hidden).toBe(true);
+    // Swipe down on the grabber dismisses (a MouseEvent carries the
+    // clientY the handler reads; jsdom has no PointerEvent, and the
+    // real pointer path is verified in Chromium). A short swipe does
+    // not dismiss.
+    controls.click();
+    grabber.dispatchEvent(
+      new MouseEvent("pointerdown", { clientY: 100, bubbles: true }),
+    );
+    grabber.dispatchEvent(
+      new MouseEvent("pointermove", { clientY: 130, bubbles: true }),
+    );
+    grabber.dispatchEvent(
+      new MouseEvent("pointerup", { clientY: 130, bubbles: true }),
+    );
+    expect(sheet.hidden).toBe(false);
+    grabber.dispatchEvent(
+      new MouseEvent("pointerdown", { clientY: 100, bubbles: true }),
+    );
+    grabber.dispatchEvent(
+      new MouseEvent("pointermove", { clientY: 220, bubbles: true }),
+    );
+    grabber.dispatchEvent(
+      new MouseEvent("pointerup", { clientY: 220, bubbles: true }),
+    );
+    expect(sheet.hidden).toBe(true);
+  });
+
+  it("Play inside the sheet replays without closing it", () => {
+    mountGallery();
+    const sheet = document.querySelector(
+      "[data-gallery-sheet]",
+    ) as HTMLElement;
+    const controls = document.querySelector(
+      "[data-bar-controls]",
+    ) as HTMLButtonElement;
+    controls.click();
+    expect(sheet.hidden).toBe(false);
+    const before = animateCalls.length;
+    // At narrow width the panel lives in the sheet, so the first
+    // [data-panel-play] is the sheet's Play.
+    panelPlay().click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
+    expect(sheet.hidden).toBe(false);
+  });
+
+  it("the bar readout follows the shared state: duration, easing, then Looping", () => {
+    mountGallery();
+    const readout = document.querySelector("[data-bar-readout]") as Element;
+    expect(readout.textContent).toBe("Defaults");
+    setPanelSlider("duration", "2000");
+    expect(readout.textContent).toBe("2000 ms");
+    panelButton('[data-panel-easing="linear"]').click();
+    expect(readout.textContent).toBe("2000 ms · Linear");
+    panelButton("[data-panel-loop]").click();
+    expect(readout.textContent).toBe("Looping");
+    panelButton("[data-panel-loop]").click();
+    expect(readout.textContent).toBe("2000 ms · Linear");
+  });
+
+  it("one panel node, two homes: the sheet slot below 1100 px, the sidebar slot at ≥ 1100 px", () => {
+    // The file's matchMedia stub is narrow (matches: false) — the
+    // panel lives in the sheet slot.
+    mountGallery();
+    const panel = document.querySelector("[data-gallery-panel]") as Element;
+    expect(panel.closest(".gallery-sheet-slot")).not.toBeNull();
+    expect(panel.closest(".gallery-panel-slot")).toBeNull();
+    // A wide viewport reparents the same node into the sidebar slot.
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("min-width: 1100px"),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    mountGallery();
+    const widePanel = document.querySelector(
+      "[data-gallery-panel]",
+    ) as Element;
+    expect(widePanel.closest(".gallery-panel-slot")).not.toBeNull();
+    expect(widePanel.closest(".gallery-sheet-slot")).toBeNull();
+    expect(document.querySelectorAll("[data-gallery-panel]")).toHaveLength(1);
+  });
+
+  it("reduced motion disables Loop and Play, cancels running loops, and resumes them when switched off", () => {
+    localStorage.removeItem("animin-demo-motion");
+    document.body.innerHTML =
+      '<button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button><p data-motion-note hidden>note</p>' +
+      renderGallery(PRESETS);
+    const toggle = document.querySelector(
+      "#motion-toggle",
+    ) as HTMLButtonElement;
+    wireMotionToggle(toggle);
+    stubDrawInGeometry();
+    wireGallery();
+    const loop = panelButton("[data-panel-loop]");
+    const plays = Array.from(
+      document.querySelectorAll("[data-panel-play]"),
+    ) as HTMLButtonElement[];
+    // Toggle off (the stub is no-preference): Loop and Play are live.
+    expect(loop.disabled).toBe(false);
+    for (const button of plays) expect(button.disabled).toBe(false);
+    loop.click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    const loopCalls = animateCalls.length;
+    expect(loopCalls).toBe(GALLERY_RUN_CALLS);
+    // Toggle on: the loops are cancelled and the controls disable.
+    toggle.click();
+    expect(loop.disabled).toBe(true);
+    for (const button of plays) expect(button.disabled).toBe(true);
+    expect(
+      document.querySelector("[data-motion-note]")?.hasAttribute("hidden"),
+    ).toBe(false);
+    expect(
+      animateCalls.every((c) => c.anim.calls.includes("cancel")),
+    ).toBe(true);
+    // Toggle off again: Loop is still on, so the loops resume.
+    toggle.click();
+    expect(loop.disabled).toBe(false);
+    for (const button of plays) expect(button.disabled).toBe(false);
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(loopCalls + GALLERY_RUN_CALLS);
+    expect(
+      animateCalls.slice(loopCalls).every((c) => c.options.iterations === Infinity),
+    ).toBe(true);
+  });
+
+  it("the spec and styles pin the panel layout, Loop, and the mobile chrome", () => {
+    const demoSpec = readFileSync(
+      join(process.cwd(), "docs", "demo", "spec.md"),
+      "utf8",
+    );
+    expect(demoSpec).toContain("Loop owns repetition");
+    expect(demoSpec).toContain("fixed 40 ms cascade");
+    expect(demoSpec).toContain("bottom sheet");
+    expect(demoSpec).toContain("~320 px");
+    expect(demoSpec).toContain("top: 80px");
+    expect(demoSpec).toContain("1100 px");
+    expect(demoSpec).toContain("At-rest identity");
+    const css = readFileSync(
+      join(process.cwd(), "demo", "src", "styles.css"),
+      "utf8",
+    );
+    expect(css).toContain(
+      ".gallery-layout { display: grid; grid-template-columns: minmax(0, 1fr);",
+    );
+    expect(css).toContain("grid-template-columns: 320px minmax(0, 1fr);");
+    expect(css).toContain("top: 80px;");
+    expect(css).toContain(".gallery-bar { position: fixed;");
+    expect(css).toContain("max-height: 60vh;");
+    expect(css).toContain("padding-bottom: calc(var(--dm-space) * 9.5);");
+    const html = readFileSync(
+      join(process.cwd(), "demo", "index.html"),
+      "utf8",
+    );
+    expect(html).toContain("The controls on the left drive every sample below");
   });
 });
 
@@ -1811,12 +2021,14 @@ describe("ken-burns demo (issue #73)", () => {
 
   it("the gallery card starts at the demo override, not the preset default", () => {
     const kb = PRESETS.find((p) => p.name === "ken-burns");
+    // No `iterations` in the shown config (#91 — Loop owns
+    // repetition): the preset still carries it in presets.json, the
+    // gallery just does not surface it.
     expect(cardConfig(kb)).toEqual({
       preset: "ken-burns",
       duration: 5000,
       easing: "ease-in-out",
       direction: "alternate",
-      iterations: "infinite",
       scale: 1.3,
     });
     expect(durationMax(kb)).toBe(5000);
@@ -1962,20 +2174,19 @@ describe("easing duration (issue #85)", () => {
     return button;
   }
 
-  it("every option path replays the card's current duration and delay", () => {
+  it("every option path replays the current duration and delay", () => {
     // The toggle must be off for the runs to carry the chosen values:
     // on a reduced-motion OS the toggle defaults on and the runs are
     // instant by design (§6.5) — the audit below is the no-degradation
     // case, and the toggle tests pin which state is which.
     wireToggle();
-    document.body.innerHTML = renderGallery(PRESETS);
-    wireGallery();
+    mountGallery();
     const card = document.querySelector(
       '.gallery-card[data-preset="fade-up"]',
     ) as HTMLElement;
     const setSlider = (key: string, value: string): void => {
-      const slider = card.querySelector(
-        `[data-control="${key}"]`,
+      const slider = document.querySelector(
+        `[data-panel-control="${key}"]`,
       ) as HTMLInputElement;
       slider.value = value;
       slider.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1984,19 +2195,36 @@ describe("easing duration (issue #85)", () => {
     setSlider("delay", "500");
     expect(cardShownConfig(card)?.duration).toBe(2000);
     expect(cardShownConfig(card)?.delay).toBe(500);
-    // Each push-button path replays: the last animate() call must
-    // carry the CURRENT slider values, never a stale default.
-    const click = (selector: string): void => {
-      (card.querySelector(selector) as HTMLButtonElement).click();
-      const last = animateCalls.at(-1);
-      expect(last?.options.duration).toBe(2000);
-      expect(last?.options.delay).toBe(500);
-    };
-    click('[data-gallery-easing="smooth"]');
-    click('[data-gallery-easing="linear"]');
-    click("[data-gallery-play]");
-    click('[data-gallery-mode="out"]');
-    click('[data-gallery-direction="down"]');
+    // Each push-button path replays all tiles with the cascade — fake
+    // timers flush it inside the test, so no pending timer can fire
+    // into the next test's animateCalls. Tile 0 (fade-up) is the first
+    // run of each flush: its delay is exactly the shared delay, and
+    // every call in the flush carries the shared duration. (The LAST
+    // call is assemble's third child — the stagger adds 160 ms to its
+    // delay, 660 — so the last call is the wrong place to read the
+    // shared delay from.)
+    vi.useFakeTimers();
+    try {
+      const click = (selector: string): void => {
+        const before = animateCalls.length;
+        (
+          document.querySelector(selector) as HTMLButtonElement
+        ).click();
+        vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+        const flush = animateCalls.slice(before);
+        expect(flush).toHaveLength(GALLERY_RUN_CALLS);
+        expect(flush[0]?.options.duration).toBe(2000);
+        expect(flush[0]?.options.delay).toBe(500);
+        expect(flush.every((c) => c.options.duration === 2000)).toBe(true);
+      };
+      click('[data-panel-easing="smooth"]');
+      click('[data-panel-easing="linear"]');
+      click("[data-panel-play]");
+      click('[data-panel-mode="out"]');
+      click('[data-panel-direction="down"]');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("motionConfig() is a true switch: off passes reducedMotion 'off', on passes 'instant'", () => {

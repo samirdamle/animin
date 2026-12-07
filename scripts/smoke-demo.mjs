@@ -212,11 +212,13 @@ check(
   `${animateCalls} calls`,
 );
 
-// Interactions.
+// Interactions. The panel Play (#91) replays all 21 tiles with a
+// 40 ms cascade — the first tile fires synchronously on the click
+// (its timer is 0 ms), so animateCalls must rise right away.
 const before = animateCalls;
-document.querySelector("[data-gallery-play]")?.click();
+document.querySelector("[data-panel-play]")?.click();
 check(
-  "gallery Play triggers motion",
+  "panel Play triggers motion",
   animateCalls > before,
   `${before} -> ${animateCalls}`,
 );

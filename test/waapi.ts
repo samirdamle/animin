@@ -119,6 +119,27 @@ export function installWaapi(): void {
     });
     return anim as unknown as Animation;
   } as unknown as typeof Element.prototype.animate;
+  // jsdom has no getAnimations; the gallery cancels a tile's whole
+  // run through it (demo/src/gallery.ts), so the fake models the
+  // platform call: the recorded animations whose target is the
+  // element — or, with subtree, one of its descendants. Stale records
+  // (cancelled / finished runs) are returned too, exactly as the
+  // platform returns finished animations; callers filter by
+  // playState.
+  Element.prototype.getAnimations = function (
+    this: Element,
+    options?: GetAnimationsOptions,
+  ): Animation[] {
+    const targets = new Set<Element>([this]);
+    if (options?.subtree) {
+      for (const el of Array.from(this.querySelectorAll("*"))) {
+        targets.add(el);
+      }
+    }
+    return animateCalls
+      .filter((c) => targets.has(c.target))
+      .map((c) => c.anim as unknown as Animation);
+  };
 }
 
 export function resetWaapi(): void {
@@ -128,4 +149,6 @@ export function resetWaapi(): void {
 /** Remove the fake — the no-WAAPI fallback path (§9.4). */
 export function uninstallWaapi(): void {
   delete (Element.prototype as unknown as Record<string, unknown>).animate;
+  delete (Element.prototype as unknown as Record<string, unknown>)
+    .getAnimations;
 }

@@ -100,6 +100,14 @@ export function wireMotionToggle(button: HTMLButtonElement): void {
     )) {
       (note as HTMLElement).hidden = !on;
     }
+    // The gallery (§6.5, #91) disables Loop/Play while the toggle is
+    // on and cancels any gallery loops already running — a bare change
+    // of the module variable would not reach it.
+    document.dispatchEvent(
+      new CustomEvent("animin:motion-change", {
+        detail: { reduced: on },
+      }),
+    );
     try {
       localStorage.setItem(MOTION_KEY, on ? "on" : "off");
     } catch {
