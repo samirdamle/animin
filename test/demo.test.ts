@@ -27,7 +27,6 @@ import {
   PANEL_DURATION_MAX,
   cardConfig,
   cardRecords,
-  durationMax,
   effectiveDefaults,
   EASING_BUTTONS,
   groupCardFor,
@@ -220,11 +219,11 @@ describe("gallery generation", () => {
       expect(card.querySelector("[data-gallery-direction]")).toBeNull();
       // The runtime reads applicability from the tile's data
       // attributes (scripts/gallery.mjs is the single source):
-      // the tile's own duration clamp, whether distance / gap apply,
-      // and how a panel Direction tap lands on it.
-      expect(card.getAttribute("data-duration-max")).toBe(
-        String(durationMax(record)),
-      );
+      // whether distance / gap apply, and how a panel Direction tap
+      // lands on it. Duration has no per-tile clamp (#94) — the
+      // shared slider range applies to every tile, so no
+      // `data-duration-max` is rendered.
+      expect(card.hasAttribute("data-duration-max")).toBe(false);
       expect(card.hasAttribute("data-uses-distance")).toBe(
         usesDistance(record),
       );
@@ -442,6 +441,10 @@ describe("gallery control sync (#86, panel #91)", () => {
     expect(animateCalls.at(-1)?.target).toBe(
       sampleElement(allCards()[0]),
     );
+    // The easing rides the keyframes (§4.3, #94): the animation-level
+    // easing is linear, so the run's easing is read off the first
+    // keyframe's segment easing.
+    expect(animateCalls.at(-1)?.keyframes[0].easing).toBe("linear");
     expect(animateCalls.at(-1)?.options.easing).toBe("linear");
     expect(linear.getAttribute("aria-pressed")).toBe("true");
     expect(smooth.getAttribute("aria-pressed")).toBe("false");
@@ -450,6 +453,11 @@ describe("gallery control sync (#86, panel #91)", () => {
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.easing).toBe("linear");
     }
+    expect(
+      animateCalls
+        .slice(before)
+        .every((c) => c.keyframes[0].easing === "linear"),
+    ).toBe(true);
     expect(
       animateCalls.slice(before).every((c) => c.options.easing === "linear"),
     ).toBe(true);
@@ -525,24 +533,18 @@ describe("gallery control sync (#86, panel #91)", () => {
     }
   });
 
-  it("duration clamps to each card's own slider range: 5000 on Ken Burns is 2000 on Fade", () => {
+  it("duration is not clamped per tile: 8000 on the panel is 8000 on every card (#94)", () => {
     mountGallery();
-    const kenBurns = document.querySelector(
-      '.gallery-card[data-preset="ken-burns"]',
-    ) as HTMLElement;
-    const fadeUp = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
-    ) as HTMLElement;
-    setPanelSlider("duration", "5000");
-    expect(cardShownConfig(kenBurns)?.duration).toBe(5000);
-    // Fade's slider tops out at 2000 (max(2000, default)): the shared
-    // value is the request, the applied value is what the tile code
-    // shows. The panel readout shows the request (5000 ms) — it is
-    // the shared slider's readout, not a tile's.
-    expect(cardShownConfig(fadeUp)?.duration).toBe(2000);
+    setPanelSlider("duration", "8000");
+    // The shared slider range (100–8000 ms) applies to every tile:
+    // the 600 ms-default fade runs at 8000, the 5000 ms ken-burns
+    // runs at 8000, and the panel readout shows the shared value.
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(8000);
+    }
     expect(
       document.querySelector('[data-panel-value="duration"]')?.textContent,
-    ).toBe("5000 ms");
+    ).toBe("8000 ms");
   });
 
   it("Direction is panel state: swapping the Fade preset changes no other card's preset, and synced values survive the swap", () => {
@@ -673,9 +675,9 @@ describe("single shared panel (issue #91)", () => {
     // Four sliders, the #60 ranges/steps, starting at the #60 values.
     // Duration is the one change the shared panel forces: a single
     // slider for all tiles, so its max is the largest at-rest duration
-    // in the gallery (marquee's 8000 ms) — tiles clamp to their own
-    // max when the shared value is applied (pinned in the #86
-    // describe). PANEL_DURATION_MAX is the single source.
+    // in the gallery (marquee's 8000 ms) — and the shared value
+    // applies to every tile unclamped (#94). PANEL_DURATION_MAX is
+    // the single source.
     const sliders = Array.from(
       panel.querySelectorAll('input[type="range"]'),
     ) as HTMLInputElement[];
@@ -2031,7 +2033,6 @@ describe("ken-burns demo (issue #73)", () => {
       direction: "alternate",
       scale: 1.3,
     });
-    expect(durationMax(kb)).toBe(5000);
     // No other card is touched by the override.
     const fadeUp = PRESETS.find((p) => p.name === "fade-up");
     expect(cardConfig(fadeUp).duration).toBe(600);
@@ -2302,5 +2303,205 @@ describe("easing duration (issue #85)", () => {
     expect(html).toContain('data-motion-note hidden');
     expect(html).toContain("Reduced motion is on");
     expect(html).toContain("Turn off Reduce motion above");
+  });
+});
+
+// --- Panel options (issue #94) -------------------------------------------
+//
+// Samir's report: the animations and the code snippets did not follow
+// the panel options — duration 8000 ms ran at 2000 ms, and zoom-in
+// read as a plain fade. The audit found two real defects: the per-tile
+// duration clamp (the panel promised 8000, the tiles ran their own
+// max) and the animation-level easing warping the offset-defined beats
+// (§4.3). Every other option already worked — these tests pin the
+// whole panel × tile matrix, code and run, so a regression in any
+// option on any tile fails here. Fake timers are scoped to this
+// describe: push-button taps replay all tiles with a 40 ms cascade.
+
+describe("panel options (issue #94)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function allCards(): HTMLElement[] {
+    return Array.from(
+      document.querySelectorAll(".gallery-card"),
+    ) as HTMLElement[];
+  }
+
+  function setPanelSlider(key: string, value: string): void {
+    const slider = document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+    slider.value = value;
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function panelButton(selector: string): HTMLButtonElement {
+    return document.querySelector(
+      `[data-gallery-panel] ${selector}`,
+    ) as HTMLButtonElement;
+  }
+
+  /** Click a panel push button and return the replay it triggers. */
+  function clickFlush(selector: string) {
+    const before = animateCalls.length;
+    panelButton(selector).click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    const flush = animateCalls.slice(before);
+    expect(flush).toHaveLength(GALLERY_RUN_CALLS);
+    return flush;
+  }
+
+  /** Click Play and return the replay it triggers. */
+  function playFlush() {
+    const before = animateCalls.length;
+    panelButton("[data-panel-play]").click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    const flush = animateCalls.slice(before);
+    expect(flush).toHaveLength(GALLERY_RUN_CALLS);
+    return flush;
+  }
+
+  /** The run of one card, found by its sample element — tile order. */
+  function runOf(flush: typeof animateCalls, preset: string) {
+    const card = document.querySelector(
+      `.gallery-card[data-preset="${preset}"]`,
+    ) as HTMLElement;
+    const target = sampleElement(card);
+    const call = flush.find((c) => c.target === target);
+    expect(call).toBeDefined();
+    return call!;
+  }
+
+  it("duration 8000: every card's code and every run carry 8000", () => {
+    mountGallery();
+    setPanelSlider("duration", "8000");
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(8000);
+    }
+    const flush = playFlush();
+    expect(flush.every((c) => c.options.duration === 8000)).toBe(true);
+  });
+
+  it("easing: the chosen curve rides the keyframes, the animation level stays linear", () => {
+    mountGallery();
+    const smooth = clickFlush('[data-panel-easing="smooth"]');
+    expect(
+      smooth.every(
+        (c) => c.keyframes[0].easing === "cubic-bezier(0.22, 1, 0.36, 1)",
+      ),
+    ).toBe(true);
+    expect(smooth.every((c) => c.options.easing === "linear")).toBe(true);
+    const linear = clickFlush('[data-panel-easing="linear"]');
+    expect(linear.every((c) => c.keyframes[0].easing === "linear")).toBe(
+      true,
+    );
+    expect(linear.every((c) => c.options.easing === "linear")).toBe(true);
+  });
+
+  it("Mode Exit: the fade-up run inverts — opacity 1 to 0", () => {
+    mountGallery();
+    const flush = clickFlush('[data-panel-mode="out"]');
+    const fadeUp = runOf(flush, "fade-up");
+    expect(fadeUp.keyframes[0]).toMatchObject({
+      opacity: 1,
+      transform: "translate(0px, 0px)",
+    });
+    expect(fadeUp.keyframes.at(-1)).toMatchObject({
+      opacity: 0,
+      transform: "translate(0px, 24px)",
+    });
+  });
+
+  it("Direction Left: the Directional fade run travels left", () => {
+    mountGallery();
+    const flush = clickFlush('[data-panel-direction="left"]');
+    const fade = runOf(flush, "fade-left");
+    expect(fade.keyframes[0]).toMatchObject({
+      opacity: 0,
+      // fade-left enters from the right, moving left — the direction
+      // names the motion, not the origin (src/presets/fade-left.ts).
+      transform: "translate(24px, 0px)",
+    });
+    expect(fade.keyframes.at(-1)).toMatchObject({
+      opacity: 1,
+      transform: "translate(0px, 0px)",
+    });
+  });
+
+  it("delay 500: every run starts 500 ms late; assemble children keep their stagger on top", () => {
+    mountGallery();
+    setPanelSlider("delay", "500");
+    const flush = playFlush();
+    expect(flush.slice(0, -3).every((c) => c.options.delay === 500)).toBe(
+      true,
+    );
+    expect(flush.slice(-3).map((c) => c.options.delay)).toEqual([
+      500, 580, 660,
+    ]);
+  });
+
+  it("distance 48: the fade-up run travels 48 px", () => {
+    mountGallery();
+    setPanelSlider("distance", "48");
+    const flush = playFlush();
+    const fadeUp = runOf(flush, "fade-up");
+    expect(fadeUp.keyframes[0]).toMatchObject({
+      transform: "translate(0px, 48px)",
+    });
+  });
+
+  it("stagger gap 200: the assemble children start 200 ms apart", () => {
+    mountGallery();
+    setPanelSlider("gap", "200");
+    const flush = playFlush();
+    expect(flush.slice(-3).map((c) => c.options.delay)).toEqual([0, 200, 400]);
+  });
+
+  it("zoom-in follows its type at the panel duration: two beats, 8000 ms", () => {
+    mountGallery();
+    setPanelSlider("duration", "8000");
+    const flush = playFlush();
+    const zoom = runOf(flush, "zoom-in");
+    expect(zoom.options.duration).toBe(8000);
+    expect(zoom.keyframes.map((k) => k.offset)).toEqual([0, 0.5, 1]);
+    expect(zoom.keyframes[0]).toMatchObject({
+      opacity: 0,
+      transform: "scale(0.8)",
+    });
+    expect(zoom.keyframes[1]).toMatchObject({
+      opacity: 1,
+      transform: "scale(0.8)",
+    });
+    expect(zoom.keyframes[2]).toMatchObject({
+      opacity: 1,
+      transform: "scale(1)",
+    });
+  });
+
+  it("the specs lock the unclamped duration and the per-keyframe easing", () => {
+    const demoSpec = readFileSync(
+      join(process.cwd(), "docs", "demo", "spec.md"),
+      "utf8",
+    );
+    expect(demoSpec).toContain(
+      "the shared value applies to every tile unclamped (#94",
+    );
+    expect(demoSpec).toContain(
+      "Duration is not clamped per tile (#94)",
+    );
+    const libSpec = readFileSync(
+      join(process.cwd(), "docs", "prd", "spec.md"),
+      "utf8",
+    );
+    expect(libSpec).toContain("Easing lives on the keyframes (#94)");
+    expect(libSpec).toContain(
+      "The animation-level easing is `linear` on both paths",
+    );
   });
 });

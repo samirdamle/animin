@@ -331,7 +331,12 @@ function makeAnim(
   const options: KeyframeAnimationOptions = {
     duration: timing.duration,
     delay: start + timing.delay,
-    easing: timing.easing,
+    // Animation-level easing is linear (§4.3, #94): the easing lives
+    // on the keyframes (compile attaches it to every keyframe but the
+    // last), so each segment carries it and explicit offsets map to
+    // wall time. A non-linear easing here would warp the
+    // offset-defined beats — the #94 zoom defect.
+    easing: "linear",
     iterations:
       timing.iterations === "infinite" ? Infinity : timing.iterations,
     direction: timing.direction,

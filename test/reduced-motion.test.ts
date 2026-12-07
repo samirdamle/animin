@@ -138,7 +138,7 @@ describe("compile() degradation — auto / opacity (§12)", () => {
     setReducedMotion(true);
     const c = compile(fadeUp({ iterations: 3 }) as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
     expect(c.timing.duration).toBe(200);
@@ -156,7 +156,12 @@ describe("compile() degradation — auto / opacity (§12)", () => {
     setReducedMotion(false);
     const c = compile(fadeUp({ iterations: 3 }) as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+      {
+        offset: 0,
+        opacity: 0,
+        transform: "translate(0px, 24px)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
     ]);
     expect(c.timing.duration).toBe(600);
@@ -182,7 +187,7 @@ describe("compile() degradation — auto / opacity (§12)", () => {
     setReducedMotion(true);
     const c = compile(fadeUp({ reducedMotion: "opacity" }) as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
     expect(c.timing.duration).toBe(200);
@@ -202,8 +207,8 @@ describe("compile() degradation — auto / opacity (§12)", () => {
       iterations: "infinite",
     } as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 1 },
-      { offset: 0.5, opacity: 0.5 },
+      { offset: 0, opacity: 1, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      { offset: 0.5, opacity: 0.5, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
     expect(c.timing.duration).toBe(200);
@@ -214,7 +219,7 @@ describe("compile() degradation — auto / opacity (§12)", () => {
     setReducedMotion(true);
     const c = compile(fadeUp({ mode: "out" }) as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 1 },
+      { offset: 0, opacity: 1, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 0 },
     ]);
   });
@@ -225,7 +230,12 @@ describe("compile() degradation — instant (§12)", () => {
     setReducedMotion(true);
     const c = compile(fadeUp({ reducedMotion: "instant" }) as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 1, transform: "translate(0px, 0px)" },
+      {
+        offset: 0,
+        opacity: 1,
+        transform: "translate(0px, 0px)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
     ]);
     expect(c.timing.duration).toBe(0);
@@ -259,6 +269,7 @@ describe("compile() degradation — instant (§12)", () => {
       offset: 0,
       opacity: 0,
       transform: "translate(0px, 24px)",
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
     });
   });
 
@@ -270,7 +281,7 @@ describe("compile() degradation — instant (§12)", () => {
       reducedMotion: "instant",
     } as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, strokeDashoffset: 0 },
+      { offset: 0, strokeDashoffset: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, strokeDashoffset: 0 },
     ]);
     expect(JSON.stringify(c.keyframes)).not.toContain("length");
@@ -282,7 +293,12 @@ describe("compile() degradation — off (§12)", () => {
     setReducedMotion(true);
     const c = compile(fadeUp({ reducedMotion: "off", iterations: 3 }) as never);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+      {
+        offset: 0,
+        opacity: 0,
+        transform: "translate(0px, 24px)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
     ]);
     expect(c.timing.duration).toBe(600);
@@ -298,7 +314,7 @@ describe("the preference is read per run, not at import time (§9.4)", () => {
     setReducedMotion(true);
     const after = compile(fadeUp() as never);
     expect(after.keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
     expect(after.name).not.toBe(before.name);
@@ -319,7 +335,7 @@ describe("animin() under reduced motion (§12, §9.1)", () => {
     animin(el, fadeUp({ iterations: 3 }) as never);
     expect(animateCalls).toHaveLength(1);
     expect(animateCalls[0].keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
     expect(animateCalls[0].options.duration).toBe(200);
@@ -331,7 +347,12 @@ describe("animin() under reduced motion (§12, §9.1)", () => {
     const el = div("a");
     animin(el, fadeUp({ reducedMotion: "instant" }) as never);
     expect(animateCalls[0].keyframes).toEqual([
-      { offset: 0, opacity: 1, transform: "translate(0px, 0px)" },
+      {
+        offset: 0,
+        opacity: 1,
+        transform: "translate(0px, 0px)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
     ]);
     expect(animateCalls[0].options.duration).toBe(0);
@@ -357,7 +378,7 @@ describe("triggers still gate under reduced motion (§12)", () => {
     FakeIO.instances[0].fire([{ target: el, isIntersecting: true }]);
     expect(anim.calls).toContain("play");
     expect(animateCalls[0].keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
     expect(animateCalls[0].options.duration).toBe(200);
@@ -372,7 +393,12 @@ describe("triggers still gate under reduced motion (§12)", () => {
     FakeIO.instances[0].fire([{ target: el, isIntersecting: true }]);
     expect(anim.calls).toContain("play");
     expect(animateCalls[0].keyframes).toEqual([
-      { offset: 0, opacity: 1, transform: "translate(0px, 0px)" },
+      {
+        offset: 0,
+        opacity: 1,
+        transform: "translate(0px, 0px)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
     ]);
     expect(animateCalls[0].options.duration).toBe(0);
@@ -393,7 +419,12 @@ describe("triggers still gate under reduced motion (§12)", () => {
     expect(animateCalls).toHaveLength(2);
     expect(animateCalls[1].options.duration).toBe(0);
     expect(animateCalls[1].keyframes).toEqual([
-      { offset: 0, opacity: 1, transform: "translate(0px, 0px)" },
+      {
+        offset: 0,
+        opacity: 1,
+        transform: "translate(0px, 0px)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
     ]);
   });
@@ -414,7 +445,7 @@ describe("sequence() under reduced motion (§12, §9.2)", () => {
     const byTarget = (id: string) =>
       animateCalls.find((c) => (c.target as Element).id === id)!;
     expect(byTarget("a").keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
     expect(byTarget("a").options.duration).toBe(200);
@@ -432,7 +463,7 @@ describe("assemble() under reduced motion (§12, §11)", () => {
     expect(animateCalls).toHaveLength(2);
     for (const call of animateCalls) {
       expect(call.keyframes).toEqual([
-        { offset: 0, opacity: 0 },
+        { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
         { offset: 1, opacity: 1 },
       ]);
       expect(call.options.duration).toBe(200);
@@ -447,7 +478,12 @@ describe("assemble() under reduced motion (§12, §11)", () => {
     expect(animateCalls).toHaveLength(2);
     for (const call of animateCalls) {
       expect(call.keyframes).toEqual([
-        { offset: 0, opacity: 1, transform: "translate(0px, 0px)" },
+        {
+          offset: 0,
+          opacity: 1,
+          transform: "translate(0px, 0px)",
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        },
         { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
       ]);
       expect(call.options.duration).toBe(0);
