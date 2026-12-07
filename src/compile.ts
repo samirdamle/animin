@@ -456,8 +456,16 @@ function renderCssText(name: string, keyframes: Keyframe[]): string {
   const stops = keyframes.map((kf) => {
     const fromStop = kf.offset === 0;
     const body = Object.entries(kf)
-      .filter(([k]) => k !== "offset" && k !== "easing")
+      .filter(([k]) => k !== "offset")
       .map(([k, v]) => {
+        if (k === "easing") {
+          // Per-keyframe timing function (§4.3, #94): the segment
+          // starting at this keyframe carries the easing, and the
+          // --an-easing variable stays the retune knob — the literal
+          // is the fallback, so retuning in plain CSS still works
+          // without re-compiling.
+          return `animation-timing-function:var(--an-easing,${String(v)})`;
+        }
         // The CSS property name comes from the primitive table, not
         // the WAAPI camelCase key (step 3's `clipPath` bug).
         const prop = primitiveByWaapi(k)?.css ?? k;
@@ -623,6 +631,20 @@ export function compile(
   }
 
   const keyframes = mergeStops(prims);
+
+  // Easing lives on the keyframes (§4.3, #94): the resolved easing is
+  // attached to every keyframe but the last, so each segment carries
+  // it and explicit offsets map to wall time. The animation-level
+  // easing (playback options, scan class/media rules) is linear — an
+  // animation-level non-linear easing warps the offset-defined beats:
+  // the #94 zoom defect, where the fade beat ended at ~14% of wall
+  // time instead of 50%. Single-segment animations are unaffected in
+  // behaviour (one segment carrying the easing ≡ the same easing at
+  // the animation level); multi-beat presets (zoom, blur) get their
+  // specified beat boundaries in wall time.
+  for (let i = 0; i < keyframes.length - 1; i++) {
+    keyframes[i].easing = timing.easing;
+  }
 
   const variables = buildVariables(prims, timing, params);
 

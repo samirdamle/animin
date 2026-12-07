@@ -135,11 +135,13 @@ type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
  *  every tile shows for the synced keys, plus the Loop switch. A key
  *  absent here is at rest — the tile shows its own default. The state
  *  holds VALUES, not per-tile defaults: once a value is set, every tile
- *  it applies to shows that value (clamped to the tile's own range),
- *  and there is no per-tile "back to my default" — reload restores the
- *  at-rest gallery. The only key-removing cases are the existing ones —
- *  delay 0 and mode-at-natural — now applied to all tiles. Created
- *  fresh per `wireGallery` call, so a re-render starts from at-rest. */
+ *  it applies to shows that value — duration is no longer clamped per
+ *  tile (#94: the shared 100–8000 ms slider range applies to every
+ *  tile) — and there is no per-tile "back to my default" — reload
+ *  restores the at-rest gallery. The only key-removing cases are the
+ *  existing ones — delay 0 and mode-at-natural — now applied to all
+ *  tiles. Created fresh per `wireGallery` call, so a re-render starts
+ *  from at-rest. */
 type GallerySharedState = {
   duration?: number;
   distance?: number;
@@ -156,13 +158,12 @@ type GallerySharedState = {
  *  source of truth). A control that does not apply to this tile is
  *  skipped — the tile's config is untouched for that key. Applicability
  *  comes from the tile's rendered data attributes (scripts/gallery.mjs
- *  is the single source): `data-duration-max` is the tile's own
- *  duration clamp, `data-uses-distance` / `data-has-gap` say whether
- *  the distance / gap keys apply, `data-natural` says whether `mode`
- *  has an effect, and `data-direction-kind` + `data-direction-map`
- *  (JSON) say how a Direction value lands on the tile. Slider values
- *  clamp to the tile's own range (duration ranges differ: max is
- *  `max(2000, default)`), so the code always shows the applied value. */
+ *  is the single source): `data-uses-distance` / `data-has-gap` say
+ *  whether the distance / gap keys apply, `data-natural` says whether
+ *  `mode` has an effect, and `data-direction-kind` + `data-direction-map`
+ *  (JSON) say how a Direction value lands on the tile. Duration is not
+ *  clamped per tile (#94): the shared 100–8000 ms slider range
+ *  applies to every tile, so the code always shows the shared value. */
 function applySharedKey(
   card: Element,
   shared: GallerySharedState,
@@ -182,11 +183,11 @@ function applySharedKey(
     const data = (card as HTMLElement).dataset;
     if (key === "distance" && data.usesDistance !== "true") return;
     if (key === "gap" && data.hasGap !== "true") return;
+    // Duration is not clamped per tile (#94): the shared slider's
+    // 100–8000 ms range applies to every tile. The 100 ms floor is
+    // the slider's own minimum, kept as a guard.
     let applied = value;
-    if (key === "duration") {
-      const max = Number(data.durationMax ?? 2000);
-      applied = Math.min(Math.max(value, 100), max);
-    }
+    if (key === "duration") applied = Math.max(value, 100);
     if (key === "delay" && applied === 0) delete shown.delay;
     else shown[key] = applied;
     writeShownConfig(card, shown);
@@ -233,13 +234,6 @@ function applySharedKey(
     const description = card.querySelector(".description");
     if (def?.description && description) {
       description.textContent = def.description;
-    }
-    // The new preset's own duration clamp (all fade directions share
-    // 600 ms / 2000 max, but recompute so the attribute never lies).
-    const d = (def?.defaults as Record<string, unknown> | undefined)
-      ?.duration;
-    if (typeof d === "number") {
-      (card as HTMLElement).dataset.durationMax = String(Math.max(2000, d));
     }
   } else {
     shown.direction = value;

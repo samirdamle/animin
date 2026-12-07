@@ -30,13 +30,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-00fdfb`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-7c21e8`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "opacity": 0
+    "opacity": 0,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -73,14 +74,15 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-a95f3f`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-39d1b9`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
-    "transform": "translate(0px, 24px)"
+    "transform": "translate(0px, 24px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -121,14 +123,15 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-92f6a2`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-64484f`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
-    "transform": "translate(0px, -24px)"
+    "transform": "translate(0px, -24px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -169,14 +172,15 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-c3b017`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-b29e33`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
-    "transform": "translate(24px, 0px)"
+    "transform": "translate(24px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -217,14 +221,15 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-cd4aed`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-1b5cb9`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
-    "transform": "translate(-24px, 0px)"
+    "transform": "translate(-24px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -265,19 +270,21 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-bc91ee`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-734424`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
-    "transform": "scale(0.8)"
+    "transform": "scale(0.8)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
     "opacity": 1,
-    "transform": "scale(0.8)"
+    "transform": "scale(0.8)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -316,19 +323,21 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-e52fde`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-3c6ab4`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 0,
-    "filter": "blur(8px) brightness(1)"
+    "filter": "blur(8px) brightness(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
     "opacity": 1,
-    "filter": "blur(8px) brightness(1)"
+    "filter": "blur(8px) brightness(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -367,13 +376,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-a45b5e`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-c54627`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "clipPath": "inset(0 0 100% 0)"
+    "clipPath": "inset(0 0 100% 0)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -412,13 +422,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-ed2636`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-b0d059`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "opacity": 1
+    "opacity": 1,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -455,14 +466,15 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-3c5613`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-10cf66`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 1,
-    "transform": "translate(0px, 0px)"
+    "transform": "translate(0px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -503,14 +515,15 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-b0fd33`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-bd6707`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 1,
-    "transform": "translate(0px, 0px)"
+    "transform": "translate(0px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -550,19 +563,21 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-b87f7c`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-d6a27a`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 1,
-    "transform": "scale(1)"
+    "transform": "scale(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
     "opacity": 1,
-    "transform": "scale(0.8)"
+    "transform": "scale(0.8)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -601,19 +616,21 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-dc7102`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-f6a908`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
     "opacity": 1,
-    "filter": "blur(0px) brightness(1)"
+    "filter": "blur(0px) brightness(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
     "opacity": 1,
-    "filter": "blur(8px) brightness(1)"
+    "filter": "blur(8px) brightness(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -652,13 +669,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-95ac2f`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-739ae0`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "clipPath": "inset(0)"
+    "clipPath": "inset(0)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -698,17 +716,19 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-3e55a3`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 2`):
+Compiled keyframes (`an-159240`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 2`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "scale(1)"
+    "transform": "scale(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
-    "transform": "scale(1.12)"
+    "transform": "scale(1.12)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -745,29 +765,34 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-bd816c`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-fc2906`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "translate(0px, 0px)"
+    "transform": "translate(0px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.2,
-    "transform": "translate(-8px, 0px)"
+    "transform": "translate(-8px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.4,
-    "transform": "translate(8px, 0px)"
+    "transform": "translate(8px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.6,
-    "transform": "translate(-6px, 0px)"
+    "transform": "translate(-6px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.8,
-    "transform": "translate(6px, 0px)"
+    "transform": "translate(6px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -805,17 +830,19 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-c06dcd`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-45ec7c`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "translate(0px, 0px)"
+    "transform": "translate(0px, 0px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
-    "transform": "translate(0px, -12px)"
+    "transform": "translate(0px, -12px)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -853,25 +880,29 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-85bb99`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-bd8f7f`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "rotate(-6deg)"
+    "transform": "rotate(-6deg)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.25,
-    "transform": "rotate(6deg)"
+    "transform": "rotate(6deg)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
-    "transform": "rotate(-4deg)"
+    "transform": "rotate(-4deg)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.75,
-    "transform": "rotate(4deg)"
+    "transform": "rotate(4deg)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -908,25 +939,29 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-baf982`, `700 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-a6e21b`, `700 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "scale(1)"
+    "transform": "scale(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.25,
-    "transform": "scale(1.12)"
+    "transform": "scale(1.12)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.5,
-    "transform": "scale(1)"
+    "transform": "scale(1)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 0.75,
-    "transform": "scale(1.08)"
+    "transform": "scale(1.08)",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
   },
   {
     "offset": 1,
@@ -967,13 +1002,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-dbc63f`, `3000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations infinite`):
+Compiled keyframes (`an-9d4e99`, `3000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations infinite`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "translate(0px, 0px)"
+    "transform": "translate(0px, 0px)",
+    "easing": "cubic-bezier(0.42, 0, 0.58, 1)"
   },
   {
     "offset": 1,
@@ -1012,13 +1048,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-9f6089`, `2000 ms, easing `linear`, iterations infinite`):
+Compiled keyframes (`an-d82091`, `2000 ms, easing `linear`, iterations infinite`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "rotate(0deg)"
+    "transform": "rotate(0deg)",
+    "easing": "linear"
   },
   {
     "offset": 1,
@@ -1056,13 +1093,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-863dff`, `8000 ms, easing `linear`, iterations infinite`):
+Compiled keyframes (`an-7aea3c`, `8000 ms, easing `linear`, iterations infinite`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "translate(0px, 0px)"
+    "transform": "translate(0px, 0px)",
+    "easing": "linear"
   },
   {
     "offset": 1,
@@ -1103,13 +1141,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-cd3bd6`, `12000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations infinite`):
+Compiled keyframes (`an-8174da`, `12000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations infinite`):
 
 ```json
 [
   {
     "offset": 0,
-    "transform": "translate(0px, 0px) scale(1)"
+    "transform": "translate(0px, 0px) scale(1)",
+    "easing": "cubic-bezier(0.42, 0, 0.58, 1)"
   },
   {
     "offset": 1,
@@ -1150,13 +1189,14 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-009a52`, `1200 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations 1`):
+Compiled keyframes (`an-5f2c7f`, `1200 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations 1`):
 
 ```json
 [
   {
     "offset": 0,
-    "strokeDashoffset": "length"
+    "strokeDashoffset": "length",
+    "easing": "cubic-bezier(0.42, 0, 0.58, 1)"
   },
   {
     "offset": 1,

@@ -28,9 +28,10 @@
 // the panel's Direction buttons read the map to decide what a tap
 // does to that card — swap the preset on the Fade card, set the
 // `direction` key on Wipe and slide-out, nothing elsewhere. Tiles also
-// carry `data-duration-max` (their own clamp), `data-uses-distance`
-// and `data-has-gap` so the runtime can apply the shared state without
-// a copy of the records.
+// carry `data-uses-distance` and `data-has-gap` so the runtime can
+// apply the shared state without a copy of the records. Duration has
+// no per-tile clamp (#94): the shared 100–8000 ms slider range
+// applies to every tile, so no `data-duration-max` is rendered.
 //
 // The module is also imported by test/demo.test.ts, so it must stay
 // side-effect free and Node-importable (no DOM access at import time).
@@ -132,20 +133,6 @@ export function labelCase(name) {
  *  (translate presets) — the distance slider applies only then. */
 export function usesDistance(record) {
   return JSON.stringify(record.effects ?? []).includes("distance");
-}
-
-/** Duration slider max (demo spec §6.1): 2000 ms floor, so duration
- *  1500 is settable on a 600 ms preset; never below the card's
- *  starting duration — which is the effective default (§3.2, #73),
- *  so the ken-burns slider tops out at 5000, not the preset's 12000. */
-export function durationMax(record) {
-  const d = effectiveDefaults(record).duration;
-  if (typeof d !== "number" || !Number.isFinite(d) || d <= 0) {
-    throw new Error(
-      `renderGallery: preset ${record.name} is missing a numeric duration default`,
-    );
-  }
-  return Math.max(2000, d);
 }
 
 /** Direction buttons, in display order (demo spec §6.1, #68). */
@@ -389,9 +376,10 @@ export function renderPanel() {
  *  set the `direction` key) and `data-direction-map` carries the
  *  direction → value map as JSON (a direction missing from the map is
  *  ignored for that card — slide-out's map has no up/down).
- *  `data-duration-max` is the card's own duration clamp
- *  (`max(2000, default)`); `data-uses-distance` / `data-has-gap` say
- *  whether the shared distance / gap keys apply to the card. Clicking
+ *  `data-uses-distance` / `data-has-gap` say whether the shared
+ *  distance / gap keys apply to the card. Duration has no per-tile
+ *  clamp (#94) — the shared slider range applies to every tile, so
+ *  no `data-duration-max` is rendered. Clicking
  *  the card (not its code or Copy button) replays just that card —
  *  gallery.ts owns the behaviour. */
 export function renderCard(record) {
@@ -423,7 +411,7 @@ export function renderCard(record) {
     ? ` data-direction-map="${escapeHtml(JSON.stringify(record.direction.map))}"`
     : "";
   return (
-    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}" data-natural="${escapeHtml(record.natural ?? "none")}"${kind ? ` data-direction-kind="${escapeHtml(kind)}"` : ""}${directionMap} data-duration-max="${durationMax(record)}"${usesDistance(record) ? ` data-uses-distance="true"` : ""}${record.defaults.gap !== undefined ? ` data-has-gap="true"` : ""}>` +
+    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}" data-natural="${escapeHtml(record.natural ?? "none")}"${kind ? ` data-direction-kind="${escapeHtml(kind)}"` : ""}${directionMap}${usesDistance(record) ? ` data-uses-distance="true"` : ""}${record.defaults.gap !== undefined ? ` data-has-gap="true"` : ""}>` +
     `<div class="sample">${sampleHtml(record.name)}</div>` +
     `<h3>${escapeHtml(title)}</h3>` +
     `<p class="family">${escapeHtml(titleCase(record.family))}</p>` +

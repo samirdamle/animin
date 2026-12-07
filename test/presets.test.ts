@@ -44,10 +44,14 @@ const FAMILIES = {
   svg: ["draw-in", "assemble"],
 } as const;
 
-/** A keyframe without its offset — inversion reverses values; offsets mirror. */
+/** A keyframe without its offset or easing — inversion reverses
+ * values; offsets mirror. The easing is a segment annotation, not a
+ * stop value: it rides the segment start on both sides (§4.3, #94),
+ * so it does not participate in the reversal. */
 const valuesOf = (keyframes: Keyframe[]) =>
   keyframes.map((kf) => {
-    const { offset: _offset, ...rest } = kf as Record<string, unknown>;
+    const { offset: _offset, easing: _easing, ...rest } =
+      kf as Record<string, unknown>;
     return rest;
   });
 
@@ -170,8 +174,18 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
   it("zoom-in fades in the first half at the endpoint, then grows in the second half", () => {
     const c = compile({ preset: "zoom-in" }, resolvePreset);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 0, transform: "scale(0.8)" },
-      { offset: 0.5, opacity: 1, transform: "scale(0.8)" },
+      {
+        offset: 0,
+        opacity: 0,
+        transform: "scale(0.8)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+      {
+        offset: 0.5,
+        opacity: 1,
+        transform: "scale(0.8)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "scale(1)" },
     ]);
     expect(c.variables["--an-scale"]).toBe("0.8");
@@ -180,8 +194,18 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
   it("zoom-out shrinks in the first half while visible, then fades in the second half", () => {
     const c = compile({ preset: "zoom-out" }, resolvePreset);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 1, transform: "scale(1)" },
-      { offset: 0.5, opacity: 1, transform: "scale(0.8)" },
+      {
+        offset: 0,
+        opacity: 1,
+        transform: "scale(1)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+      {
+        offset: 0.5,
+        opacity: 1,
+        transform: "scale(0.8)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 0, transform: "scale(0.8)" },
     ]);
   });
@@ -199,8 +223,18 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
   it("blur-in fades in the first half at full blur, then sharpens in the second half", () => {
     const c = compile({ preset: "blur-in" }, resolvePreset);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 0, filter: "blur(8px) brightness(1)" },
-      { offset: 0.5, opacity: 1, filter: "blur(8px) brightness(1)" },
+      {
+        offset: 0,
+        opacity: 0,
+        filter: "blur(8px) brightness(1)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+      {
+        offset: 0.5,
+        opacity: 1,
+        filter: "blur(8px) brightness(1)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, filter: "blur(0px) brightness(1)" },
     ]);
     expect(c.variables["--an-blur"]).toBe("8px");
@@ -209,8 +243,18 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
   it("blur-out blurs in the first half while visible, then fades in the second half", () => {
     const c = compile({ preset: "blur-out" }, resolvePreset);
     expect(c.keyframes).toEqual([
-      { offset: 0, opacity: 1, filter: "blur(0px) brightness(1)" },
-      { offset: 0.5, opacity: 1, filter: "blur(8px) brightness(1)" },
+      {
+        offset: 0,
+        opacity: 1,
+        filter: "blur(0px) brightness(1)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+      {
+        offset: 0.5,
+        opacity: 1,
+        filter: "blur(8px) brightness(1)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 0, filter: "blur(8px) brightness(1)" },
     ]);
   });
@@ -402,7 +446,11 @@ describe("preset timing defaults (§8.3–§8.5)", () => {
   it("draw-in keeps the length placeholder for play-time measurement", () => {
     const c = compile({ preset: "draw-in" }, resolvePreset);
     expect(c.keyframes).toEqual([
-      { offset: 0, strokeDashoffset: "length" },
+      {
+        offset: 0,
+        strokeDashoffset: "length",
+        easing: "cubic-bezier(0.42, 0, 0.58, 1)",
+      },
       { offset: 1, strokeDashoffset: 0 },
     ]);
     expect(c.timing).toMatchObject({
