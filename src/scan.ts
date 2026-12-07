@@ -201,7 +201,11 @@ const iter = (t: CompiledAnimation["timing"]): string =>
  * The class rule for one compiled animation. Timing reads the `--an-*`
  * variables (falling back to the compiled literals), so retuning in
  * plain CSS works without re-compiling (§4.2); direction and fill are
- * literals — the compiler writes no variables for them.
+ * literals — the compiler writes no variables for them. The
+ * animation-level timing function is linear: the easing lives on the
+ * keyframes (§4.3, #94) — each keyframe block carries
+ * `animation-timing-function:var(--an-easing,…)` — so a non-linear
+ * function here would warp the offset-defined beats.
  */
 function classRule(selector: string, c: CompiledAnimation): string {
   const t = c.timing;
@@ -209,7 +213,7 @@ function classRule(selector: string, c: CompiledAnimation): string {
     `${selector}{animation-name:${c.name};` +
     `animation-duration:var(--an-duration,${t.duration}ms);` +
     `animation-delay:var(--an-delay,${t.delay}ms);` +
-    `animation-timing-function:var(--an-easing,${t.easing});` +
+    `animation-timing-function:linear;` +
     `animation-iteration-count:var(--an-iterations,${iter(t)});` +
     `animation-direction:${t.direction};animation-fill-mode:${t.fill}}`
   );
@@ -232,7 +236,10 @@ function mediaRule(selector: string, rm: CompiledAnimation): string {
   return (
     `${selector}{animation-name:${rm.name};` +
     `animation-duration:${t.duration}ms;animation-delay:${t.delay}ms;` +
-    `animation-timing-function:${t.easing};` +
+    // Linear here, as in classRule: the easing lives on the keyframes
+    // (§4.3, #94), and the --an-easing variable the keyframe blocks
+    // reference is forced above with the rest of the variables.
+    `animation-timing-function:linear;` +
     `animation-iteration-count:${iter(t)};` +
     `animation-direction:${t.direction};animation-fill-mode:${t.fill};${vars}}`
   );

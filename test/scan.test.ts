@@ -613,3 +613,24 @@ describe("scan() — custom is a documented escape hatch (§10.2)", () => {
     expect(el.hasAttribute("data-animin-wired")).toBe(true);
   });
 });
+
+describe("scan() — per-keyframe easing on the CSS path (§4.3, #94)", () => {
+  it("the class rule is linear; the easing lives in the keyframe blocks", () => {
+    const el = html(`<div data-animin="zoom-in"></div>`);
+    scan();
+    const compiled = compile({ preset: "zoom-in" }, resolvePreset);
+    // The injected rule is exactly the compiled cssText — the
+    // per-keyframe timing functions ride inside it.
+    expect(sheet()).toContain(compiled.cssText);
+    // The animation-level timing function is linear in the class rule
+    // (and in the reduced-motion variant): a non-linear function here
+    // would warp the offset-defined beats. The old class-rule form —
+    // `animation-timing-function:var(--an-easing,…);` — is gone; the
+    // var now appears only inside the keyframe blocks, where the
+    // declaration ends with `)}` instead of `);`.
+    expect(sheet()).toContain("animation-timing-function:linear;");
+    expect(sheet()).not.toContain(
+      "animation-timing-function:var(--an-easing,cubic-bezier(0.22, 1, 0.36, 1));",
+    );
+  });
+});

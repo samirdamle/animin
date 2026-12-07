@@ -48,13 +48,16 @@ describe("animin()", () => {
     expect(animateCalls).toHaveLength(1);
     expect(animateCalls[0].target).toBe(el);
     expect(animateCalls[0].keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
+    // The animation-level easing is linear (§4.3, #94): the easing
+    // rides the keyframes, so the run's easing is read off the first
+    // keyframe's segment easing, not the options.
     expect(animateCalls[0].options).toMatchObject({
       duration: 600,
       delay: 0,
-      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      easing: "linear",
       iterations: 1,
       direction: "normal",
       fill: "both",

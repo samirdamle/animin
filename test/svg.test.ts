@@ -290,12 +290,17 @@ describe("assemble (§11, §8.5)", () => {
     // fade-up (§8.1): opacity 0→1, translate y 24→0, 600 ms, smooth.
     for (const c of animateCalls) {
       expect(c.keyframes).toEqual([
-        { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+        {
+          offset: 0,
+          opacity: 0,
+          transform: "translate(0px, 24px)",
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        },
         { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
       ]);
       expect(c.options).toMatchObject({
         duration: 600,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        easing: "linear",
       });
     }
     expect(animateCalls.map((c) => c.options.delay)).toEqual([0, 80, 160]);
@@ -376,7 +381,7 @@ describe("assemble (§11, §8.5)", () => {
     expect(animateCalls).toHaveLength(1);
     expect(animateCalls[0].target).toBe(el("g"));
     expect(animateCalls[0].keyframes).toEqual([
-      { offset: 0, opacity: 0 },
+      { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
     ]);
   });
@@ -470,12 +475,17 @@ describe("assemble inside sequence() (§11, #49)", () => {
     // fade-up (§8.1): opacity 0→1, translate y 24→0, 600 ms, smooth.
     for (const c of animateCalls) {
       expect(c.keyframes).toEqual([
-        { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+        {
+          offset: 0,
+          opacity: 0,
+          transform: "translate(0px, 24px)",
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        },
         { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
       ]);
       expect(c.options).toMatchObject({
         duration: 600,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        easing: "linear",
       });
     }
     expect(tl.animations).toHaveLength(8);
@@ -488,7 +498,12 @@ describe("assemble inside sequence() (§11, #49)", () => {
       0, 80, 160, 240, 320, 400, 480, 560,
     ]);
     expect(animateCalls[0].keyframes).toEqual([
-      { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+      {
+        offset: 0,
+        opacity: 0,
+        transform: "translate(0px, 24px)",
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
     ]);
     // The timeline plays the children: created paused, running on play().
@@ -591,7 +606,12 @@ describe("assemble inside sequence() (§11, #49)", () => {
     expect(animateCalls).toHaveLength(8);
     for (const c of animateCalls) {
       expect(c.keyframes).toEqual([
-        { offset: 0, opacity: 0, transform: "translate(0px, 24px)" },
+        {
+          offset: 0,
+          opacity: 0,
+          transform: "translate(0px, 24px)",
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        },
         { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
       ]);
       expect(c.options).toMatchObject({ duration: 600 });

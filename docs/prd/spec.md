@@ -204,7 +204,7 @@ Seven atoms. Every preset in §8 is data over these; no preset has code of its o
 |---|---|---|
 | `--an-duration` | duration (ms) | `600ms` |
 | `--an-delay` | delay before start (ms) | `0ms` |
-| `--an-easing` | easing (named or cubic-bezier) | `cubic-bezier(0.22,1,0.36,1)` |
+| `--an-easing` | easing — per-keyframe timing functions (§4.3) | `cubic-bezier(0.22,1,0.36,1)` |
 | `--an-iterations` | iteration count | `1` |
 | `--an-distance` | translate distance for directional presets (px) | `24px` |
 | `--an-x`, `--an-y` | translate from-values | `0px`, `24px` |
@@ -214,7 +214,7 @@ Seven atoms. Every preset in §8 is data over these; no preset has code of its o
 | `--an-clip` | clip-path from-value | `inset(0 0 100% 0)` |
 | `--an-dash` | dashoffset from-value (px) | `320` |
 
-Rules: the compiler writes timing variables on the target element's inline style; value variables are written only for primitives the animation actually uses. A keyframe rule references the variables (e.g. `from { opacity: var(--an-from-opacity, 0) }`) — so retuning in plain CSS works without re-compiling: changing `--an-duration` on an element retunes its next run. Variables are the parameter channel; the config is the source of truth at authoring time.
+Rules: the compiler writes timing variables on the target element's inline style; value variables are written only for primitives the animation actually uses. A keyframe rule references the variables (e.g. `from { opacity: var(--an-from-opacity, 0) }`) — so retuning in plain CSS works without re-compiling: changing `--an-duration` on an element retunes its next run. `--an-easing` feeds the per-keyframe timing functions (§4.3, #94): each keyframe block references it with the compiled easing as fallback, so retuning the easing in plain CSS still works without re-compiling — the animation-level timing function is linear. Variables are the parameter channel; the config is the source of truth at authoring time.
 
 ### 4.3 Compilation — two paths, one keyframe representation
 
@@ -222,6 +222,8 @@ The compiler produces a **compiled keyframe set**: `{ keyframes: Keyframe[], tim
 
 - **JS API path → WAAPI.** `animin()` calls `element.animate(keyframes, timing)` and returns the native `Animation` (§9). This path is used whenever playback control, interruption, or reversal is possible — i.e. always for the JS API.
 - **Declarative path → generated CSS.** The attribute/CSS surfaces (§10) cannot call WAAPI at parse time, so the compiler emits a real `@keyframes <name>` rule into a generated `<style>` element (one per document, appended to `<head>`), plus a class that applies it with the timing variables. Same keyframe data, same name, same motion.
+
+**Easing lives on the keyframes (#94).** The resolved easing is attached to every keyframe but the last, so each segment carries it — in WAAPI as the keyframe's `easing`, in the generated CSS as `animation-timing-function:var(--an-easing,…)` inside the keyframe block, with `--an-easing` still the retune knob. The animation-level easing is `linear` on both paths (the `element.animate()` options and the generated class rule): a non-linear easing at the animation level warps the offset-defined beats, because it transforms the progress the offsets are measured in — the #94 zoom defect, where the fade beat the offsets place at 50% ended at ~14% of wall time instead. Single-segment animations are unaffected in behaviour (one segment carrying the easing ≡ the same easing at the animation level); multi-beat presets (zoom, blur) get their specified beat boundaries in wall time. `timing.easing` still carries the resolved easing — it is the source the keyframes are stamped from.
 
 **Keyframe naming (deterministic):** `an-<hash>`, where `<hash>` is the first 6 hex characters of the FNV-1a 32-bit hash of the canonical JSON of the compiled keyframe set (keys sorted, numbers canonicalised). Same config → same name, on every machine, every load — so rules are deduplicated by name and the catalogue is stable for agents (§14). Hash collisions across distinct keyframe sets are possible in principle (24 bits); on collision the compiler appends `-2`, `-3`, … and the collision is a warning, not an error — the catalogue is small enough that this should never fire in practice.
 
@@ -301,8 +303,8 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | `fade-down` | opacity `0 → 1`; translate `{x: 0, y: -distance} → {0, 0}` | |
 | `fade-left` | opacity `0 → 1`; translate `{x: distance, y: 0} → {0, 0}` | enters from the right, moving left |
 | `fade-right` | opacity `0 → 1`; translate `{x: -distance, y: 0} → {0, 0}` | enters from the left, moving right |
-| `zoom-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; scale keyframes `0.8 → 0.8 → 1` at offsets `0 / 0.5 / 1` | two beats (#69): the fade completes in the first half while the scale holds, then the scale grows in the second half while the element is fully visible. The old single-clock version grew only ~0.9 px of its 6.4 px while opacity was ≥ 0.8 — the zoom read as a side effect of appearing. `scale` param, default `0.8` (was `0.9`: 20% on a 64 px sample is 13 px, all of it visible, vs 10% / 6 px, most of it while fading in) |
-| `blur-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; filter blur keyframes `blur → blur → 0` at offsets `0 / 0.5 / 1` | two beats (#69), same fix as `zoom-in`: the fade completes in the first half while the blur holds, then the blur sharpens in the second half while the element is fully visible. The old version had only ~2 px of its 8 px blur left by the time opacity reached 0.8, and its pixel-change curve was indistinguishable from a plain `fade` |
+| `zoom-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; scale keyframes `0.8 → 0.8 → 1` at offsets `0 / 0.5 / 1` | two beats (#69): the fade completes in the first half while the scale holds, then the scale grows in the second half while the element is fully visible. The beat boundary is in wall time (#94): the easing rides the keyframes (§4.3), so offset `0.5` is 50% of the run. The old single-clock version grew only ~0.9 px of its 6.4 px while opacity was ≥ 0.8 — the zoom read as a side effect of appearing. `scale` param, default `0.8` (was `0.9`: 20% on a 64 px sample is 13 px, all of it visible, vs 10% / 6 px, most of it while fading in) |
+| `blur-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; filter blur keyframes `blur → blur → 0` at offsets `0 / 0.5 / 1` | two beats (#69), same fix as `zoom-in`: the fade completes in the first half while the blur holds, then the blur sharpens in the second half while the element is fully visible. Same wall-time rule as `zoom-in` (#94, §4.3). The old version had only ~2 px of its 8 px blur left by the time opacity reached 0.8, and its pixel-change curve was indistinguishable from a plain `fade` |
 | `wipe-in` | clip-path `inset(0 0 100% 0) → inset(0)` | reveals upward; `direction` param: `bottom` default, `top`/`left`/`right` map to the matching inset edge |
 
 ### 8.2 Exit (duration 400, easing smooth)
@@ -493,7 +495,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 40148 | 13899 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 40241 | 13939 | 2026-12-04 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
