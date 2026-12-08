@@ -20,8 +20,9 @@
 // code; Direction also swaps the Directional fade tile's preset /
 // sets the Wipe edge). At rest the shared state is empty: no
 // push-button group shows a pressed button, and the sliders sit at
-// their #60 starting values (the values a move writes, not values
-// already applied to the tiles).
+// their resting stops (#97: duration 500 ms, distance 25 px, gap
+// 80 ms, delay 0 — the values a move writes, not values already
+// applied to the tiles).
 //
 // Loop owns repetition (#91): in the gallery, no preset repeats on its
 // own. The tile code never carries `iterations` (scripts/gallery.mjs
@@ -30,6 +31,16 @@
 // tiles looping at once (there is no Play while Loop is on, so the
 // toggle is the only way to start them); turning it off cancels the
 // running loops and the tiles return to rest.
+//
+// Auto-play (#100, reversing #91's "sliders never replay"): every panel
+// change replays all 21 tiles. Sliders replay on release (the `change`
+// event) — the shown code still updates live on `input` while dragging,
+// but the motion waits for the thumb to lift, so a drag does not fire
+// dozens of runs. Push buttons (easing, Mode, Direction) replay
+// immediately on tap, as before. A replay cancels any in-flight run
+// first; with Loop on, a change restarts the loops with the new values.
+// Reduced motion is never overridden: while it is on, panel changes
+// update the code but do not replay.
 //
 // At-rest identity (§6.1): with every control at its starting position
 // the shown config is exactly `{ preset, ...defaults }` minus
@@ -92,17 +103,22 @@ export function cardShownConfig(card: Element): AnimationConfig | null {
 }
 
 /** Write a config back to the card's shown `<pre>` (compact JSON, as
- *  rendered). Every control change goes through here — the code is the
- *  source of truth, so the write IS the state change. */
+ *  rendered) and its collapsed one-line preview (#99), so both states
+ *  always show the same config. Every control change goes through
+ *  here — the code is the source of truth, so the write IS the state
+ *  change. */
 export function writeShownConfig(
   card: Element,
   shown: Record<string, unknown>,
 ): void {
+  const json = JSON.stringify(shown);
   const code = card.querySelector(".card-config");
-  if (code) code.textContent = JSON.stringify(shown);
+  if (code) code.textContent = json;
+  const preview = card.querySelector(".card-config-preview");
+  if (preview) preview.textContent = json;
 }
 
-/** "600 ms" / "24 px" — the slider value readout (mirrors
+/** "500 ms" / "25 px" — the slider stop readout (mirrors
  *  scripts/gallery.mjs `formatControlValue`; the two must agree, and
  *  the render-time value is the test's cross-check). */
 export function formatControlValue(key: string, value: number): string {
@@ -136,8 +152,8 @@ type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
  *  absent here is at rest — the tile shows its own default. The state
  *  holds VALUES, not per-tile defaults: once a value is set, every tile
  *  it applies to shows that value — duration is no longer clamped per
- *  tile (#94: the shared 100–8000 ms slider range applies to every
- *  tile) — and there is no per-tile "back to my default" — reload
+ *  tile (#94: the shared duration stop applies to every tile) —
+ *  and there is no per-tile "back to my default" — reload
  *  restores the at-rest gallery. The only key-removing cases are the
  *  existing ones — delay 0 and mode-at-natural — now applied to all
  *  tiles. Created fresh per `wireGallery` call, so a re-render starts
@@ -162,8 +178,8 @@ type GallerySharedState = {
  *  whether the distance / gap keys apply, `data-natural` says whether
  *  `mode` has an effect, and `data-direction-kind` + `data-direction-map`
  *  (JSON) say how a Direction value lands on the tile. Duration is not
- *  clamped per tile (#94): the shared 100–8000 ms slider range
- *  applies to every tile, so the code always shows the shared value. */
+ *  clamped per tile (#94): the shared duration stop applies to every
+ *  tile, so the code always shows the shared value. */
 function applySharedKey(
   card: Element,
   shared: GallerySharedState,
@@ -183,13 +199,10 @@ function applySharedKey(
     const data = (card as HTMLElement).dataset;
     if (key === "distance" && data.usesDistance !== "true") return;
     if (key === "gap" && data.hasGap !== "true") return;
-    // Duration is not clamped per tile (#94): the shared slider's
-    // 100–8000 ms range applies to every tile. The 100 ms floor is
-    // the slider's own minimum, kept as a guard.
-    let applied = value;
-    if (key === "duration") applied = Math.max(value, 100);
-    if (key === "delay" && applied === 0) delete shown.delay;
-    else shown[key] = applied;
+    // Duration is not clamped per tile (#94): the shared stop is
+    // the applied value, exactly as shown.
+    if (key === "delay" && value === 0) delete shown.delay;
+    else shown[key] = value;
     writeShownConfig(card, shown);
     return;
   }
@@ -243,7 +256,8 @@ function applySharedKey(
 
 /** Write one shared key, then re-render every tile with it (#86).
  *  The panel is the only writer, so nothing here replays — the caller
- *  decides (sliders never replay; push buttons replay all). */
+ *  decides when (#100: sliders replay on release, push buttons
+ *  immediately). */
 function syncSharedKey(
   cards: Element[],
   shared: GallerySharedState,
@@ -367,15 +381,20 @@ function clearPending(timers: number[]): void {
  *  40 ms cascade between starts (§6.1, #91): tile i starts at i × 40
  *  ms, so the first tile fires at once (synchronously, not through a
  *  0 ms timer — the click must act immediately) and the rest stagger.
- *  A new call cancels any cascade still pending, so a double-tap
- *  never double-runs a tile. */
+ *  A new call cancels any cascade still pending AND any run still in
+ *  flight before the new run starts (#100: cancel-then-play, so two
+ *  runs never overlap on a tile — including tiles whose cascade start
+ *  has not fired yet, whose previous run is still going). Reduced
+ *  motion is never overridden (#100): while it is on, a panel change
+ *  updates the code but this replay does not happen. */
 function playAll(
   cards: Element[],
   shared: GallerySharedState,
   running: Map<Element, Animation>,
   timers: number[],
 ): void {
-  clearPending(timers);
+  if (isReducedMotion()) return;
+  cancelAll(cards, running, timers);
   cards.forEach((card, i) => {
     if (i === 0) {
       runTile(card, shared, running);
@@ -567,12 +586,12 @@ export function wireGallery(root: ParentNode = document): void {
     });
   }
 
-  // --- Panel wiring. Sliders write the shared state and re-render
-  // every tile, never replaying — unless Loop is on, when the loops
-  // are already running and a new value must restart them (there is
-  // no Play while Loop is on, so a restart is the only way the new
-  // value can ever show). Push buttons write, re-render, and replay
-  // all tiles with the cascade: buttons act, sliders set.
+  // --- Panel wiring (#100). Every change auto-plays: sliders write
+  // the shared state and re-render every tile live on `input` (shown
+  // code follows the thumb), then replay all tiles on release (the
+  // `change` event) — with Loop on that release restarts the loops
+  // with the new values. Push buttons write, re-render, and replay
+  // all tiles immediately on tap, with the cascade.
   if (panel) {
     for (const slider of Array.from(
       panel.querySelectorAll<HTMLInputElement>("[data-panel-control]"),
@@ -587,20 +606,40 @@ export function wireGallery(root: ParentNode = document): void {
         continue;
       }
       const sliderKey: SharedSliderKey = key;
-      slider.addEventListener("input", () => {
-        shared[sliderKey] = Number(slider.value);
+      // The input's value is the stop index (#97); the ladder itself
+      // is rendered on the input by scripts/gallery.mjs, the single
+      // source — the shared state carries the stop's ms/px value.
+      const stops = (slider.dataset.panelStops ?? "")
+        .split(",")
+        .map(Number)
+        .filter((stop) => Number.isFinite(stop));
+      if (stops.length !== 6) continue;
+      const writeSlider = (): void => {
+        const index = Math.min(
+          stops.length - 1,
+          Math.max(0, Math.trunc(Number(slider.value) || 0)),
+        );
+        shared[sliderKey] = stops[index];
         syncSharedKey(cards, shared, sliderKey);
+        const readout = formatControlValue(
+          sliderKey,
+          shared[sliderKey] as number,
+        );
+        slider.setAttribute("aria-valuetext", readout);
         const output = panel.querySelector<HTMLOutputElement>(
           `[data-panel-value="${sliderKey}"]`,
         );
-        if (output) {
-          output.textContent = formatControlValue(
-            sliderKey,
-            shared[sliderKey] as number,
-          );
-        }
+        if (output) output.textContent = readout;
         syncBarReadout(barReadout, shared);
-        if (shared.loop) playAll(cards, shared, running, timers);
+      };
+      // Dragging updates the shown code live but does not replay;
+      // releasing the thumb (`change`) replays all tiles with the
+      // new value (#100). The write runs again on release so a
+      // `change` without a preceding `input` still lands first.
+      slider.addEventListener("input", writeSlider);
+      slider.addEventListener("change", () => {
+        writeSlider();
+        playAll(cards, shared, running, timers);
       });
     }
     for (const button of Array.from(
@@ -675,12 +714,41 @@ export function wireGallery(root: ParentNode = document): void {
   }
 
   // Clicking a tile replays just that tile — every part of it except
-  // its code (selecting text must not replay) and its Copy button.
+  // its code (selecting text must not replay) and its action buttons.
   for (const card of cards) {
     card.addEventListener("click", (event) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest?.(".card-config, .card-actions")) return;
+      if (
+        target?.closest?.(
+          ".card-config, .card-config-preview, .card-actions",
+        )
+      ) {
+        return;
+      }
       runTile(card, shared, running);
+    });
+  }
+
+  // Collapsed code (#99): each tile's Show/Hide code toggle flips only
+  // its own tile between the one-line preview and the full <pre>.
+  // Independent per tile, no persistence — a fresh load renders every
+  // tile collapsed (scripts/gallery.mjs). Copy is untouched: it reads
+  // the <pre> text whether hidden or shown.
+  for (const card of cards) {
+    const toggle = card.querySelector<HTMLButtonElement>(
+      "[data-code-toggle]",
+    );
+    const code = card.querySelector<HTMLElement>(".card-config");
+    const preview = card.querySelector<HTMLElement>(
+      ".card-config-preview",
+    );
+    if (!toggle || !code || !preview) continue;
+    toggle.addEventListener("click", () => {
+      const expand = code.hidden;
+      code.hidden = !expand;
+      preview.hidden = expand;
+      toggle.setAttribute("aria-expanded", String(expand));
+      toggle.textContent = expand ? "Hide code" : "Show code";
     });
   }
 

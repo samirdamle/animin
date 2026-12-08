@@ -207,6 +207,11 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-card .assemble-sample { display: flex; gap: 8px; }
 .gallery-card .assemble-sample span { width: 32px; height: 32px; background: var(--dm-accent); border-radius: 6px; }
 .gallery-card .card-config { font-size: 0.75rem; white-space: pre-wrap; word-break: break-word; margin: 0; }
+/* Collapsed code (#99): one line of the compact JSON, ellipsis-truncated;
+   the full <pre> stays hidden until the tile's Show code toggle opens it.
+   Same size as the <pre> so expanding does not change the type, only the
+   number of lines. min-width: 0 lets the flex column shrink it. */
+.gallery-card .card-config-preview { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; min-width: 0; }
 .gallery-card .card-actions { display: flex; gap: calc(var(--dm-space) * 1); flex-wrap: wrap; margin-top: auto; }
 .gallery-card .card-actions button { padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.5); font-size: 0.875rem; }
 
@@ -237,9 +242,46 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-panel .control-row > .control-label { flex: 0 0 92px; font-size: 0.875rem; color: var(--dm-ink-muted); }
 .gallery-panel .control-row input[type="range"] { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--dm-accent); }
 .gallery-panel .control-row output { flex: 0 0 60px; font-size: 0.875rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Six-stop tick labels (#97), aligned under the slider track. Slider
+ * rows use narrower label/readout columns than the button rows so the
+ * track is wide enough for six labels (four-digit stops included)
+ * without overlap at the 320 px panel width; the tick margins mirror
+ * those columns plus the row gap, so the first/last labels sit at the
+ * track's ends. */
+.gallery-panel .control-slider { display: flex; flex-direction: column; min-width: 0; }
+.gallery-panel .control-slider .control-row { gap: calc(var(--dm-space) * 0.75); }
+.gallery-panel .control-slider .control-row > label { flex-basis: 64px; }
+.gallery-panel .control-slider .control-row output { flex-basis: 54px; }
+.gallery-panel .control-ticks { display: flex; justify-content: space-between; gap: calc(var(--dm-space) * 0.25); min-width: 0; margin-left: calc(64px + var(--dm-space) * 0.75); margin-right: calc(54px + var(--dm-space) * 0.75); font-size: 0.625rem; line-height: 1.2; color: var(--dm-ink-muted); font-variant-numeric: tabular-nums; }
+.gallery-panel .control-ticks span { min-width: 0; }
 .gallery-panel .control-buttons { flex-wrap: wrap; row-gap: calc(var(--dm-space) * 0.5); }
 .gallery-panel .control-buttons button { min-height: 44px; padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.25); font-size: 0.875rem; }
 .gallery-panel .control-buttons button:disabled { opacity: 0.4; }
+/* Segmented button groups (#98, demo spec §6.1): Direction and Mode
+ * are single rows, Easing a two-row block, each full-width under its
+ * label so the full easing names fit the ~320 px panel. Buttons stick
+ * together — shared borders via a -1px overlap, no gaps — with the
+ * 10px radius only on the outer ends (single rows) or the block's
+ * four outer corners (Easing); every interior corner is square. The
+ * pressed/hover/focus button stacks above its neighbours so its full
+ * border shows. Loop and Play stay standalone. */
+.gallery-panel .segmented-group { flex-direction: column; align-items: stretch; }
+.gallery-panel .segmented-group > .control-label { flex: 0 0 auto; }
+.gallery-panel .segmented { display: flex; min-width: 0; }
+.gallery-panel .segmented button { flex: 1 1 0; min-width: 0; border-radius: 0; padding-inline: calc(var(--dm-space) * 0.5); white-space: nowrap; position: relative; }
+.gallery-panel .segmented button + button { margin-left: -1px; }
+.gallery-panel .segmented button:hover,
+.gallery-panel .segmented button:focus-visible,
+.gallery-panel .segmented button[aria-pressed="true"] { z-index: 1; }
+.gallery-panel .segmented > button:first-child { border-top-left-radius: var(--dm-radius-segmented); border-bottom-left-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented > button:last-child { border-top-right-radius: var(--dm-radius-segmented); border-bottom-right-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing { flex-direction: column; }
+.gallery-panel .segmented-row { display: flex; min-width: 0; }
+.gallery-panel .segmented-row + .segmented-row { margin-top: -1px; }
+.gallery-panel .segmented-easing .segmented-row:first-child button:first-child { border-top-left-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing .segmented-row:first-child button:last-child { border-top-right-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing .segmented-row:last-child button:first-child { border-bottom-left-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing .segmented-row:last-child button:last-child { border-bottom-right-radius: var(--dm-radius-segmented); }
 .gallery-panel .panel-play { flex: 1 1 auto; min-height: 44px; }
 /* A tile is clickable — clicking it replays just that tile (§6.1, #91)
  * — so it reads as one, with the code inside still selectable text. */
@@ -436,6 +478,7 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
   max-width: 420px;
 }
 .preview-headline { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 1.5rem; }
+#pg-sequence span { display: block; }
 
 /* --- Explainer player (Act 5, demo spec §3.5, §6.3) --------------------- */
 .player-controls { display: flex; gap: calc(var(--dm-space) * 1); }

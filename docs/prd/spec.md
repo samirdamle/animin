@@ -450,12 +450,30 @@ interface PresetDefinition {
 - `data-animin-stagger` / `data-animin-stagger-from` are grouping attributes, not config fields: `stagger` is not an `AnimationConfig` field (§3.1, §5.2), so these two never enter the config. The scanner groups elements sharing one config and one stagger value and offsets each element's delay in document order (re-sorted by `from`) — the same scheduling as a multi-target step (§5.2).
 - **Activation:** `animin.scan(root = document)` wires every `[data-animin]` element under `root`. The CDN global build calls `scan()` automatically on `DOMContentLoaded`; the ESM build does not auto-scan (explicit is better in bundled apps — the author calls `scan()` once). Re-scanning is safe: already-wired elements are skipped (marked with `data-animin-wired`).
 - **Equivalence rule (tested, §16):** an attribute set and the JS config with the same fields must compile to the identical keyframe set and name (§4.3). The attribute surface is a spelling of the config, not a second implementation. A drift between them is a bug.
+- **Sequence string (§10.4):** a `data-animin` value carrying operators/options (`+`, `|`, parentheses, `key:value`, flags) is not a preset name — it parses as a sequence string. A plain single preset name keeps the legacy behaviour above, forever; `data-animin="custom"` and `.an-<preset>` classes are untouched.
 
 ### 10.3 CSS surface
 
 - **Preset classes:** `.an-<preset>` (e.g. `.an-fade-up`) applies the preset with defaults, using the generated `@keyframes` rule (§4.3 declarative path). Classes are the escape hatch for authors who live in stylesheets; they compose with the timing variables (`--an-duration` etc.) for retuning.
 - **Plain CSS variables:** any author stylesheet may set `--an-*` variables (§4.2) on an element; the next run of its animation picks them up. This is how themes and media queries retune motion without touching JS.
 - **Draw-in exception:** `stroke-dashoffset` (§11) cannot run through the pure-CSS path (it needs a runtime length), so `.an-draw-in` and `data-animin="draw-in"` are handled by the scanner via `animin()` (§4.3). An author using the raw class without the scanner gets no animation and a `console.warn` on scan-less pages is impossible — so the docs state plainly: `draw-in` requires the JS runtime; the class alone is inert.
+
+### 10.4 Sequence string
+
+One string in `data-animin` declares a whole sequence — parallel and serial animations with their options — instead of one preset plus a spray of `data-animin-*` attributes. Attribute-only in v1: there is no JS API string form (`animin(el, "(...)")` is a possible follow-up), no new `data-animin-*` attributes, and no JSON-schema change.
+
+```html
+<div data-animin="(wipe-in dir:u dur:2s eas:s ent + zoom-in dur:4s) | fade-out dur:4s del:1s"></div>
+```
+
+Reads as: wipe in over 2s (smooth, entering) in parallel with zoom-in over 4s — then fade-out over 4s, starting 1s after the group finishes.
+
+- **Grammar:** `sequence := group ("|" group)*`; `group := term ("+" term)*`; `term := animation | "(" sequence ")"`; `animation := preset-name (option | flag)*`. Whitespace is free around operators and tokens. `+` = parallel (terms start together at the group's start); `|` = series (the next group starts when the previous finishes); parentheses group a sequence as one term. Options/flags may appear in any order after the preset name. Preset names are the 25 catalogue names (§8); anything else is a parse error.
+- **Timing:** one animation's run length is `delay + duration` (delay relative to its group's start); a parallel group's length is the max of its terms; a serial sequence's length is the sum of its groups. A `del:` on a serial term delays it relative to its own group's start — after the previous group finished. The string compiles to the same `SequenceConfig`/Timeline the JS API builds (one compiler, §10.2 equivalence), via a hand-written recursive-descent parser in `src/scan.ts`.
+- **Options (v1, minimal):** `dur:` / `del:` — time (`2s`, `500ms`, bare number = ms); `eas:` — short code (`l` linear, `e` ease, `ei` ease-in, `eo` ease-out, `eio` ease-in-out, `s` smooth, `o` overshoot) or full name, registered custom easings by full name, raw `cubic-bezier(...)`/`steps(...)` not accepted; `dir:` — `u`/`d`/`l`/`r` or full word, mapping to the preset direction edge (only where the preset takes one); `dist:` — px (bare number = px, `px` suffix allowed, only where the preset takes `distance`). Flags: `ent` = mode in, `out` = mode out; no flag = the preset's natural direction (Rule M inversion applies). `in` is not a flag. A duplicate key/flag on one animation is a parse error.
+- **Coexistence:** when a sequence string is present, `data-animin-*` animation fields are ignored (one `console.warn` naming them) — the string is the whole declaration. Trigger params (`trigger`, `once`, `threshold`, `rootMargin`, `reverse`, `name`, `target`) still apply: they say *when* it runs, not *what* runs. No trigger means `load`.
+- **Errors (§10.2 — attributes never throw):** any parse error (unknown preset/key/easing/direction, bad time/distance, duplicate key, unbalanced parenthesis, empty group, an option the preset does not take) → `console.warn` naming the element and the offending token, element left unwired. Whole-string fail: one bad token ignores the entire attribute — never run half the declared sequence. A suggestion is offered only for an exact-prefix/edit-distance-1 near miss with exactly one candidate.
+- **Out of v1 (explicit):** stagger/`gap:`, origin/`org:`, repetition (`inf`/`xN` — preset iteration defaults apply), triggers inside the string, JS API strings, custom effects (`custom` stays the path).
 
 ## 11. SVG handling
 
@@ -495,7 +513,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 40241 | 13939 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 44126 | 15273 | 2026-12-04 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
