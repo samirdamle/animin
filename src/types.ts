@@ -8,7 +8,7 @@ import type { PresetFamily } from "./preset-meta";
 /** A CSS length: a number is pixels; a string is any CSS length. */
 export type Length = number | string;
 
-/** The seven primitives (spec §4). */
+/** The eight primitives (spec §4; `tilt` added for 3D perspective, #108). */
 export type PrimitiveName =
   | "opacity"
   | "translate"
@@ -16,7 +16,8 @@ export type PrimitiveName =
   | "rotate"
   | "filter"
   | "clip-path"
-  | "stroke-dashoffset";
+  | "stroke-dashoffset"
+  | "tilt";
 
 /** The ~25 v0.1 presets (spec §8). `(string & {})` keeps autocomplete for
  *  the known names while still accepting registered custom names. */
@@ -70,6 +71,15 @@ export interface ScaleValue {
   y?: number;
 }
 
+/** 3D tilt value (spec §4.1, #108): rotateX/rotateY degrees,
+ *  perspective px, depth = translateZ px (negative = away). */
+export interface TiltValue {
+  x?: number;
+  y?: number;
+  perspective?: number;
+  depth?: number;
+}
+
 export interface FilterValue {
   blur?: Length;
   brightness?: number;
@@ -94,7 +104,8 @@ export type PrimitiveValue =
   | TranslateValue
   | ScaleValue
   | FilterValue
-  | ClipPathValue;
+  | ClipPathValue
+  | TiltValue;
 
 export interface KeyframeEntry {
   value: PrimitiveValue;

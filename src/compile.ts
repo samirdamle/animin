@@ -36,6 +36,7 @@ import {
   len,
   primitiveByCss,
   primitiveByWaapi,
+  renderTiltTransform,
 } from "./primitives";
 import type {
   AnimationConfig,
@@ -45,6 +46,8 @@ import type {
   PrimitiveConfig,
   PrimitiveName,
   PrimitiveValue,
+  TiltValue,
+  TranslateValue,
 } from "./types";
 import { defaultDuration, parseTime } from "./validate";
 
@@ -405,8 +408,33 @@ function mergeStops(prims: PrimStops[]): Keyframe[] {
   const offsets = [
     ...new Set(prims.flatMap((p) => p.stops.map((s) => s.offset))),
   ].sort((a, b) => a - b);
+  const tilt = prims.find((p) => p.name === "tilt");
+  // Perspective is a constant of the tilt primitive, not an animated
+  // value: the first specified perspective wins for every stop
+  // (default 1000px), so `from: {perspective: 800}` does not drift
+  // back to 1000 at the to stop (#108).
+  const perspective =
+    tilt?.stops
+      .map((s) => (s.value as TiltValue).perspective)
+      .find((v) => v !== undefined) ?? 1000;
   return offsets.map((offset) => {
     const kf: Record<string, string | number> = { offset };
+    if (tilt !== undefined) {
+      // Locked 3D order (#108): perspective, translate3d, rotateX,
+      // rotateY, then the 2D rotate/scale fragments when present.
+      const byName = new Map(prims.map((p) => [p.name, valueAt(p.stops, offset)]));
+      kf.transform = renderTiltTransform(
+        { ...(byName.get("tilt") as TiltValue), perspective },
+        byName.get("translate") as TranslateValue | undefined,
+        byName.get("rotate"),
+        byName.get("scale"),
+      );
+      for (const p of prims) {
+        const prop = primProp(p.name, valueAt(p.stops, offset));
+        if (prop.order === undefined) kf[prop.key] = prop.value;
+      }
+      return kf as Keyframe;
+    }
     const parts: Array<[number, string]> = [];
     for (const p of prims) {
       const prop = primProp(p.name, valueAt(p.stops, offset));
@@ -415,6 +443,7 @@ function mergeStops(prims: PrimStops[]): Keyframe[] {
     }
     if (parts.length > 0) {
       // Locked transform order: translate, then rotate, then scale (§4.1).
+      // 2D-only output is byte-identical to pre-tilt (#108).
       parts.sort((a, b) => a[0] - b[0]);
       kf.transform = parts.map(([, s]) => s).join(" ");
     }
@@ -433,12 +462,23 @@ function mergeStops(prims: PrimStops[]): Keyframe[] {
 function cssValue(
   prop: string,
   literal: string,
-  fromStop: boolean,
+  offset: number,
+  primNames: ReadonlySet<PrimitiveName>,
 ): string {
-  if (!fromStop) return literal;
+  if (prop === "transform" && offset === 1 && literal.includes("perspective(")) {
+    // Tilt to-stop reads the --an-to-* variables (#108); every other
+    // primitive keeps the from-stop-only rule.
+    return PRIMITIVES.tilt.varRefTo?.(literal) ?? literal;
+  }
+  if (offset !== 0) return literal;
   if (prop === "transform") {
     let out = literal;
-    for (const def of TRANSFORM_DEFS) out = def.varRef(out);
+    // Only primitives the animation uses get var references (#108:
+    // a tilt-only transform must not reference --an-x/--an-y).
+    const names = ["tilt", "translate", "rotate", "scale"] as const;
+    TRANSFORM_DEFS.forEach((def, i) => {
+      if (primNames.has(names[i])) out = def.varRef(out);
+    });
     return out;
   }
   const def = primitiveByCss(prop);
@@ -452,9 +492,8 @@ const pct = (offset: number): string => {
 };
 
 /** Render the shared keyframe set as one `@keyframes` rule (§4.3). */
-function renderCssText(name: string, keyframes: Keyframe[]): string {
+function renderCssText(name: string, keyframes: Keyframe[], primNames: ReadonlySet<PrimitiveName>): string {
   const stops = keyframes.map((kf) => {
-    const fromStop = kf.offset === 0;
     const body = Object.entries(kf)
       .filter(([k]) => k !== "offset")
       .map(([k, v]) => {
@@ -469,7 +508,7 @@ function renderCssText(name: string, keyframes: Keyframe[]): string {
         // The CSS property name comes from the primitive table, not
         // the WAAPI camelCase key (step 3's `clipPath` bug).
         const prop = primitiveByWaapi(k)?.css ?? k;
-        return `${prop}:${cssValue(prop, String(v), fromStop)}`;
+        return `${prop}:${cssValue(prop, String(v), kf.offset as number, primNames)}`;
       })
       .join(";");
     return `${pct(kf.offset as number)}%{${body}}`;
@@ -494,7 +533,9 @@ function buildVariables(
   };
   for (const p of prims) {
     const def = PRIMITIVES[p.name];
-    const vals = def.varValues(valueAt(p.stops, 0));
+    const vals = def.allVarValues
+      ? def.allVarValues(valueAt(p.stops, 0), valueAt(p.stops, 1))
+      : def.varValues(valueAt(p.stops, 0));
     def.vars.forEach((name, i) => {
       vars[name] = String(vals[i]);
     });
@@ -680,7 +721,7 @@ export function compile(
     keyframes,
     timing,
     variables,
-    cssText: renderCssText(name, keyframes),
+    cssText: renderCssText(name, keyframes, new Set(prims.map((p) => p.name))),
     origin: config.origin,
   };
   cache.set(name, { compiled, canonical });

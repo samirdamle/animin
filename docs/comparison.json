@@ -7,8 +7,8 @@
       "package": "@samirdamle/animin",
       "version": "0.1.0",
       "file": "dist/animin.min.js",
-      "minified": 44126,
-      "gzipped": 15273,
+      "minified": 47158,
+      "gzipped": 16087,
       "measuredOn": "2026-12-04",
       "method": "esbuild bundle + minify, gzip -9, core entry only",
       "note": "Core entry: everything `import { animin }` pulls in. Preset catalogue excluded (separate entry, tree-shaken — spec §13)."

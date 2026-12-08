@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe("the table", () => {
-  it("holds all seven primitives, in spec §4.1 order", () => {
+  it("holds all eight primitives, in spec §4.1 order", () => {
     expect(Object.keys(PRIMITIVES)).toEqual([
       "opacity",
       "translate",
@@ -26,6 +26,7 @@ describe("the table", () => {
       "filter",
       "clip-path",
       "stroke-dashoffset",
+      "tilt",
     ]);
   });
 
@@ -38,6 +39,7 @@ describe("the table", () => {
       ["filter", "filter", "filter"],
       ["clip-path", "clip-path", "clipPath"],
       ["stroke-dashoffset", "stroke-dashoffset", "strokeDashoffset"],
+      ["tilt", "transform", "transform"],
     ]).toEqual(
       (Object.keys(PRIMITIVES) as PrimitiveName[]).map((n) => [
         n,
@@ -47,17 +49,19 @@ describe("the table", () => {
     );
   });
 
-  it("orders the transform primitives translate → rotate → scale", () => {
+  it("orders the transform primitives tilt → translate → rotate → scale", () => {
     expect(TRANSFORM_DEFS.map((d) => d.css)).toEqual([
+      "transform",
       "transform",
       "transform",
       "transform",
     ]);
     expect([
+      PRIMITIVES.tilt.transformOrder,
       PRIMITIVES.translate.transformOrder,
       PRIMITIVES.rotate.transformOrder,
       PRIMITIVES.scale.transformOrder,
-    ]).toEqual([0, 1, 2]);
+    ]).toEqual([0, 1, 2, 3]);
     for (const n of ["opacity", "filter", "clip-path", "stroke-dashoffset"] as const) {
       expect(PRIMITIVES[n].transformOrder).toBeUndefined();
     }
@@ -71,6 +75,7 @@ describe("the table", () => {
     expect(PRIMITIVES.filter.identity).toEqual({ blur: 0, brightness: 1 });
     expect(PRIMITIVES["clip-path"].identity).toBe("inset(0)");
     expect(PRIMITIVES["stroke-dashoffset"].identity).toBe(0);
+    expect(PRIMITIVES.tilt.identity).toEqual({ x: 0, y: 0, depth: 0 });
   });
 
   it("looks a primitive up by either property name", () => {
@@ -78,6 +83,7 @@ describe("the table", () => {
     expect(primitiveByWaapi("strokeDashoffset")).toBe(
       PRIMITIVES["stroke-dashoffset"],
     );
+    // First transform def in table order wins the ambiguous lookup.
     expect(primitiveByWaapi("transform")).toBe(PRIMITIVES.translate);
     expect(primitiveByWaapi("nope")).toBeUndefined();
     expect(primitiveByCss("clip-path")).toBe(PRIMITIVES["clip-path"]);
@@ -108,6 +114,9 @@ describe("render", () => {
     );
     expect(PRIMITIVES["stroke-dashoffset"].render(320)).toBe(320);
     expect(PRIMITIVES["stroke-dashoffset"].render("length")).toBe("length");
+    expect(PRIMITIVES.tilt.render({ y: -45, depth: -140 })).toBe(
+      "perspective(1000px) translate3d(0px, 0px, -140px) rotateX(0deg) rotateY(-45deg)",
+    );
   });
 
   it("exposes the from-value's variable values, parallel to vars", () => {

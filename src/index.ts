@@ -66,6 +66,7 @@ export type {
   SequenceConfig,
   StaggerConfig,
   Step,
+  TiltValue,
   TranslateValue,
   TriggerConfig,
   ValidationResult,

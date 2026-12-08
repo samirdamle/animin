@@ -1978,7 +1978,7 @@ describe("deck", () => {
         <p><span id="deck-indicator">1 / 3</span></p>
         <div id="deck-s1"><p class="eyebrow">e</p><p class="headline">h</p><p class="subcopy">s</p></div>
         <div id="deck-s2" hidden><div class="panel">a</div><div class="panel">b</div><div class="panel">c</div></div>
-        <div id="deck-s3" hidden><p class="bignum">15 kB</p><p class="headline">h</p><p class="subcopy">s</p></div>
+        <div id="deck-s3" hidden><p class="bignum">19 kB</p><p class="headline">h</p><p class="subcopy">s</p></div>
         <p><button type="button" id="deck-prev">Previous</button>
         <button type="button" id="deck-next">Next</button></p>
       </div>

@@ -72,7 +72,7 @@ const TRIGGER_PARAMS: Record<string, string[]> = {
   manual: [],
 };
 const PRIMITIVE_NAMES = [
-  "opacity", "translate", "scale", "rotate", "filter", "clip-path", "stroke-dashoffset",
+  "opacity", "translate", "scale", "rotate", "filter", "clip-path", "stroke-dashoffset", "tilt",
 ];
 const EDGES4 = ["top", "bottom", "left", "right"];
 const EDGES2 = ["left", "right"];
@@ -258,6 +258,10 @@ const VALUE_CHECK: Record<string, [(v: unknown) => boolean, string, string]> = {
   e4: [(v) => isStr(v) && EDGES4.includes(v), `one of: ${quoted(EDGES4)}`, '"bottom"'],
   e2: [(v) => isStr(v) && EDGES2.includes(v), `one of: ${quoted(EDGES2)}`, '"left"'],
   num0: [(v) => isNum(v) && v >= 0, "a number ≥ 0", "1"],
+  // Tilt fields (#108): angles, perspective, depth.
+  ang: [(v) => isNum(v) && v >= -180 && v <= 180, "a number of degrees, -180–180", "-45"],
+  per: [(v) => isNum(v) && v > 0, "a number of px > 0", "1000"],
+  dep: [(v) => isNum(v) && v >= -2000 && v <= 2000, "a number of px, -2000–2000", "-140"],
 };
 
 /** Trigger parameter specs: [predicate, expected, fix] per parameter. */
@@ -361,6 +365,14 @@ function checkPrimitiveValue(
       return;
     }
     checkObjKeys(v, path, errors, [["x", "pos"], ["y", "pos"]]);
+    return;
+  }
+  if (name === "tilt") {
+    if (!isRecord(v)) {
+      fail(errors, path, v, "a tilt object", `Use ${leaf(path)}: { y: -45 }.`);
+      return;
+    }
+    checkObjKeys(v, path, errors, [["x", "ang"], ["y", "ang"], ["perspective", "per"], ["depth", "dep"]]);
     return;
   }
   // filter
