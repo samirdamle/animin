@@ -24,7 +24,8 @@ import { parseAttributes, parseSequenceString } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
 import {
   DIRECTIONS,
-  PANEL_DURATION_MAX,
+  PANEL_SLIDER_REST_INDEX,
+  PANEL_SLIDER_STOPS,
   cardConfig,
   cardRecords,
   effectiveDefaults,
@@ -402,11 +403,17 @@ describe("gallery control sync (#86, panel #91)", () => {
     ) as HTMLElement[];
   }
 
+  // The slider's value is the stop index (#97); tests name the stop
+  // value they mean and the helper selects its index.
   function setPanelSlider(key: string, value: string): void {
     const slider = document.querySelector(
       `[data-panel-control="${key}"]`,
     ) as HTMLInputElement;
-    slider.value = value;
+    const stops =
+      PANEL_SLIDER_STOPS[key as keyof typeof PANEL_SLIDER_STOPS];
+    const index = stops.indexOf(Number(value));
+    if (index < 0) throw new Error(`${value} is not a ${key} stop`);
+    slider.value = String(index);
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
@@ -430,16 +437,16 @@ describe("gallery control sync (#86, panel #91)", () => {
     const before = animateCalls.length;
     // Dragging (`input`) updates the shown code live but does not
     // replay — the motion waits for the thumb to lift.
-    setPanelSlider("duration", "1500");
+    setPanelSlider("duration", "2000");
     expect(animateCalls.length).toBe(before);
     expect(
       document.querySelector('[data-panel-value="duration"]')?.textContent,
-    ).toBe("1500 ms");
+    ).toBe("2000 ms");
     for (const card of allCards()) {
-      expect(cardShownConfig(card)?.duration).toBe(1500);
+      expect(cardShownConfig(card)?.duration).toBe(2000);
     }
     // Release (`change`) replays all 21 tiles with the cascade, tile
-    // 0 synchronously, every run at the shown 1500 ms (code == run).
+    // 0 synchronously, every run at the shown 2000 ms (code == run).
     releasePanelSlider("duration");
     expect(animateCalls.length).toBe(before + 1);
     expect(animateCalls[before].target).toBe(
@@ -448,7 +455,7 @@ describe("gallery control sync (#86, panel #91)", () => {
     vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     expect(
-      animateCalls.slice(before).every((c) => c.options.duration === 1500),
+      animateCalls.slice(before).every((c) => c.options.duration === 2000),
     ).toBe(true);
   });
 
@@ -492,11 +499,11 @@ describe("gallery control sync (#86, panel #91)", () => {
     const assemble = document.querySelector(
       '.gallery-card[data-preset="assemble"]',
     ) as HTMLElement;
-    setPanelSlider("distance", "48");
+    setPanelSlider("distance", "50");
     for (const card of allCards()) {
       if (card.dataset.usesDistance === "true") {
         // The parameter applies to this preset: the sync writes it.
-        expect(cardShownConfig(card)?.distance).toBe(48);
+        expect(cardShownConfig(card)?.distance).toBe(50);
       } else {
         // The parameter does not apply: the sync skips the card —
         // no key added.
@@ -505,11 +512,11 @@ describe("gallery control sync (#86, panel #91)", () => {
     }
     expect(
       document.querySelector('[data-panel-value="distance"]')?.textContent,
-    ).toBe("48 px");
+    ).toBe("50 px");
     // Stagger gap applies only to assemble — the only card whose
     // defaults carry `gap` — so syncing it changes that card alone.
-    setPanelSlider("gap", "200");
-    expect(cardShownConfig(assemble)?.gap).toBe(200);
+    setPanelSlider("gap", "160");
+    expect(cardShownConfig(assemble)?.gap).toBe(160);
     for (const card of allCards()) {
       if (card === assemble) continue;
       expect(cardShownConfig(card)?.gap).toBeUndefined();
@@ -560,7 +567,7 @@ describe("gallery control sync (#86, panel #91)", () => {
   it("duration is not clamped per tile: 8000 on the panel is 8000 on every card (#94)", () => {
     mountGallery();
     setPanelSlider("duration", "8000");
-    // The shared slider range (100–8000 ms) applies to every tile:
+    // The shared duration stop applies to every tile (#97, #94):
     // the 600 ms-default fade runs at 8000, the 5000 ms ken-burns
     // runs at 8000, and the panel readout shows the shared value.
     for (const card of allCards()) {
@@ -582,7 +589,7 @@ describe("gallery control sync (#86, panel #91)", () => {
     const slide = document.querySelector(
       '.gallery-card[data-preset="slide-out"]',
     ) as HTMLElement;
-    setPanelSlider("duration", "1500");
+    setPanelSlider("duration", "2000");
     const before = new Map(
       allCards().map((card) => [
         card,
@@ -592,7 +599,7 @@ describe("gallery control sync (#86, panel #91)", () => {
     const left = panelButton('[data-panel-direction="left"]');
     left.click();
     expect(cardShownConfig(fade)?.preset).toBe("fade-left");
-    expect(cardShownConfig(fade)?.duration).toBe(1500);
+    expect(cardShownConfig(fade)?.duration).toBe(2000);
     // The direction-aware tiles follow the shared Direction — that
     // is the specified behaviour (#91), not a sync leak: the Wipe
     // edge moves to "left", slide-out already shows "left".
@@ -620,7 +627,7 @@ describe("gallery control sync (#86, panel #91)", () => {
       ) as HTMLElement;
       expect(cardShownConfig(card)).toEqual(cardConfig(record));
     }
-    setPanelSlider("duration", "1500");
+    setPanelSlider("duration", "2000");
     setPanelSlider("delay", "500");
     panelButton('[data-panel-mode="out"]').click();
     vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
@@ -637,7 +644,7 @@ describe("gallery control sync (#86, panel #91)", () => {
       else expect(cardShownConfig(card)?.mode).toBe("in");
       // Duration is a defaults key, not a conditional one: the shared
       // value stays everywhere it applies.
-      expect(cardShownConfig(card)?.duration).toBe(1500);
+      expect(cardShownConfig(card)?.duration).toBe(2000);
     }
   });
 });
@@ -665,11 +672,17 @@ describe("single shared panel (issue #91)", () => {
     ) as HTMLElement[];
   }
 
+  // The slider's value is the stop index (#97); tests name the stop
+  // value they mean and the helper selects its index.
   function setPanelSlider(key: string, value: string): void {
     const slider = document.querySelector(
       `[data-panel-control="${key}"]`,
     ) as HTMLInputElement;
-    slider.value = value;
+    const stops =
+      PANEL_SLIDER_STOPS[key as keyof typeof PANEL_SLIDER_STOPS];
+    const index = stops.indexOf(Number(value));
+    if (index < 0) throw new Error(`${value} is not a ${key} stop`);
+    slider.value = String(index);
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
@@ -705,12 +718,10 @@ describe("single shared panel (issue #91)", () => {
     const host = document.createElement("div");
     host.innerHTML = renderPanel();
     const panel = host.firstElementChild as Element;
-    // Four sliders, the #60 ranges/steps, starting at the #60 values.
-    // Duration is the one change the shared panel forces: a single
-    // slider for all tiles, so its max is the largest at-rest duration
-    // in the gallery (marquee's 8000 ms) — and the shared value
-    // applies to every tile unclamped (#94). PANEL_DURATION_MAX is
-    // the single source.
+    // Four six-stop sliders (#97): index ranges (min 0, max 5,
+    // step 1) resting at duration 500 ms, distance 25 px, gap
+    // 80 ms, delay 0. The exact ladders are pinned in the #97
+    // describe below.
     const sliders = Array.from(
       panel.querySelectorAll('input[type="range"]'),
     ) as HTMLInputElement[];
@@ -720,37 +731,19 @@ describe("single shared panel (issue #91)", () => {
       "gap",
       "delay",
     ]);
+    for (const slider of sliders) {
+      expect([slider.min, slider.max, slider.step]).toEqual(["0", "5", "1"]);
+    }
     const byKey = (key: string) =>
       panel.querySelector(
         `[data-panel-control="${key}"]`,
       ) as HTMLInputElement;
-    expect(PANEL_DURATION_MAX).toBe(8000);
-    expect([
-      byKey("duration").min,
-      byKey("duration").max,
-      byKey("duration").step,
-      byKey("duration").value,
-    ]).toEqual(["100", "8000", "50", "600"]);
-    expect([
-      byKey("distance").min,
-      byKey("distance").max,
-      byKey("distance").step,
-      byKey("distance").value,
-    ]).toEqual(["0", "96", "4", "24"]);
-    expect([
-      byKey("gap").min,
-      byKey("gap").max,
-      byKey("gap").step,
-      byKey("gap").value,
-    ]).toEqual(["0", "400", "10", "80"]);
-    expect([
-      byKey("delay").min,
-      byKey("delay").max,
-      byKey("delay").step,
-      byKey("delay").value,
-    ]).toEqual(["0", "2000", "50", "0"]);
-    expect(panel.querySelector('[data-panel-value="duration"]')?.textContent).toBe("600 ms");
-    expect(panel.querySelector('[data-panel-value="distance"]')?.textContent).toBe("24 px");
+    expect(byKey("duration").value).toBe("1");
+    expect(byKey("distance").value).toBe("1");
+    expect(byKey("gap").value).toBe("2");
+    expect(byKey("delay").value).toBe("0");
+    expect(panel.querySelector('[data-panel-value="duration"]')?.textContent).toBe("500 ms");
+    expect(panel.querySelector('[data-panel-value="distance"]')?.textContent).toBe("25 px");
     expect(panel.querySelector('[data-panel-value="gap"]')?.textContent).toBe("80 ms");
     expect(panel.querySelector('[data-panel-value="delay"]')?.textContent).toBe("0 ms");
     // Easing: the seven built-ins in segmented-block order (#98),
@@ -995,12 +988,15 @@ describe("single shared panel (issue #91)", () => {
     const before = animateCalls.length;
     const looping = animateCalls.slice(0, before);
     // Dragging updates the code but does not restart the loops yet.
+    // There is no Play while Loop is on, so the release restart is
+    // the only way the new value can ever show — otherwise the panel
+    // would lie (code says 2000, motion runs the at-rest default).
     setPanelSlider("duration", "2000");
     vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before);
     // Release restarts them: the old loops are cancelled first, then
     // every tile re-loops at the shown 2000 ms — otherwise the panel
-    // would lie (code says 2000, motion runs 600).
+    // would lie (code says 2000, motion runs the at-rest default).
     releasePanelSlider("duration");
     expect(
       looping.every((c) => c.anim.calls.includes("cancel")),
@@ -1047,7 +1043,7 @@ describe("single shared panel (issue #91)", () => {
     vi.advanceTimersByTime(PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + 2);
     const pendingRun = animateCalls.slice(before);
-    setPanelSlider("duration", "3000");
+    setPanelSlider("duration", "4000");
     releasePanelSlider("duration");
     expect(
       pendingRun.every((c) => c.anim.calls.includes("cancel")),
@@ -1057,7 +1053,7 @@ describe("single shared panel (issue #91)", () => {
     expect(
       animateCalls
         .slice(before + 2)
-        .every((c) => c.options.duration === 3000),
+        .every((c) => c.options.duration === 4000),
     ).toBe(true);
   });
 
@@ -1178,11 +1174,7 @@ describe("single shared panel (issue #91)", () => {
 
   it("a panel change rewrites the collapsed preview with the <pre> (#99)", () => {
     mountGallery();
-    const slider = document.querySelector(
-      '[data-panel-control="duration"]',
-    ) as HTMLInputElement;
-    slider.value = "2000";
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    setPanelSlider("duration", "2000");
     for (const card of allCards()) {
       expect(card.querySelector(".card-config-preview")?.textContent).toBe(
         card.querySelector(".card-config")?.textContent,
@@ -1272,7 +1264,7 @@ describe("single shared panel (issue #91)", () => {
   it("configs still validate after sweeping every panel control to its extremes", () => {
     mountGallery();
     setPanelSlider("duration", "8000");
-    setPanelSlider("distance", "96");
+    setPanelSlider("distance", "200");
     setPanelSlider("gap", "400");
     setPanelSlider("delay", "2000");
     panelButton('[data-panel-easing="overshoot"]').click();
@@ -1508,6 +1500,175 @@ describe("single shared panel (issue #91)", () => {
       "utf8",
     );
     expect(html).toContain("The controls on the left drive every sample below");
+  });
+});
+
+// --- Six-stop sliders (issue #97) -----------------------------------------
+//
+// Every panel slider snaps to one of six reviewed stops. The input's
+// value is the stop index; the shared state, readout, aria-valuetext,
+// and shown code carry the stop's ms/px value. Duration reads in
+// milliseconds throughout — tick labels and readouts, never seconds.
+
+describe("six-stop sliders (issue #97)", () => {
+  const EXPECTED_STOPS = {
+    duration: [250, 500, 1000, 2000, 4000, 8000],
+    distance: [10, 25, 50, 75, 100, 200],
+    gap: [0, 40, 80, 160, 320, 400],
+    delay: [0, 125, 250, 500, 1000, 2000],
+  } as const;
+  const EXPECTED_REST = {
+    duration: "500 ms",
+    distance: "25 px",
+    gap: "80 ms",
+    delay: "0 ms",
+  } as const;
+
+  function slider(key: string): HTMLInputElement {
+    return document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+  }
+
+  function setStopIndex(key: string, index: number): void {
+    const input = slider(key);
+    input.value = String(index);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  it("pins the exact stop ladders, resting indexes, tick labels, and readouts", () => {
+    expect(PANEL_SLIDER_STOPS).toEqual(EXPECTED_STOPS);
+    expect(PANEL_SLIDER_REST_INDEX).toEqual({
+      duration: 1,
+      distance: 1,
+      gap: 2,
+      delay: 0,
+    });
+    const host = document.createElement("div");
+    host.innerHTML = renderPanel();
+    for (const [key, stops] of Object.entries(EXPECTED_STOPS)) {
+      const input = host.querySelector(
+        `[data-panel-control="${key}"]`,
+      ) as HTMLInputElement;
+      expect([input.min, input.max, input.step]).toEqual(["0", "5", "1"]);
+      expect(input.value).toBe(
+        String(
+          PANEL_SLIDER_REST_INDEX[
+            key as keyof typeof PANEL_SLIDER_REST_INDEX
+          ],
+        ),
+      );
+      expect(input.dataset.panelStops).toBe(stops.join(","));
+      expect(input.getAttribute("aria-valuetext")).toBe(
+        EXPECTED_REST[key as keyof typeof EXPECTED_REST],
+      );
+      expect(
+        host.querySelector(`[data-panel-value="${key}"]`)?.textContent,
+      ).toBe(EXPECTED_REST[key as keyof typeof EXPECTED_REST]);
+      const ticks = Array.from(
+        input
+          .closest(".control-slider")
+          ?.querySelectorAll(".control-ticks span") ?? [],
+      ).map((span) => span.textContent);
+      expect(ticks).toEqual(stops.map(String));
+    }
+    // Duration tick labels are milliseconds, never seconds.
+    expect(host.innerHTML).not.toContain("0.25s");
+    expect(host.innerHTML).not.toContain(">8s<");
+  });
+
+  it("maps every stop index to its value in the readout, aria-valuetext, and shown code", () => {
+    mountGallery();
+    const cards = Array.from(
+      document.querySelectorAll(".gallery-card"),
+    ) as HTMLElement[];
+    const assemble = document.querySelector(
+      '.gallery-card[data-preset="assemble"]',
+    ) as HTMLElement;
+    for (const [key, stops] of Object.entries(EXPECTED_STOPS)) {
+      stops.forEach((stop, index) => {
+        setStopIndex(key, index);
+        const readout =
+          key === "distance" ? `${stop} px` : `${stop} ms`;
+        expect(
+          document.querySelector(`[data-panel-value="${key}"]`)
+            ?.textContent,
+        ).toBe(readout);
+        expect(slider(key).getAttribute("aria-valuetext")).toBe(readout);
+        for (const card of cards) {
+          const config = cardShownConfig(card);
+          if (key === "duration") {
+            expect(config?.duration).toBe(stop);
+          } else if (key === "distance") {
+            if (card.dataset.usesDistance === "true") {
+              expect(config?.distance).toBe(stop);
+            } else {
+              expect(config?.distance).toBeUndefined();
+            }
+          } else if (key === "delay") {
+            if (stop === 0) expect(config?.delay).toBeUndefined();
+            else expect(config?.delay).toBe(stop);
+          }
+        }
+        if (key === "gap") {
+          expect(cardShownConfig(assemble)?.gap).toBe(stop);
+        }
+      });
+    }
+  });
+
+  it("keyboard arrows move one stop by construction: an index range with step 1", () => {
+    mountGallery();
+    for (const key of Object.keys(EXPECTED_STOPS)) {
+      const input = slider(key);
+      // Native range keyboard behaviour steps by `step`: one arrow
+      // press moves the index by exactly one stop (verified with
+      // real key presses in Chromium acceptance).
+      expect([input.min, input.max, input.step]).toEqual(["0", "5", "1"]);
+    }
+    // One step right from the resting duration index selects the
+    // next stop, 1000 ms.
+    const duration = slider("duration");
+    setStopIndex("duration", Number(duration.value) + 1);
+    expect(duration.value).toBe("2");
+    expect(
+      document.querySelector('[data-panel-value="duration"]')?.textContent,
+    ).toBe("1000 ms");
+  });
+
+  it("Ken Burns keeps its 5000 ms at-rest override until the duration slider first moves", () => {
+    mountGallery();
+    const kenBurns = document.querySelector(
+      '.gallery-card[data-preset="ken-burns"]',
+    ) as HTMLElement;
+    expect(slider("duration").value).toBe("1");
+    expect(
+      document.querySelector('[data-panel-value="duration"]')?.textContent,
+    ).toBe("500 ms");
+    expect(cardShownConfig(kenBurns)?.duration).toBe(5000);
+    setStopIndex("duration", 2);
+    expect(cardShownConfig(kenBurns)?.duration).toBe(1000);
+  });
+
+  it("the demo spec locks the stop tables and millisecond duration", () => {
+    const demoSpec = readFileSync(
+      join(process.cwd(), "docs", "demo", "spec.md"),
+      "utf8",
+    );
+    expect(demoSpec).toContain(
+      "Duration stops: **250, 500, 1000, 2000, 4000, 8000 ms**",
+    );
+    expect(demoSpec).toContain(
+      "Distance stops: **10, 25, 50, 75, 100, 200 px**",
+    );
+    expect(demoSpec).toContain(
+      "Stagger gap stops: **0, 40, 80, 160, 320, 400 ms**",
+    );
+    expect(demoSpec).toContain(
+      "Delay stops: **0, 125, 250, 500, 1000, 2000 ms**",
+    );
+    expect(demoSpec).toContain("never seconds");
+    expect(demoSpec).toContain("Tick labels under each slider");
   });
 });
 
@@ -2498,7 +2659,9 @@ describe("easing duration (issue #85)", () => {
       const slider = document.querySelector(
         `[data-panel-control="${key}"]`,
       ) as HTMLInputElement;
-      slider.value = value;
+      const stops =
+        PANEL_SLIDER_STOPS[key as keyof typeof PANEL_SLIDER_STOPS];
+      slider.value = String(stops.indexOf(Number(value)));
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     };
     setSlider("duration", "2000");
@@ -2642,11 +2805,17 @@ describe("panel options (issue #94)", () => {
     ) as HTMLElement[];
   }
 
+  // The slider's value is the stop index (#97); tests name the stop
+  // value they mean and the helper selects its index.
   function setPanelSlider(key: string, value: string): void {
     const slider = document.querySelector(
       `[data-panel-control="${key}"]`,
     ) as HTMLInputElement;
-    slider.value = value;
+    const stops =
+      PANEL_SLIDER_STOPS[key as keyof typeof PANEL_SLIDER_STOPS];
+    const index = stops.indexOf(Number(value));
+    if (index < 0) throw new Error(`${value} is not a ${key} stop`);
+    slider.value = String(index);
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
@@ -2755,21 +2924,21 @@ describe("panel options (issue #94)", () => {
     ]);
   });
 
-  it("distance 48: the fade-up run travels 48 px", () => {
+  it("distance 50: the fade-up run travels 50 px", () => {
     mountGallery();
-    setPanelSlider("distance", "48");
+    setPanelSlider("distance", "50");
     const flush = playFlush();
     const fadeUp = runOf(flush, "fade-up");
     expect(fadeUp.keyframes[0]).toMatchObject({
-      transform: "translate(0px, 48px)",
+      transform: "translate(0px, 50px)",
     });
   });
 
-  it("stagger gap 200: the assemble children start 200 ms apart", () => {
+  it("stagger gap 160: the assemble children start 160 ms apart", () => {
     mountGallery();
-    setPanelSlider("gap", "200");
+    setPanelSlider("gap", "160");
     const flush = playFlush();
-    expect(flush.slice(-3).map((c) => c.options.delay)).toEqual([0, 200, 400]);
+    expect(flush.slice(-3).map((c) => c.options.delay)).toEqual([0, 160, 320]);
   });
 
   it("zoom-in follows its type at the panel duration: two beats, 8000 ms", () => {
@@ -2799,7 +2968,7 @@ describe("panel options (issue #94)", () => {
       "utf8",
     );
     expect(demoSpec).toContain(
-      "the shared value applies to every tile unclamped (#94",
+      "the stop value applies to every tile it governs, unclamped (#94",
     );
     expect(demoSpec).toContain(
       "Duration is not clamped per tile (#94)",

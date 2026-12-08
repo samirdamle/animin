@@ -33,8 +33,10 @@
 // `direction` key on Wipe and slide-out, nothing elsewhere. Tiles also
 // carry `data-uses-distance` and `data-has-gap` so the runtime can
 // apply the shared state without a copy of the records. Duration has
-// no per-tile clamp (#94): the shared 100–8000 ms slider range
-// applies to every tile, so no `data-duration-max` is rendered.
+// no per-tile clamp (#94): the shared duration stop applies to every
+// tile, so no `data-duration-max` is rendered. Each panel slider is
+// a six-stop index range (#97); its stop ladder is rendered once as
+// `data-panel-stops` for the runtime and as tick labels for the eye.
 //
 // The module is also imported by test/demo.test.ts, so it must stay
 // side-effect free and Node-importable (no DOM access at import time).
@@ -284,27 +286,55 @@ export function groupCardFor(name) {
   return null;
 }
 
-/** "600 ms" / "24 px" — the slider value readout. */
+/** "500 ms" / "25 px" — the slider stop readout. Duration, gap, and
+ *  delay always read in milliseconds (#97), never seconds. */
 export function formatControlValue(key, value) {
   return key === "distance" ? `${value} px` : `${value} ms`;
 }
 
-/** Panel duration slider max (demo spec §6.1, #91): one shared slider,
- *  so its max is the largest at-rest duration in the gallery —
- *  marquee's 8000 ms (ken-burns is 5000 by the demo override, #73).
- *  Each tile still clamps to its own max (`max(2000, default)`) when
- *  the shared value is applied. */
-export const PANEL_DURATION_MAX = 8000;
+/** The six stops for each panel slider (demo spec §6.1, #97). The
+ *  range input's value is the stop index (0–5); the shared state,
+ *  readout, and shown code carry the stop's ms/px value. */
+export const PANEL_SLIDER_STOPS = {
+  duration: [250, 500, 1000, 2000, 4000, 8000],
+  distance: [10, 25, 50, 75, 100, 200],
+  gap: [0, 40, 80, 160, 320, 400],
+  delay: [0, 125, 250, 500, 1000, 2000],
+};
 
-/** One panel slider row. The panel is rendered once, so ids are
- *  `panel-<key>` — never per-card. */
-export function renderPanelSlider(key, { min, max, step, value, label }) {
+/** Where each slider rests before it first moves (#97): duration
+ *  500 ms and distance 25 px are the nearest stops to the former
+ *  600 ms / 24 px starts; gap 80 ms and delay 0 are stops already.
+ *  Resting is not applied — tiles keep their at-rest defaults until
+ *  a slider moves. */
+export const PANEL_SLIDER_REST_INDEX = {
+  duration: 1,
+  distance: 1,
+  gap: 2,
+  delay: 0,
+};
+
+/** One panel slider: an index range (min 0, max 5, step 1) so the
+ *  thumb snaps to a stop by construction, including keyboard arrows
+ *  (one stop per press). The ladder rides on `data-panel-stops` for
+ *  the runtime — one source, no second copy — and shows as tick
+ *  labels under the slider. `aria-valuetext` carries the formatted
+ *  stop, since the index alone says nothing. The panel is rendered
+ *  once, so ids are `panel-<key>` — never per-card. */
+export function renderPanelSlider(key, { label }) {
   const id = `panel-${key}`;
+  const stops = PANEL_SLIDER_STOPS[key];
+  const restIndex = PANEL_SLIDER_REST_INDEX[key];
+  const restValue = stops[restIndex];
+  const ticks = stops.map((stop) => `<span>${stop}</span>`).join("");
   return (
+    `<div class="control-slider">` +
     `<div class="control-row">` +
     `<label for="${id}">${escapeHtml(label)}</label>` +
-    `<input type="range" id="${id}" data-panel-control="${key}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${escapeHtml(label)}">` +
-    `<output for="${id}" data-panel-value="${key}">${escapeHtml(formatControlValue(key, value))}</output>` +
+    `<input type="range" id="${id}" data-panel-control="${key}" data-panel-stops="${stops.join(",")}" min="0" max="5" step="1" value="${restIndex}" aria-label="${escapeHtml(label)}" aria-valuetext="${escapeHtml(formatControlValue(key, restValue))}">` +
+    `<output for="${id}" data-panel-value="${key}">${escapeHtml(formatControlValue(key, restValue))}</output>` +
+    `</div>` +
+    `<div class="control-ticks" aria-hidden="true">${ticks}</div>` +
     `</div>`
   );
 }
@@ -313,9 +343,9 @@ export function renderPanelSlider(key, { min, max, step, value, label }) {
  *  §6.1 inventory from #60, moved unchanged from the per-card panels
  *  into one panel rendered once. At rest the shared state is empty —
  *  no push-button group shows a pressed button; the sliders sit at
- *  their #60 starting values (duration 600, distance 24, gap 80,
- *  delay 0), which are the values a move writes, not values already
- *  applied to the tiles. Play is visible only while Loop is off (the
+ *  their resting stops (duration 500 ms, distance 25 px, gap 80 ms,
+ *  delay 0, #97), which are the values a move writes, not values
+ *  already applied to the tiles. Play is visible only while Loop is off (the
  *  runtime hides it); Loop and Play disable while reduced motion is in
  *  force (§6.5). */
 export function renderPanel() {
@@ -335,34 +365,10 @@ export function renderPanel() {
   return (
     `<div class="gallery-panel" data-gallery-panel>` +
     `<h3>Controls</h3>` +
-    renderPanelSlider("duration", {
-      min: 100,
-      max: PANEL_DURATION_MAX,
-      step: 50,
-      value: 600,
-      label: "Duration",
-    }) +
-    renderPanelSlider("distance", {
-      min: 0,
-      max: 96,
-      step: 4,
-      value: 24,
-      label: "Distance",
-    }) +
-    renderPanelSlider("gap", {
-      min: 0,
-      max: 400,
-      step: 10,
-      value: 80,
-      label: "Stagger gap",
-    }) +
-    renderPanelSlider("delay", {
-      min: 0,
-      max: 2000,
-      step: 50,
-      value: 0,
-      label: "Delay",
-    }) +
+    renderPanelSlider("duration", { label: "Duration" }) +
+    renderPanelSlider("distance", { label: "Distance" }) +
+    renderPanelSlider("gap", { label: "Stagger gap" }) +
+    renderPanelSlider("delay", { label: "Delay" }) +
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Easing">` +
     `<span class="control-label">Easing</span><span class="segmented segmented-easing">${easingRows}</span></div>` +
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Mode">` +
