@@ -108,19 +108,20 @@ export function cardConfig(record) {
 }
 
 /**
- * Easing push buttons, in display order (demo spec §6.1): smooth first
- * (the signature default), then the rest. This is the library's locked
+ * Easing push buttons, in display order (demo spec §6.1, #98): the
+ * two-row segmented block reads Linear / Ease / Ease-in / Ease-out,
+ * then Ease-in-out / Smooth / Overshoot. This is the library's locked
  * set (library §7) — there is no `spring` easing, so there is no spring
  * button. test/demo.test.ts cross-checks this list against the
  * library's EASING_VALUES keys, so drift fails loudly.
  */
 export const EASING_BUTTONS = [
-  "smooth",
   "linear",
   "ease",
   "ease-in",
   "ease-out",
   "ease-in-out",
+  "smooth",
   "overshoot",
 ];
 
@@ -315,10 +316,15 @@ export function renderPanelSlider(key, { min, max, step, value, label }) {
  *  runtime hides it); Loop and Play disable while reduced motion is in
  *  force (§6.5). */
 export function renderPanel() {
-  const easingButtons = EASING_BUTTONS.map(
-    (name) =>
-      `<button type="button" data-panel-easing="${name}" aria-pressed="false">${escapeHtml(labelCase(name))}</button>`,
-  ).join("");
+  const easingButton = (name) =>
+    `<button type="button" data-panel-easing="${name}" aria-pressed="false">${escapeHtml(labelCase(name))}</button>`;
+  // Segmented groups (#98, demo spec §6.1): Direction and Mode are
+  // single rows; Easing is a two-row block (first four, then three).
+  // Presentation only — the buttons, data attributes, and wiring are
+  // unchanged; Loop and Play stay standalone.
+  const easingRows =
+    `<span class="segmented-row">${EASING_BUTTONS.slice(0, 4).map(easingButton).join("")}</span>` +
+    `<span class="segmented-row">${EASING_BUTTONS.slice(4).map(easingButton).join("")}</span>`;
   const modeButton = (dir) =>
     `<button type="button" data-panel-mode="${dir}" aria-pressed="false">${dir === "in" ? "Enter" : "Exit"}</button>`;
   const directionButton = (dir) =>
@@ -354,12 +360,12 @@ export function renderPanel() {
       value: 0,
       label: "Delay",
     }) +
-    `<div class="control-row control-buttons" role="group" aria-label="Easing">` +
-    `<span class="control-label">Easing</span>${easingButtons}</div>` +
-    `<div class="control-row control-buttons" role="group" aria-label="Mode">` +
-    `<span class="control-label">Mode</span>${modeButton("in")}${modeButton("out")}</div>` +
-    `<div class="control-row control-buttons" role="group" aria-label="Direction">` +
-    `<span class="control-label">Direction</span>${DIRECTIONS.map(directionButton).join("")}</div>` +
+    `<div class="control-row control-buttons segmented-group" role="group" aria-label="Easing">` +
+    `<span class="control-label">Easing</span><span class="segmented segmented-easing">${easingRows}</span></div>` +
+    `<div class="control-row control-buttons segmented-group" role="group" aria-label="Mode">` +
+    `<span class="control-label">Mode</span><span class="segmented">${modeButton("in")}${modeButton("out")}</span></div>` +
+    `<div class="control-row control-buttons segmented-group" role="group" aria-label="Direction">` +
+    `<span class="control-label">Direction</span><span class="segmented">${DIRECTIONS.map(directionButton).join("")}</span></div>` +
     `<div class="control-row control-buttons" role="group" aria-label="Loop">` +
     `<span class="control-label">Loop</span><button type="button" data-panel-loop aria-pressed="false">Loop</button></div>` +
     `<div class="control-row"><button type="button" class="panel-play" data-panel-play>Play</button></div>` +

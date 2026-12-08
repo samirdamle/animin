@@ -720,8 +720,8 @@ describe("single shared panel (issue #91)", () => {
     expect(panel.querySelector('[data-panel-value="distance"]')?.textContent).toBe("24 px");
     expect(panel.querySelector('[data-panel-value="gap"]')?.textContent).toBe("80 ms");
     expect(panel.querySelector('[data-panel-value="delay"]')?.textContent).toBe("0 ms");
-    // Easing: the seven built-ins, smooth first, cross-checked
-    // against the library's locked set (§7).
+    // Easing: the seven built-ins in segmented-block order (#98),
+    // cross-checked against the library's locked set (§7).
     const easing = Array.from(
       panel.querySelectorAll("[data-panel-easing]"),
     ) as HTMLButtonElement[];
@@ -743,6 +743,93 @@ describe("single shared panel (issue #91)", () => {
     // Loop toggle + Play.
     expect(panel.querySelector("[data-panel-loop]")?.textContent).toBe("Loop");
     expect(panel.querySelector("[data-panel-play]")?.textContent).toBe("Play");
+  });
+
+  it("Direction, Mode, and Easing are segmented groups; Loop and Play stay standalone (#98)", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderPanel();
+    const panel = host.firstElementChild as Element;
+    const group = (label: string) =>
+      panel.querySelector(
+        `.segmented-group[aria-label="${label}"]`,
+      ) as Element;
+    // Direction and Mode: one segmented row each, buttons in order.
+    expect(
+      Array.from(
+        group("Direction").querySelectorAll(
+          ".segmented > [data-panel-direction]",
+        ),
+      ).map((b) => (b as HTMLButtonElement).textContent),
+    ).toEqual(["Up", "Down", "Left", "Right"]);
+    expect(
+      Array.from(
+        group("Mode").querySelectorAll(".segmented > [data-panel-mode]"),
+      ).map((b) => (b as HTMLButtonElement).textContent),
+    ).toEqual(["Enter", "Exit"]);
+    // Easing: a two-row block, full names, locked row split.
+    const easingRows = Array.from(
+      group("Easing").querySelectorAll(".segmented-easing .segmented-row"),
+    );
+    expect(easingRows).toHaveLength(2);
+    expect(
+      easingRows.map((row) =>
+        Array.from(row.querySelectorAll("[data-panel-easing]")).map(
+          (b) => (b as HTMLButtonElement).textContent,
+        ),
+      ),
+    ).toEqual([
+      ["Linear", "Ease", "Ease-in", "Ease-out"],
+      ["Ease-in-out", "Smooth", "Overshoot"],
+    ]);
+    // Loop and Play are not inside any segmented group.
+    expect(panel.querySelector(".segmented [data-panel-loop]")).toBeNull();
+    expect(panel.querySelector(".segmented [data-panel-play]")).toBeNull();
+    // The radius/border rule is pinned in CSS + tokens + spec: shared
+    // borders (no gaps), 10px only on outer ends/corners, square
+    // interior corners, pressed state intact.
+    const css = readFileSync(
+      join(process.cwd(), "demo", "src", "styles.css"),
+      "utf8",
+    );
+    expect(css).toContain(".gallery-panel .segmented { display: flex;");
+    expect(css).toContain(
+      ".gallery-panel .segmented button { flex: 1 1 0; min-width: 0; border-radius: 0;",
+    );
+    expect(css).toContain(
+      ".gallery-panel .segmented button + button { margin-left: -1px; }",
+    );
+    expect(css).toContain(
+      ".gallery-panel .segmented > button:first-child { border-top-left-radius: var(--dm-radius-segmented); border-bottom-left-radius: var(--dm-radius-segmented); }",
+    );
+    expect(css).toContain(
+      ".gallery-panel .segmented > button:last-child { border-top-right-radius: var(--dm-radius-segmented); border-bottom-right-radius: var(--dm-radius-segmented); }",
+    );
+    expect(css).toContain(
+      ".gallery-panel .segmented-row + .segmented-row { margin-top: -1px; }",
+    );
+    for (const corner of [
+      ".segmented-easing .segmented-row:first-child button:first-child { border-top-left-radius: var(--dm-radius-segmented); }",
+      ".segmented-easing .segmented-row:first-child button:last-child { border-top-right-radius: var(--dm-radius-segmented); }",
+      ".segmented-easing .segmented-row:last-child button:first-child { border-bottom-left-radius: var(--dm-radius-segmented); }",
+      ".segmented-easing .segmented-row:last-child button:last-child { border-bottom-right-radius: var(--dm-radius-segmented); }",
+    ]) {
+      expect(css).toContain(corner);
+    }
+    expect(css).toContain('button[aria-pressed="true"]');
+    const tokens = readFileSync(
+      join(process.cwd(), "demo", "src", "tokens.css"),
+      "utf8",
+    );
+    expect(tokens).toContain("--dm-radius-segmented: 10px;");
+    const demoSpec = readFileSync(
+      join(process.cwd(), "docs", "demo", "spec.md"),
+      "utf8",
+    );
+    expect(demoSpec).toContain("Segmented groups (#98)");
+    expect(demoSpec).toContain("10 px border radius only at the ends");
+    expect(demoSpec).toContain(
+      "row 1 Linear / Ease / Ease-in / Ease-out, row 2 Ease-in-out / Smooth / Overshoot",
+    );
   });
 
   it("at rest no push button is pressed, the bar reads Defaults, and Play is visible", () => {
