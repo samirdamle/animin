@@ -63,6 +63,7 @@ import { DECK_TIMELINES, wireDeck } from "../demo/src/scenes/presentation";
 import { CM_TIMELINE, wireExplainer } from "../demo/src/scenes/explainer";
 import { wireStory } from "../demo/src/scenes/story";
 import { UI_CONFIGS, wireUi } from "../demo/src/scenes/ui";
+import { COVERFLOW_OPTIONS, wireCoverflow } from "../demo/src/scenes/coverflow";
 import {
   EXPLAINER60_CHAPTERS,
   EXPLAINER60_TIMELINE,
@@ -2227,6 +2228,71 @@ describe("ui scene", () => {
   });
 });
 
+// --- Coverflow scene (§4.7, #109) -----------------------------------------
+
+describe("coverflow scene", () => {
+  function mountCoverflow(): void {
+    const cards = Array.from(
+      { length: 7 },
+      (_, i) => `<button type="button" class="coverflow-card">Card ${i + 1}</button>`,
+    ).join("");
+    document.body.innerHTML = `
+      <div id="coverflow-stage" tabindex="0">${cards}</div>
+      <button type="button" id="coverflow-prev">Previous</button>
+      <span id="coverflow-readout">4 / 7</span>
+      <button type="button" id="coverflow-next">Next</button>
+      <pre><code id="coverflow-config"></code></pre>`;
+    for (const card of Array.from(
+      document.querySelectorAll(".coverflow-card"),
+    )) {
+      Object.defineProperty(card, "offsetWidth", {
+        value: 200,
+        configurable: true,
+      });
+    }
+    wireCoverflow();
+  }
+  const readout = () =>
+    document.querySelector("#coverflow-readout")!.textContent;
+
+  it("starts centred at 4 / 7 and shows its config", () => {
+    mountCoverflow();
+    expect(readout()).toBe("4 / 7");
+    expect(animateCalls).toHaveLength(7);
+    expect(COVERFLOW_OPTIONS.active).toBe(3);
+    expect(document.querySelector("#coverflow-config")!.textContent).toContain(
+      '"coverflow"',
+    );
+  });
+
+  it("Prev/Next, side-card click, and arrow keys move the centre", () => {
+    mountCoverflow();
+    const next = document.querySelector("#coverflow-next") as HTMLButtonElement;
+    const prev = document.querySelector("#coverflow-prev") as HTMLButtonElement;
+    next.click();
+    expect(readout()).toBe("5 / 7");
+    expect(animateCalls).toHaveLength(14);
+    prev.click();
+    expect(readout()).toBe("4 / 7");
+    const cards = document.querySelectorAll(".coverflow-card");
+    (cards[0] as HTMLButtonElement).click();
+    expect(readout()).toBe("1 / 7");
+    expect(prev.disabled).toBe(true);
+    const stage = document.querySelector("#coverflow-stage") as HTMLElement;
+    stage.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    expect(readout()).toBe("2 / 7");
+    stage.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    expect(readout()).toBe("1 / 7");
+    (cards[6] as HTMLButtonElement).click();
+    expect(readout()).toBe("7 / 7");
+    expect(next.disabled).toBe(true);
+    // Clicking the centre card is a no-op (no new run).
+    const before = animateCalls.length;
+    (cards[6] as HTMLButtonElement).click();
+    expect(animateCalls).toHaveLength(before);
+  });
+});
+
 // --- Hero wiring (§3.1) ---------------------------------------------------
 
 describe("hero", () => {
@@ -2404,8 +2470,8 @@ describe("title face (issue #62)", () => {
       .filter((rule) => rule.includes("Bricolage"));
     // h1/h2/h3, .wordmark, .hero-scene .headline, .deck-screen .headline,
     // .deck-screen .bignum, .preview-headline, #e60 .node-title,
-    // .explainer-payoff — eight rules, no stragglers.
-    expect(titleFaces).toHaveLength(8);
+    // .explainer-payoff, .coverflow-card-title — nine rules, no stragglers.
+    expect(titleFaces).toHaveLength(9);
     for (const rule of titleFaces) {
       expect(rule).toBe(
         'font-family: "Bricolage Grotesque", system-ui, sans-serif;',

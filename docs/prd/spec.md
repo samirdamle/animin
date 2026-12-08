@@ -359,7 +359,7 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 
 ## 9. JS API
 
-Minimal surface: `animin()`, `sequence()`, the registry functions, `validate()`, and `scan()`. Nothing beyond what §3–§7 needs.
+Minimal surface: `animin()`, `sequence()`, `coverflow()`, the registry functions, `validate()`, and `scan()`. Nothing beyond what §3–§7 needs.
 
 ### 9.1 `animin(target, config): Animation`
 
@@ -432,6 +432,42 @@ interface PresetDefinition {
 
 `(string & {})` keeps autocomplete for the known names while still accepting registered custom names — a standard trick, and the reason the JSON Schema (§3.5) lists only built-ins while runtime validation accepts registered ones.
 
+### 9.6 `coverflow(container, options): CoverflowHandle` (3D perspective, #109)
+
+Multi-card 3D layout over the `tilt` primitive (§4.1): the active card faces the viewer flat, side cards are pushed back in depth and rotated around the vertical axis. JS-only in v1 — no attribute/string form. The host owns carousel state and input (buttons, keyboard, click, routing, autoplay); Animin owns the motion. The helper adds no event listeners, is not a carousel component, and has no drag physics.
+
+```ts
+function coverflow(container: Element, options: CoverflowOptions): CoverflowHandle;
+
+interface CoverflowOptions {
+  active: number;        // centre card index, required
+  angle?: number;        // rotateY degrees at offset ±1, default 45
+  perspective?: number;  // px, default 1000
+  spacing?: number;      // fraction of card width per offset step, default 0.55
+  depth?: number;        // px back per offset step, default 140
+  scale?: number;        // multiplier per offset step, default 0.88
+  opacity?: number;      // multiplier per offset step, default 0.72
+  visible?: number;      // max |offset| shown, default 3
+  duration?: number;     // ms, default 600
+  easing?: EasingName | string;  // default "smooth"
+  reducedMotion?: "auto" | "instant" | "off";  // default "auto" (§12)
+}
+
+interface CoverflowHandle {
+  readonly animations: Animation[];   // native, in card (DOM) order
+  readonly finished: Promise<void>;   // resolves on settle (finish or cancel)
+  readonly totalDuration: number;     // the transition duration, ms
+  cancel(): void;                     // freeze cards at current positions
+}
+```
+
+- **Layout maths (locked).** Children are cards in DOM order; offset = index − active. The host stacks/centres the cards with CSS layout; the helper only transforms them. Centre (offset 0): `rotateY(0)`, depth 0, scale 1, opacity 1 — flat. Side card at offset `o`: translateX `o × spacing × cardWidth` (cardWidth = the centre card's layout width), rotateY `−sign(o) × angle` capped at ±60°, depth `−|o| × depth` clamped to the tilt range (−2000 px), scale `scale^|o|`, opacity `opacity^|o|`. Stacking (`z-index`) decreases with |offset| so the centre overlaps its neighbours.
+- **Hidden cards.** |offset| > `visible`: opacity 0, `pointer-events: none`, `aria-hidden="true"`. Only the centre card is tabbable (side cards get `tabindex="-1"` when focusable; the original tabindex is restored when a card becomes centre) — the host may override after the call.
+- **Perspective (decided by prototype, #109).** Per-card `perspective()` in each card's transform (the tilt primitive's locked order), not container `perspective` + `preserve-3d`. The prototype rendered both variants in Chromium with identical card states: **0 differing pixels** and identical card rects (centre 200×240, ±1 120.1×196, ±2 100.4×151.7) — the variants coincide because the cards share the stage centre, so the perspective origins are the same point. Per-card therefore wins on the tie-breakers: it mutates no host layout, survives `overflow: hidden` on the stage (which forces `preserve-3d` flat), and reuses the one compiler instead of hand-built keyframes.
+- **Re-call.** Calling again with a new `active` animates from the cards' current positions: the in-flight run is sampled at its eased progress and cancelled first, so a mid-flight change never snaps to a stale target. The first call fans out from the cards' natural (identity) positions. `cancel()` freezes cards at their sampled positions via inline styles — a layout helper's cancel never snaps cards back to their natural stack — and a later call animates from the freeze.
+- **Host-state mistakes never throw.** Out-of-range or fractional `active` clamps/rounds with one `console.warn`; an empty container is a no-op with one warning and an already-settled handle. Invalid options (unknown keys, out-of-range numbers, unknown easing) throw `AniminError` with field/expected/fix (§3.4).
+- **Reduced motion (§12).** `auto` reads the OS preference per call; when set (or `reducedMotion: "instant"`), the layout is flat and static — no rotation, no depth, applied immediately — with the centre emphasised by opacity/scale only and always visible/operable. `off` always animates in 3D.
+
 ## 10. HTML-attribute + CSS surfaces
 
 ### 10.1 Recommendation for Q7 [Proposal]
@@ -500,7 +536,7 @@ Checked at run time via `matchMedia("(prefers-reduced-motion: reduce)")`.
 | `instant` | Jump to the end state immediately — no animation at all, no fade. Triggers still gate: an in-view element appears in its end state when it enters view. |
 | `off` | Ignore the preference entirely; animate as configured. Documented as discouraged — only for motion that *is* the content (e.g. a loading spinner whose absence would confuse). |
 
-Tilt rotation/depth drop under `auto`/`opacity` like every non-opacity primitive (#108).
+Tilt rotation/depth drop under `auto`/`opacity` like every non-opacity primitive (#108). Coverflow (§9.6) reads the preference itself: flat static layout, centre emphasised by opacity/scale only, no rotation/depth, active card always visible/operable (#109).
 Rules: the preference is read per animation run (a mid-session OS toggle applies to the next run, §9.4). The compiler — not each preset — applies the degradation, so a custom effect and a built-in preset degrade identically. The demo page has a reduced-motion toggle (§16) so the degradation can be seen without changing OS settings.
 
 ## 13. Size budget + harness
@@ -521,7 +557,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 47158 | 16087 | 2026-12-08 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 52995 | 18216 | 2026-12-08 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |

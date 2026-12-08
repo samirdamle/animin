@@ -21,6 +21,7 @@ import { wireDeck } from "./scenes/presentation";
 import { wireExplainer } from "./scenes/explainer";
 import { wireStory } from "./scenes/story";
 import { wireUi } from "./scenes/ui";
+import { wireCoverflow } from "./scenes/coverflow";
 
 document.documentElement.dataset.animinVersion = VERSION;
 
@@ -38,6 +39,7 @@ wireDeck();
 wireExplainer();
 wireStory();
 wireUi();
+wireCoverflow();
 wirePlayer();
 wireProof();
 
