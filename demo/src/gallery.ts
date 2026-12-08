@@ -31,6 +31,16 @@
 // toggle is the only way to start them); turning it off cancels the
 // running loops and the tiles return to rest.
 //
+// Auto-play (#100, reversing #91's "sliders never replay"): every panel
+// change replays all 21 tiles. Sliders replay on release (the `change`
+// event) — the shown code still updates live on `input` while dragging,
+// but the motion waits for the thumb to lift, so a drag does not fire
+// dozens of runs. Push buttons (easing, Mode, Direction) replay
+// immediately on tap, as before. A replay cancels any in-flight run
+// first; with Loop on, a change restarts the loops with the new values.
+// Reduced motion is never overridden: while it is on, panel changes
+// update the code but do not replay.
+//
 // At-rest identity (§6.1): with every control at its starting position
 // the shown config is exactly `{ preset, ...defaults }` minus
 // `iterations`. A control that returns to its starting value removes
@@ -243,7 +253,8 @@ function applySharedKey(
 
 /** Write one shared key, then re-render every tile with it (#86).
  *  The panel is the only writer, so nothing here replays — the caller
- *  decides (sliders never replay; push buttons replay all). */
+ *  decides when (#100: sliders replay on release, push buttons
+ *  immediately). */
 function syncSharedKey(
   cards: Element[],
   shared: GallerySharedState,
@@ -367,15 +378,20 @@ function clearPending(timers: number[]): void {
  *  40 ms cascade between starts (§6.1, #91): tile i starts at i × 40
  *  ms, so the first tile fires at once (synchronously, not through a
  *  0 ms timer — the click must act immediately) and the rest stagger.
- *  A new call cancels any cascade still pending, so a double-tap
- *  never double-runs a tile. */
+ *  A new call cancels any cascade still pending AND any run still in
+ *  flight before the new run starts (#100: cancel-then-play, so two
+ *  runs never overlap on a tile — including tiles whose cascade start
+ *  has not fired yet, whose previous run is still going). Reduced
+ *  motion is never overridden (#100): while it is on, a panel change
+ *  updates the code but this replay does not happen. */
 function playAll(
   cards: Element[],
   shared: GallerySharedState,
   running: Map<Element, Animation>,
   timers: number[],
 ): void {
-  clearPending(timers);
+  if (isReducedMotion()) return;
+  cancelAll(cards, running, timers);
   cards.forEach((card, i) => {
     if (i === 0) {
       runTile(card, shared, running);
@@ -567,12 +583,12 @@ export function wireGallery(root: ParentNode = document): void {
     });
   }
 
-  // --- Panel wiring. Sliders write the shared state and re-render
-  // every tile, never replaying — unless Loop is on, when the loops
-  // are already running and a new value must restart them (there is
-  // no Play while Loop is on, so a restart is the only way the new
-  // value can ever show). Push buttons write, re-render, and replay
-  // all tiles with the cascade: buttons act, sliders set.
+  // --- Panel wiring (#100). Every change auto-plays: sliders write
+  // the shared state and re-render every tile live on `input` (shown
+  // code follows the thumb), then replay all tiles on release (the
+  // `change` event) — with Loop on that release restarts the loops
+  // with the new values. Push buttons write, re-render, and replay
+  // all tiles immediately on tap, with the cascade.
   if (panel) {
     for (const slider of Array.from(
       panel.querySelectorAll<HTMLInputElement>("[data-panel-control]"),
@@ -587,7 +603,7 @@ export function wireGallery(root: ParentNode = document): void {
         continue;
       }
       const sliderKey: SharedSliderKey = key;
-      slider.addEventListener("input", () => {
+      const writeSlider = (): void => {
         shared[sliderKey] = Number(slider.value);
         syncSharedKey(cards, shared, sliderKey);
         const output = panel.querySelector<HTMLOutputElement>(
@@ -600,7 +616,15 @@ export function wireGallery(root: ParentNode = document): void {
           );
         }
         syncBarReadout(barReadout, shared);
-        if (shared.loop) playAll(cards, shared, running, timers);
+      };
+      // Dragging updates the shown code live but does not replay;
+      // releasing the thumb (`change`) replays all tiles with the
+      // new value (#100). The write runs again on release so a
+      // `change` without a preceding `input` still lands first.
+      slider.addEventListener("input", writeSlider);
+      slider.addEventListener("change", () => {
+        writeSlider();
+        playAll(cards, shared, running, timers);
       });
     }
     for (const button of Array.from(

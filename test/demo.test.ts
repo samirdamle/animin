@@ -409,15 +409,26 @@ describe("gallery control sync (#86, panel #91)", () => {
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
+  /** Release a panel slider (#100): the `change` event a browser
+   *  fires when the thumb lifts — the auto-play trigger. */
+  function releasePanelSlider(key: string): void {
+    const slider = document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   function panelButton(selector: string): HTMLButtonElement {
     return document.querySelector(
       `[data-gallery-panel] ${selector}`,
     ) as HTMLButtonElement;
   }
 
-  it("duration slider in the panel syncs every card's shown code — and never replays", () => {
+  it("duration slider syncs code live while dragging and replays all tiles on release (#100)", () => {
     mountGallery();
     const before = animateCalls.length;
+    // Dragging (`input`) updates the shown code live but does not
+    // replay — the motion waits for the thumb to lift.
     setPanelSlider("duration", "1500");
     expect(animateCalls.length).toBe(before);
     expect(
@@ -426,6 +437,18 @@ describe("gallery control sync (#86, panel #91)", () => {
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(1500);
     }
+    // Release (`change`) replays all 21 tiles with the cascade, tile
+    // 0 synchronously, every run at the shown 1500 ms (code == run).
+    releasePanelSlider("duration");
+    expect(animateCalls.length).toBe(before + 1);
+    expect(animateCalls[before].target).toBe(
+      sampleElement(allCards()[0]),
+    );
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
+    expect(
+      animateCalls.slice(before).every((c) => c.options.duration === 1500),
+    ).toBe(true);
   });
 
   it("easing button in the panel syncs every card's shown code and replays all tiles with the cascade", () => {
@@ -649,6 +672,15 @@ describe("single shared panel (issue #91)", () => {
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
+  /** Release a panel slider (#100): the `change` event a browser
+   *  fires when the thumb lifts — the auto-play trigger. */
+  function releasePanelSlider(key: string): void {
+    const slider = document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   function panelButton(selector: string): HTMLButtonElement {
     return document.querySelector(
       `[data-gallery-panel] ${selector}`,
@@ -868,19 +900,76 @@ describe("single shared panel (issue #91)", () => {
     ).toBe(1);
   });
 
-  it("a slider move while Loop is on restarts the loops with the new value", () => {
+  it("a slider release while Loop is on restarts the loops with the new value (#100)", () => {
     mountGallery();
     panelButton("[data-panel-loop]").click();
     vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
     const before = animateCalls.length;
-    // There is no Play while Loop is on, so the restart is the only
-    // way the new value can ever show — otherwise the panel would
-    // lie (code says 2000, motion runs 600).
+    const looping = animateCalls.slice(0, before);
+    // Dragging updates the code but does not restart the loops yet.
     setPanelSlider("duration", "2000");
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before);
+    // Release restarts them: the old loops are cancelled first, then
+    // every tile re-loops at the shown 2000 ms — otherwise the panel
+    // would lie (code says 2000, motion runs 600).
+    releasePanelSlider("duration");
+    expect(
+      looping.every((c) => c.anim.calls.includes("cancel")),
+    ).toBe(true);
     vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     expect(
       animateCalls.slice(before).every((c) => c.options.duration === 2000),
+    ).toBe(true);
+    expect(
+      animateCalls
+        .slice(before)
+        .every((c) => c.options.iterations === Infinity),
+    ).toBe(true);
+  });
+
+  it("a change mid-run cancels the in-flight run before starting the new one (#100)", () => {
+    mountGallery();
+    panelPlay().click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    const firstRun = animateCalls.slice();
+    expect(firstRun).toHaveLength(GALLERY_RUN_CALLS);
+    // A second change while the first run is still in flight: every
+    // first-run animation is cancelled, then the new cascade starts
+    // (tile 0 synchronously) — no two runs overlap on a tile.
+    setPanelSlider("duration", "2000");
+    releasePanelSlider("duration");
+    expect(
+      firstRun.every((c) => c.anim.calls.includes("cancel")),
+    ).toBe(true);
+    expect(animateCalls.length).toBe(GALLERY_RUN_CALLS + 1);
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(2 * GALLERY_RUN_CALLS);
+    expect(
+      animateCalls
+        .slice(GALLERY_RUN_CALLS)
+        .every((c) => c.options.duration === 2000),
+    ).toBe(true);
+    // A change mid-cascade cancels the pending starts too: Play,
+    // let two tiles start, then release a slider — the remaining
+    // pending starts never fire and exactly one new cascade runs.
+    const before = animateCalls.length;
+    panelPlay().click();
+    vi.advanceTimersByTime(PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + 2);
+    const pendingRun = animateCalls.slice(before);
+    setPanelSlider("duration", "3000");
+    releasePanelSlider("duration");
+    expect(
+      pendingRun.every((c) => c.anim.calls.includes("cancel")),
+    ).toBe(true);
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(before + 2 + GALLERY_RUN_CALLS);
+    expect(
+      animateCalls
+        .slice(before + 2)
+        .every((c) => c.options.duration === 3000),
     ).toBe(true);
   });
 
@@ -1175,6 +1264,18 @@ describe("single shared panel (issue #91)", () => {
     expect(
       animateCalls.every((c) => c.anim.calls.includes("cancel")),
     ).toBe(true);
+    // Auto-play never overrides reduced motion (#100): a slider
+    // release and an easing tap update the shown code but replay
+    // nothing while the toggle is on.
+    setPanelSlider("duration", "2000");
+    releasePanelSlider("duration");
+    panelButton('[data-panel-easing="linear"]').click();
+    vi.advanceTimersByTime(20 * PLAY_CASCADE_MS);
+    expect(animateCalls.length).toBe(loopCalls);
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(2000);
+      expect(cardShownConfig(card)?.easing).toBe("linear");
+    }
     // Toggle off again: Loop is still on, so the loops resume.
     toggle.click();
     expect(loop.disabled).toBe(false);
@@ -1193,6 +1294,12 @@ describe("single shared panel (issue #91)", () => {
     );
     expect(demoSpec).toContain("Loop owns repetition");
     expect(demoSpec).toContain("fixed 40 ms cascade");
+    // #100: auto-play on every change, sliders on release, explicitly
+    // reversing the #91 sliders-never-replay rule.
+    expect(demoSpec).toContain("Auto-play on every change (#100)");
+    expect(demoSpec).toContain("sliders never replay");
+    expect(demoSpec).toContain("replay on **release**");
+    expect(demoSpec).not.toContain("**No replay on drag.**");
     expect(demoSpec).toContain("bottom sheet");
     expect(demoSpec).toContain("~320 px");
     expect(demoSpec).toContain("top: 80px");
