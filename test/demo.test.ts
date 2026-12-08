@@ -50,6 +50,7 @@ import {
 import {
   effectiveDegradation,
   motionConfig,
+  wireCopyButtons,
   wireMotionToggle,
 } from "../demo/src/chrome";
 import {
@@ -913,6 +914,104 @@ describe("single shared panel (issue #91)", () => {
       expect(pre?.textContent).toBe(
         JSON.stringify(cardShownConfig(card)),
       );
+    }
+  });
+
+  it("every tile renders collapsed on load: one-line preview, hidden <pre>, Show code toggle (#99)", () => {
+    document.body.innerHTML = renderGallery(PRESETS);
+    for (const card of allCards()) {
+      const name = (card as HTMLElement).dataset.preset ?? "";
+      const pre = card.querySelector(".card-config") as HTMLElement;
+      const preview = card.querySelector(
+        ".card-config-preview",
+      ) as HTMLElement;
+      const toggle = card.querySelector(
+        "[data-code-toggle]",
+      ) as HTMLButtonElement;
+      expect(pre.hidden).toBe(true);
+      expect(preview.hidden).toBe(false);
+      // The preview is the same compact JSON, one line (CSS truncates).
+      expect(preview.textContent).toBe(pre.textContent);
+      expect(preview.textContent).not.toContain("\n");
+      expect(toggle.tagName).toBe("BUTTON");
+      expect(toggle.textContent).toBe("Show code");
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(toggle.getAttribute("aria-controls")).toBe(
+        `card-config-${name}`,
+      );
+      // Copy stays visible in the collapsed state.
+      expect(card.querySelector("[data-copy-from]")).not.toBeNull();
+    }
+  });
+
+  it("expanding a tile shows its full code and flips the toggle; collapsing hides it again; tiles are independent (#99)", () => {
+    mountGallery();
+    const cards = allCards();
+    const first = cards[0] as HTMLElement;
+    const toggle = first.querySelector(
+      "[data-code-toggle]",
+    ) as HTMLButtonElement;
+    toggle.click();
+    expect(
+      (first.querySelector(".card-config") as HTMLElement).hidden,
+    ).toBe(false);
+    expect(
+      (first.querySelector(".card-config-preview") as HTMLElement).hidden,
+    ).toBe(true);
+    expect(toggle.textContent).toBe("Hide code");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    // Every other tile stays collapsed.
+    for (const card of cards.slice(1)) {
+      expect(
+        (card.querySelector(".card-config") as HTMLElement).hidden,
+      ).toBe(true);
+      expect(
+        card
+          .querySelector("[data-code-toggle]")
+          ?.getAttribute("aria-expanded"),
+      ).toBe("false");
+    }
+    toggle.click();
+    expect(
+      (first.querySelector(".card-config") as HTMLElement).hidden,
+    ).toBe(true);
+    expect(
+      (first.querySelector(".card-config-preview") as HTMLElement).hidden,
+    ).toBe(false);
+    expect(toggle.textContent).toBe("Show code");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("copy copies the full exact JSON while collapsed, without expanding (#99)", async () => {
+    mountGallery();
+    wireCopyButtons();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const card = allCards()[0] as HTMLElement;
+    const expected = card.querySelector(".card-config")?.textContent;
+    (card.querySelector("[data-copy-from]") as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledWith(expected);
+    expect(
+      (card.querySelector(".card-config") as HTMLElement).hidden,
+    ).toBe(true);
+  });
+
+  it("a panel change rewrites the collapsed preview with the <pre> (#99)", () => {
+    mountGallery();
+    const slider = document.querySelector(
+      '[data-panel-control="duration"]',
+    ) as HTMLInputElement;
+    slider.value = "2000";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    for (const card of allCards()) {
+      expect(card.querySelector(".card-config-preview")?.textContent).toBe(
+        card.querySelector(".card-config")?.textContent,
+      );
+      expect(cardShownConfig(card)?.duration).toBe(2000);
     }
   });
 

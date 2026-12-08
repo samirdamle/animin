@@ -92,14 +92,19 @@ export function cardShownConfig(card: Element): AnimationConfig | null {
 }
 
 /** Write a config back to the card's shown `<pre>` (compact JSON, as
- *  rendered). Every control change goes through here — the code is the
- *  source of truth, so the write IS the state change. */
+ *  rendered) and its collapsed one-line preview (#99), so both states
+ *  always show the same config. Every control change goes through
+ *  here — the code is the source of truth, so the write IS the state
+ *  change. */
 export function writeShownConfig(
   card: Element,
   shown: Record<string, unknown>,
 ): void {
+  const json = JSON.stringify(shown);
   const code = card.querySelector(".card-config");
-  if (code) code.textContent = JSON.stringify(shown);
+  if (code) code.textContent = json;
+  const preview = card.querySelector(".card-config-preview");
+  if (preview) preview.textContent = json;
 }
 
 /** "600 ms" / "24 px" — the slider value readout (mirrors
@@ -675,12 +680,41 @@ export function wireGallery(root: ParentNode = document): void {
   }
 
   // Clicking a tile replays just that tile — every part of it except
-  // its code (selecting text must not replay) and its Copy button.
+  // its code (selecting text must not replay) and its action buttons.
   for (const card of cards) {
     card.addEventListener("click", (event) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest?.(".card-config, .card-actions")) return;
+      if (
+        target?.closest?.(
+          ".card-config, .card-config-preview, .card-actions",
+        )
+      ) {
+        return;
+      }
       runTile(card, shared, running);
+    });
+  }
+
+  // Collapsed code (#99): each tile's Show/Hide code toggle flips only
+  // its own tile between the one-line preview and the full <pre>.
+  // Independent per tile, no persistence — a fresh load renders every
+  // tile collapsed (scripts/gallery.mjs). Copy is untouched: it reads
+  // the <pre> text whether hidden or shown.
+  for (const card of cards) {
+    const toggle = card.querySelector<HTMLButtonElement>(
+      "[data-code-toggle]",
+    );
+    const code = card.querySelector<HTMLElement>(".card-config");
+    const preview = card.querySelector<HTMLElement>(
+      ".card-config-preview",
+    );
+    if (!toggle || !code || !preview) continue;
+    toggle.addEventListener("click", () => {
+      const expand = code.hidden;
+      code.hidden = !expand;
+      preview.hidden = expand;
+      toggle.setAttribute("aria-expanded", String(expand));
+      toggle.textContent = expand ? "Hide code" : "Show code";
     });
   }
 

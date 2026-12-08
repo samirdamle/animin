@@ -207,6 +207,11 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-card .assemble-sample { display: flex; gap: 8px; }
 .gallery-card .assemble-sample span { width: 32px; height: 32px; background: var(--dm-accent); border-radius: 6px; }
 .gallery-card .card-config { font-size: 0.75rem; white-space: pre-wrap; word-break: break-word; margin: 0; }
+/* Collapsed code (#99): one line of the compact JSON, ellipsis-truncated;
+   the full <pre> stays hidden until the tile's Show code toggle opens it.
+   Same size as the <pre> so expanding does not change the type, only the
+   number of lines. min-width: 0 lets the flex column shrink it. */
+.gallery-card .card-config-preview { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; min-width: 0; }
 .gallery-card .card-actions { display: flex; gap: calc(var(--dm-space) * 1); flex-wrap: wrap; margin-top: auto; }
 .gallery-card .card-actions button { padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.5); font-size: 0.875rem; }
 

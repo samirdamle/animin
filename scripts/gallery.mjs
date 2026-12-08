@@ -20,7 +20,10 @@
 //   - the shown config: `{ preset, ...defaults }` minus `iterations`
 //     (Loop owns repetition, #91) from the record — exactly what a
 //     Loop-off run plays, so the card never lies about its config;
-//   - a Copy button for that config.
+//   - the config collapsed by default (#99): a one-line preview (the
+//     compact JSON, ellipsis-truncated by CSS) with the full `<pre>`
+//     hidden behind a per-tile Show/Hide code toggle;
+//   - a Copy button for that config, visible in both states.
 // No controls live on the cards (#91): every control is in the single
 // panel rendered once by `renderPanel()` — sliders, easing / mode /
 // direction push buttons, Loop, Play. A Direction group still exists
@@ -416,8 +419,10 @@ export function renderCard(record) {
     `<h3>${escapeHtml(title)}</h3>` +
     `<p class="family">${escapeHtml(titleCase(record.family))}</p>` +
     `<p class="description">${escapeHtml(record.description)}</p>` +
-    `<pre class="card-config" id="${configId}">${escapeHtml(JSON.stringify(config))}</pre>` +
+    `<p class="card-config-preview" aria-hidden="true">${escapeHtml(JSON.stringify(config))}</p>` +
+    `<pre class="card-config" id="${configId}" hidden>${escapeHtml(JSON.stringify(config))}</pre>` +
     `<p class="card-actions">` +
+    `<button type="button" data-code-toggle aria-expanded="false" aria-controls="${configId}">Show code</button>` +
     `<button type="button" data-copy-from="#${configId}">Copy</button>` +
     `</p>` +
     `</article>`
