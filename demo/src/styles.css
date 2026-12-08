@@ -466,6 +466,7 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
   max-width: 420px;
 }
 .preview-headline { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 1.5rem; }
+#pg-sequence span { display: block; }
 
 /* --- Explainer player (Act 5, demo spec §3.5, §6.3) --------------------- */
 .player-controls { display: flex; gap: calc(var(--dm-space) * 1); }

@@ -320,11 +320,16 @@ animin(el, { preset: "fade-up" });</code></pre>
           </p>
           <p id="pg-error" class="pg-error" role="alert" hidden></p>
           <p id="pg-custom-note" hidden>Custom effects — the attribute form uses <code>data-animin="custom"</code> with JSON-encoded effects. The JS API is the recommended path for custom effects (library §10.2).</p>
+          <p>Or declare a whole sequence in one attribute (library §10.4) — <code>+</code> parallel, <code>|</code> series, parentheses group. The card on the right runs this string when it scrolls into view: <code>data-animin="(fade-up dist:24 dur:600ms eas:s ent + wipe-in dir:u dur:600ms) | zoom-in dur:400ms del:200ms out | fade-up dur:400ms ent"</code></p>
         </div>
         <div class="playground-preview">
           <div class="preview-card" id="pg-preview">
             <p class="preview-headline">Preview headline</p>
             <p>This is what your config does.</p>
+          </div>
+          <div class="preview-card" id="pg-sequence" data-animin="(fade-up dist:24 dur:600ms eas:s ent + wipe-in dir:u dur:600ms) | zoom-in dur:400ms del:200ms out | fade-up dur:400ms ent" data-animin-trigger="in-view" data-animin-once="true">
+            <span class="preview-headline">Sequence string</span>
+            <span>One attribute, a whole sequence.</span>
           </div>
         </div>
       </div>

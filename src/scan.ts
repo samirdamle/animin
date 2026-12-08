@@ -25,23 +25,29 @@
 // that fails validation is a `console.warn` naming the element and
 // attribute, and the element is left unwired (a later re-scan can wire
 // it once the markup is fixed). Wired elements are marked with
-// `data-animin-wired`, so re-scanning is safe.
+// `data-animin-wired`, so re-scanning is safe. A `data-animin` value
+// carrying operators/options is a sequence string (§10.4): it parses
+// whole-or-nothing into a `SequenceConfig` and plays through the same
+// Timeline the JS API builds.
 
-import { AniminError } from "./errors";
+import { AniminError, editDistance } from "./errors";
+import { BUILTIN_EASING_NAMES, isRegisteredEasing } from "./easings";
 import {
   canonicalJson,
   compile,
   type CompiledAnimation,
 } from "./compile";
-import { PRESET_NAMES } from "./preset-meta";
-import { animin } from "./playback";
+import { PRESET_META, PRESET_NAMES } from "./preset-meta";
+import { animin, sequence } from "./playback";
 import { resolvePreset } from "./registry";
 import { wireTrigger } from "./triggers";
 import type {
   AnimationConfig,
   KeyframeEntry,
   PrimitiveConfig,
+  SequenceConfig,
   StaggerConfig,
+  Step,
   TriggerConfig,
 } from "./types";
 import { parseTime, validate } from "./validate";
@@ -167,6 +173,292 @@ export function parseAttributes(el: Element): AttributeParse {
   if (triggerSeen) config.trigger = trigger as unknown as TriggerConfig;
   const check = validate(config);
   return { config, stagger, errors: [...errors, ...check.errors] };
+}
+
+// --- Sequence string (§10.4) ----------------------------------------------
+
+/** Easing short codes (§10.4); full built-in/registered names also work. */
+const EASING_CODES: Record<string, string> = {
+  l: "linear",
+  e: "ease",
+  ei: "ease-in",
+  eo: "ease-out",
+  eio: "ease-in-out",
+  s: "smooth",
+  o: "overshoot",
+};
+
+/** `dir:` values → the preset direction edge (§8, §10.4). */
+const DIR_VALUES: Record<string, string> = {
+  u: "top",
+  up: "top",
+  d: "bottom",
+  down: "bottom",
+  l: "left",
+  left: "left",
+  r: "right",
+  right: "right",
+};
+
+/**
+ * A suggestion only for an exact-prefix or edit-distance-1 near miss
+ * with exactly one candidate (§10.4) — never a guess beyond that.
+ */
+function suggestion(word: string, candidates: readonly string[]): string | null {
+  const hits = candidates.filter(
+    (c) =>
+      c.startsWith(word) || word.startsWith(c) || editDistance(word, c) === 1,
+  );
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** What `parseSequenceString` returns. Exported for tests (§10.4). */
+export interface SequenceStringParse {
+  config?: SequenceConfig;
+  error?: string;
+}
+
+/**
+ * Parse a `data-animin` sequence string (§10.4) into the same
+ * `SequenceConfig` the JS API builds — one compiler, one Timeline.
+ * Hand-written recursive descent over the grammar
+ * `sequence := group ("|" group)*`, `group := term ("+" term)*`,
+ * `term := animation | "(" sequence ")"`. Pure: never warns, never
+ * throws; a parse error rides in the result for `scan()` to report,
+ * and the whole string fails — never half a sequence.
+ */
+export function parseSequenceString(value: string): SequenceStringParse {
+  let pos = 0;
+  const fail = (msg: string): never => {
+    throw new Error(msg);
+  };
+  const skipWs = (): void => {
+    while (pos < value.length && /\s/.test(value[pos])) pos++;
+  };
+  const peek = (): string => {
+    skipWs();
+    return value[pos] ?? "";
+  };
+  /** One whitespace/operator-delimited token, or "" at an operator/end. */
+  const token = (): string => {
+    skipWs();
+    const start = pos;
+    while (pos < value.length && !/[\s+|()]/.test(value[pos])) pos++;
+    return value.slice(start, pos);
+  };
+
+  function parseAnimation(): AnimationConfig {
+    const name = token();
+    if (name === "") {
+      fail(`empty group near "${peek() || "end of string"}" — add a preset name`);
+    }
+    if (!PRESET_NAMES.includes(name)) {
+      const hint = suggestion(name, PRESET_NAMES);
+      fail(
+        `unknown preset "${name}"${hint ? ` — did you mean "${hint}"?` : ""}`,
+      );
+    }
+    const cfg: AnimationConfig = { preset: name };
+    const seen = new Set<string>();
+    for (;;) {
+      const c = peek();
+      if (c === "" || c === "+" || c === "|" || c === ")") break;
+      const tok = token();
+      if (tok === "") fail(`unexpected "${c}" after "${name}"`);
+      const colon = tok.indexOf(":");
+      if (colon === -1) {
+        if (tok !== "ent" && tok !== "out") {
+          fail(`unknown flag "${tok}" — use "ent" or "out"`);
+        }
+        if (seen.has("mode")) fail(`duplicate flag "${tok}" on "${name}"`);
+        seen.add("mode");
+        cfg.mode = tok === "ent" ? "in" : "out";
+        continue;
+      }
+      const key = tok.slice(0, colon);
+      const raw = tok.slice(colon + 1);
+      if (!["dur", "del", "eas", "dir", "dist"].includes(key)) {
+        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist"]);
+        fail(
+          `unknown option "${tok}"${hint ? ` — did you mean "${hint}:"?` : ""}`,
+        );
+      }
+      if (seen.has(key)) fail(`duplicate option "${tok}" on "${name}"`);
+      seen.add(key);
+      if (key === "dur" || key === "del") {
+        const m = /^(\d+(?:\.\d+)?)(ms|s)?$/.exec(raw);
+        if (!m) fail(`bad time "${tok}" — use e.g. "dur:2s" or "dur:500ms"`);
+        const ms =
+          (m as RegExpExecArray)[2] === "s"
+            ? Number((m as RegExpExecArray)[1]) * 1000
+            : Number((m as RegExpExecArray)[1]);
+        if (ms > 60000) fail(`time "${tok}" is over the 60000ms maximum`);
+        if (key === "dur") cfg.duration = ms;
+        else cfg.delay = ms;
+      } else if (key === "eas") {
+        const easing =
+          EASING_CODES[raw] ??
+          ((BUILTIN_EASING_NAMES as readonly string[]).includes(raw) ||
+          isRegisteredEasing(raw)
+            ? raw
+            : undefined);
+        if (easing === undefined) {
+          const hint = suggestion(raw, [
+            ...Object.keys(EASING_CODES),
+            ...BUILTIN_EASING_NAMES,
+          ]);
+          fail(
+            `unknown easing "${tok}"${hint ? ` — did you mean "eas:${hint}"?` : ""}`,
+          );
+        }
+        cfg.easing = easing;
+      } else if (key === "dir") {
+        const edge = DIR_VALUES[raw];
+        if (edge === undefined) {
+          fail(`unknown direction "${tok}" — use dir:u/d/l/r`);
+        }
+        const kind = PRESET_META[name][2].direction;
+        if (kind === undefined || (kind === "e2" && edge !== "left" && edge !== "right")) {
+          fail(`"${tok}" does not apply to preset "${name}"`);
+        }
+        cfg.direction = edge as AnimationConfig["direction"];
+      } else {
+        const m = /^(-?\d+(?:\.\d+)?)(px)?$/.exec(raw);
+        if (!m) fail(`bad distance "${tok}" — use e.g. "dist:24" or "dist:48px"`);
+        if (PRESET_META[name][2].distance === undefined) {
+          fail(`"${tok}" does not apply to preset "${name}"`);
+        }
+        cfg.distance = Number((m as RegExpExecArray)[1]);
+      }
+    }
+    return cfg;
+  }
+
+  function parseTerm(): AnimationConfig | SequenceConfig {
+    if (peek() === "(") {
+      pos++;
+      const inner = parseSequence();
+      if (peek() !== ")") fail(`unbalanced "(" — add the closing ")"`);
+      pos++;
+      // A parenthesised single group is that group, not a serial
+      // wrapper around it — the compiled Timeline is the same either
+      // way, and the config stays the simplest equivalent spelling.
+      return inner.steps.length === 1 ? inner.steps[0].config : inner;
+    }
+    return parseAnimation();
+  }
+
+  function parseGroup(): Step {
+    const terms: Array<AnimationConfig | SequenceConfig> = [parseTerm()];
+    while (peek() === "+") {
+      pos++;
+      terms.push(parseTerm());
+    }
+    return terms.length === 1
+      ? { config: terms[0] }
+      : {
+          config: {
+            steps: terms.map((config) => ({ config })),
+            mode: "parallel",
+          },
+        };
+  }
+
+  function parseSequence(): SequenceConfig {
+    const steps: Step[] = [parseGroup()];
+    while (peek() === "|") {
+      pos++;
+      steps.push(parseGroup());
+    }
+    return { steps, mode: "serial" };
+  }
+
+  try {
+    if (peek() === "") fail(`empty sequence string — add a preset name`);
+    const config = parseSequence();
+    const rest = peek();
+    if (rest !== "") fail(`unexpected "${rest}" — check the parentheses`);
+    const check = validate(config);
+    if (!check.valid) return { error: check.errors[0].message };
+    return { config };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * True when a `data-animin` value is a sequence string (§10.4), not a
+ * plain preset name: it carries an operator, a parenthesis, a
+ * `key:value` option, or whitespace-separated tokens (flags).
+ */
+function isSequenceString(value: string): boolean {
+  return /[+|():]/.test(value) || /\s/.test(value.trim());
+}
+
+/**
+ * Wire one sequence-string element (§10.4): parse whole-or-nothing,
+ * keep the trigger params, ignore animation fields (warn once), and
+ * play the compiled Timeline through `sequence()` — the same
+ * machinery the JS API builds. Failures warn and leave it unwired.
+ */
+function wireSequence(el: Element, value: string): void {
+  const parsed = parseSequenceString(value);
+  if (parsed.error !== undefined || parsed.config === undefined) {
+    console.warn(`Animin: skipping ${describe(el)} — ${parsed.error}`);
+    return;
+  }
+  const trigger: Record<string, unknown> = {};
+  let triggerSeen = false;
+  const ignored: string[] = [];
+  for (const attr of Array.from(el.attributes)) {
+    const name = attr.name;
+    if (name === "data-animin" || name === WIRED) continue;
+    if (!name.startsWith("data-animin-")) continue;
+    const suffix = name.slice("data-animin-".length);
+    if (suffix === "trigger") {
+      trigger.type = attr.value;
+      triggerSeen = true;
+      continue;
+    }
+    const camel = kebab(suffix);
+    if (TRIGGER_PARAMS.has(camel)) {
+      trigger[camel] = parseValue(attr.value);
+      triggerSeen = true;
+      continue;
+    }
+    ignored.push(name);
+  }
+  const config = parsed.config;
+  if (triggerSeen) {
+    const check = validate({ ...config, trigger });
+    if (!check.valid) {
+      for (const e of check.errors) {
+        console.warn(
+          `Animin: skipping ${describe(el)} — ${attrName(e.field)}: ${e.message}`,
+        );
+      }
+      return;
+    }
+  }
+  if (ignored.length > 0) {
+    console.warn(
+      `Animin: ${describe(el)} — ignoring ${ignored.join(", ")}: the string is the whole declaration`,
+    );
+  }
+  try {
+    sequence(config.steps, {
+      mode: config.mode,
+      target: el,
+      trigger: triggerSeen
+        ? (trigger as unknown as TriggerConfig)
+        : { type: "load" },
+    });
+    el.setAttribute(WIRED, "");
+  } catch (err) {
+    console.warn(
+      `Animin: skipping ${describe(el)} — ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
 }
 
 // --- Generated stylesheet (§4.3) -----------------------------------------
@@ -499,6 +791,11 @@ export function scan(root?: Element | Document): void {
   const items: Item[] = [];
   for (const el of found) {
     if (el.hasAttribute(WIRED)) continue;
+    const value = el.getAttribute("data-animin") ?? "";
+    if (isSequenceString(value)) {
+      wireSequence(el, value);
+      continue;
+    }
     const parsed = parseAttributes(el);
     if (parsed.errors.length > 0) {
       for (const e of parsed.errors) {
