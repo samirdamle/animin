@@ -240,6 +240,31 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-panel .control-buttons { flex-wrap: wrap; row-gap: calc(var(--dm-space) * 0.5); }
 .gallery-panel .control-buttons button { min-height: 44px; padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.25); font-size: 0.875rem; }
 .gallery-panel .control-buttons button:disabled { opacity: 0.4; }
+/* Segmented button groups (#98, demo spec §6.1): Direction and Mode
+ * are single rows, Easing a two-row block, each full-width under its
+ * label so the full easing names fit the ~320 px panel. Buttons stick
+ * together — shared borders via a -1px overlap, no gaps — with the
+ * 10px radius only on the outer ends (single rows) or the block's
+ * four outer corners (Easing); every interior corner is square. The
+ * pressed/hover/focus button stacks above its neighbours so its full
+ * border shows. Loop and Play stay standalone. */
+.gallery-panel .segmented-group { flex-direction: column; align-items: stretch; }
+.gallery-panel .segmented-group > .control-label { flex: 0 0 auto; }
+.gallery-panel .segmented { display: flex; min-width: 0; }
+.gallery-panel .segmented button { flex: 1 1 0; min-width: 0; border-radius: 0; padding-inline: calc(var(--dm-space) * 0.5); white-space: nowrap; position: relative; }
+.gallery-panel .segmented button + button { margin-left: -1px; }
+.gallery-panel .segmented button:hover,
+.gallery-panel .segmented button:focus-visible,
+.gallery-panel .segmented button[aria-pressed="true"] { z-index: 1; }
+.gallery-panel .segmented > button:first-child { border-top-left-radius: var(--dm-radius-segmented); border-bottom-left-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented > button:last-child { border-top-right-radius: var(--dm-radius-segmented); border-bottom-right-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing { flex-direction: column; }
+.gallery-panel .segmented-row { display: flex; min-width: 0; }
+.gallery-panel .segmented-row + .segmented-row { margin-top: -1px; }
+.gallery-panel .segmented-easing .segmented-row:first-child button:first-child { border-top-left-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing .segmented-row:first-child button:last-child { border-top-right-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing .segmented-row:last-child button:first-child { border-bottom-left-radius: var(--dm-radius-segmented); }
+.gallery-panel .segmented-easing .segmented-row:last-child button:last-child { border-bottom-right-radius: var(--dm-radius-segmented); }
 .gallery-panel .panel-play { flex: 1 1 auto; min-height: 44px; }
 /* A tile is clickable — clicking it replays just that tile (§6.1, #91)
  * — so it reads as one, with the code inside still selectable text. */
