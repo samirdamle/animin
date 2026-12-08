@@ -20,7 +20,7 @@ import {
   type SequenceConfig,
 } from "@samirdamle/animin";
 import "@samirdamle/animin/presets";
-import { parseAttributes } from "../src/scan";
+import { parseAttributes, parseSequenceString } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
 import {
   DIRECTIONS,
@@ -1274,6 +1274,22 @@ describe("playground", () => {
     expect(error.textContent).toMatch(/Use duration: /);
     const parsed = parseEditor(editor.value);
     expect("error" in parsed).toBe(true);
+  });
+
+  it("the sequence-string card is declared in one attribute and parses (§10.4)", () => {
+    const html = readFileSync(
+      join(process.cwd(), "demo", "index.html"),
+      "utf8",
+    );
+    const match = html.match(
+      /id="pg-sequence" data-animin="([^"]+)" data-animin-trigger="in-view"/,
+    );
+    expect(match).not.toBeNull();
+    const parsed = parseSequenceString(match![1]);
+    expect(parsed.error).toBeUndefined();
+    expect(validate(parsed.config!)).toEqual({ valid: true, errors: [] });
+    // The shown string beside the card is the string that runs.
+    expect(html).toContain(`data-animin="${match![1]}"`);
   });
 
   it("Reset cancels the running animation", () => {
