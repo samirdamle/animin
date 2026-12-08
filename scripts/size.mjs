@@ -1,7 +1,7 @@
 // Size harness (spec §13).
 //
 // Rules, locked by the spec — do not quietly change them here:
-// - Budget: core <= 15,360 bytes gzipped. "Core" is dist/animin.min.js,
+// - Budget: core <= 19,456 bytes (19 kB, extended by Samir 2026-12-08 for 3D perspective) gzipped. "Core" is dist/animin.min.js,
 //   measured with the spec's exact command: `gzip -9 -c dist/animin.min.js`.
 // - Run via `pnpm size`, which rebuilds first (build:core), so the number
 //   is always fresh. Exits non-zero over budget — this is the CI gate.
@@ -16,7 +16,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
-const BUDGET_BYTES = 15360;
+const BUDGET_BYTES = 19456;
 const BUNDLE = "dist/animin.min.js";
 const META = "dist/meta.json";
 

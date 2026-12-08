@@ -42,6 +42,10 @@ const CONSTRAINTS = {
   "PrimitiveConfig.keyframes": { minItems: 2 },
   "SequenceConfig.steps": { minItems: 1 },
   "TriggerConfig.threshold": { minimum: 0, maximum: 1 },
+  "TiltValue.x": { minimum: -180, maximum: 180 },
+  "TiltValue.y": { minimum: -180, maximum: 180 },
+  "TiltValue.perspective": { exclusiveMinimum: 0 },
+  "TiltValue.depth": { minimum: -2000, maximum: 2000 },
 };
 
 // Rule E preset parameters (spec §3.1) as schema properties.

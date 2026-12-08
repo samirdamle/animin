@@ -1,4 +1,4 @@
-// Animin — the seven primitives (spec §4.1).
+// Animin — the eight primitives (spec §4.1; tilt = 3D perspective, #108).
 //
 // One table, both paths. Each primitive's CSS property name, WAAPI
 // property name, `--an-*` variable(s), identity default (Rule F),
@@ -13,6 +13,7 @@ import type {
   PrimitiveName,
   PrimitiveValue,
   ScaleValue,
+  TiltValue,
   TranslateValue,
 } from "./types";
 
@@ -35,7 +36,7 @@ export interface PrimitiveDef {
   vars: readonly string[];
   /** Identity value (spec §4.1 Rule F). */
   identity: PrimitiveValue;
-  /** Position in the locked transform order (translate 0, rotate 1, scale 2). Absent when the primitive owns its own property. */
+  /** Position in the locked transform order (tilt 0, translate 1, rotate 2, scale 3). Absent when the primitive owns its own property. */
   transformOrder?: number;
   /** Render a value to the property's CSS text. */
   render: (value: PrimitiveValue) => string | number;
@@ -43,6 +44,10 @@ export interface PrimitiveDef {
   varValues: (value: PrimitiveValue) => Array<string | number>;
   /** Rewrite a literal fragment so the from-value reads from its variable(s), with the literal as fallback. */
   varRef: (literal: string) => string;
+  /** Tilt only: rewrite the to-stop fragment to read the `--an-to-*` variables. */
+  varRefTo?: (literal: string) => string;
+  /** Tilt only: variable values from both stops, parallel to `vars`. */
+  allVarValues?: (from: PrimitiveValue, to: PrimitiveValue) => Array<string | number>;
 }
 
 /** Wrap a whole literal in one variable reference: `var(--an-x, <lit>)`. */
@@ -64,7 +69,7 @@ export const PRIMITIVES: Record<PrimitiveName, PrimitiveDef> = {
     waapi: "transform",
     vars: ["--an-x", "--an-y"],
     identity: { x: 0, y: 0 },
-    transformOrder: 0,
+    transformOrder: 1,
     render: (v) => {
       const t = v as TranslateValue;
       return `translate(${len(t.x, 0)}, ${len(t.y, 0)})`;
@@ -74,18 +79,24 @@ export const PRIMITIVES: Record<PrimitiveName, PrimitiveDef> = {
       return [len(t.x, 0), len(t.y, 0)];
     },
     varRef: (s) =>
-      s.replace(
-        /translate\(([^,]+), ([^)]+)\)/,
-        (_, x: string, y: string) =>
-          `translate(var(--an-x, ${x}), var(--an-y, ${y}))`,
-      ),
+      s
+        .replace(
+          /translate3d\(([^,]+), ([^,]+), (.+)\) rotateX/,
+          (_, x: string, y: string, z: string) =>
+            `translate3d(var(--an-x, ${x}), var(--an-y, ${y}), ${z}) rotateX`,
+        )
+        .replace(
+          /translate\(([^,]+), ([^)]+)\)/,
+          (_, x: string, y: string) =>
+            `translate(var(--an-x, ${x}), var(--an-y, ${y}))`,
+        ),
   },
   scale: {
     css: "transform",
     waapi: "transform",
     vars: ["--an-scale"],
     identity: 1,
-    transformOrder: 2,
+    transformOrder: 3,
     render: (v) =>
       typeof v === "number"
         ? `scale(${fmt(v)})`
@@ -105,7 +116,7 @@ export const PRIMITIVES: Record<PrimitiveName, PrimitiveDef> = {
     waapi: "transform",
     vars: ["--an-rotate"],
     identity: 0,
-    transformOrder: 1,
+    transformOrder: 2,
     render: (v) =>
       typeof v === "number" ? `rotate(${fmt(v)}deg)` : `rotate(${v})`,
     varValues: (v) =>
@@ -153,14 +164,79 @@ export const PRIMITIVES: Record<PrimitiveName, PrimitiveDef> = {
     varValues: (v) => [String(v)],
     varRef: wholeVar("--an-dash"),
   },
+  tilt: {
+    css: "transform",
+    waapi: "transform",
+    vars: [
+      "--an-from-tilt-x", "--an-to-tilt-x",
+      "--an-from-tilt-y", "--an-to-tilt-y",
+      "--an-perspective",
+      "--an-from-depth", "--an-to-depth",
+    ],
+    identity: { x: 0, y: 0, depth: 0 },
+    transformOrder: 0,
+    render: (v) => renderTiltTransform(v as TiltValue),
+    varValues: (v) => tiltVarValues(v as TiltValue, v as TiltValue),
+    allVarValues: (from, to) =>
+      tiltVarValues(from as TiltValue, to as TiltValue),
+    varRef: (s) => tiltVarRef(s, "from"),
+    varRefTo: (s) => tiltVarRef(s, "to"),
+  },
 };
 
-/** Transform primitives in the locked order (spec §4.1): translate, rotate, scale. */
+/** Transform primitives in the locked order (spec §4.1): tilt, translate, rotate, scale. */
 export const TRANSFORM_DEFS = [
+  PRIMITIVES.tilt,
   PRIMITIVES.translate,
   PRIMITIVES.rotate,
   PRIMITIVES.scale,
 ] as const;
+
+/** Tilt variable values, parallel to `PRIMITIVES.tilt.vars` (#108). */
+function tiltVarValues(from: TiltValue, to: TiltValue): string[] {
+  return [
+    `${fmt(from.x ?? 0)}deg`, `${fmt(to.x ?? 0)}deg`,
+    `${fmt(from.y ?? 0)}deg`, `${fmt(to.y ?? 0)}deg`,
+    `${fmt(from.perspective ?? to.perspective ?? 1000)}px`,
+    `${fmt(from.depth ?? 0)}px`, `${fmt(to.depth ?? 0)}px`,
+  ];
+}
+
+/** Rewrite a tilt transform fragment to read its from/to variables. */
+function tiltVarRef(s: string, side: "from" | "to"): string {
+  return s
+    .replace(/perspective\(([^)]+)\)/, (_, p: string) =>
+      `perspective(var(--an-perspective, ${p}))`)
+    .replace(/, ([^,()]+)\) rotateX/, (_, d: string) =>
+      `, var(--an-${side}-depth, ${d})) rotateX`)
+    .replace(/rotateX\(([^)]+)\)/, (_, a: string) =>
+      `rotateX(var(--an-${side}-tilt-x, ${a}))`)
+    .replace(/rotateY\(([^)]+)\)/, (_, a: string) =>
+      `rotateY(var(--an-${side}-tilt-y, ${a}))`);
+}
+
+/**
+ * The locked 3D transform (spec §4.1, #108):
+ * `perspective() translate3d() rotateX() rotateY() [rotate()] [scale()]`.
+ * Translate/rotate/scale fragments are included only when those
+ * primitives are present, mirroring the 2D merge.
+ */
+export function renderTiltTransform(
+  tilt: TiltValue,
+  translate?: TranslateValue,
+  rotate?: PrimitiveValue,
+  scale?: PrimitiveValue,
+): string {
+  const parts = [
+    `perspective(${fmt(tilt.perspective ?? 1000)}px)`,
+    `translate3d(${len(translate?.x, 0)}, ${len(translate?.y, 0)}, ${fmt(tilt.depth ?? 0)}px)`,
+    `rotateX(${fmt(tilt.x ?? 0)}deg)`,
+    `rotateY(${fmt(tilt.y ?? 0)}deg)`,
+  ];
+  if (rotate !== undefined) parts.push(PRIMITIVES.rotate.render(rotate) as string);
+  if (scale !== undefined) parts.push(PRIMITIVES.scale.render(scale) as string);
+  return parts.join(" ");
+}
 
 /** The primitive for a WAAPI property name (or `undefined`). */
 export function primitiveByWaapi(waapi: string): PrimitiveDef | undefined {

@@ -595,7 +595,15 @@ function hasLengthDash(effects: PrimitiveConfig[] | undefined): boolean {
  * (`event`), or a handle (`manual`). A custom preset resolving to a
  * length dashoffset is caught after compiling, in `wire()`.
  */
-function needsWaapi(config: AnimationConfig): boolean {
+function needsWaapi(config: AnimationConfig, el?: Element): boolean {
+  // SVG tilt degrades in playback (#108), so it cannot take the CSS path.
+  if (
+    el?.namespaceURI === "http://www.w3.org/2000/svg" &&
+    Array.isArray(config.effects) &&
+    config.effects.some((p) => p.name === "tilt")
+  ) {
+    return true;
+  }
   const hasEffects =
     Array.isArray(config.effects) && config.effects.length > 0;
   if (config.preset === "assemble" && !hasEffects) return true;
@@ -636,8 +644,16 @@ function wireCss(
     if (svg && hasTransform) {
       style.setProperty("transform-box", "fill-box");
       style.setProperty("transform-origin", compiled.origin ?? "center");
-    } else if (compiled.origin !== undefined) {
-      style.setProperty("transform-origin", compiled.origin);
+    } else if (
+      compiled.origin !== undefined ||
+      compiled.keyframes.some(
+        (kf) =>
+          typeof kf.transform === "string" &&
+          kf.transform.includes("perspective("),
+      )
+    ) {
+      // Tilt centre origin (#108), same rule as playback.
+      style.setProperty("transform-origin", compiled.origin ?? "center");
     }
   };
   const restoreOrigin = (): void => {
@@ -702,7 +718,7 @@ function wire(item: Item, staggerMs: number): void {
     const delay = baseDelay + staggerMs;
     const cfg =
       staggerMs === 0 ? config : { ...config, delay };
-    if (needsWaapi(config)) {
+    if (needsWaapi(config, el)) {
       animin(el, cfg);
     } else {
       const compiled = compile(config, resolvePreset);
@@ -711,7 +727,14 @@ function wire(item: Item, staggerMs: number): void {
       const dashLength = compiled.keyframes.some((kf) =>
         Object.values(kf).some((v) => v === "length"),
       );
-      if (dashLength) animin(el, cfg);
+      const svgTilt =
+        el.namespaceURI === "http://www.w3.org/2000/svg" &&
+        compiled.keyframes.some(
+          (kf) =>
+            typeof kf.transform === "string" &&
+            kf.transform.includes("perspective("),
+        );
+      if (dashLength || svgTilt) animin(el, cfg);
       else
         wireCss(
           el,

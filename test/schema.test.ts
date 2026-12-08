@@ -42,6 +42,7 @@ describe("schema invariants", () => {
       "SequenceConfig",
       "StaggerConfig",
       "Step",
+      "TiltValue",
       "TranslateValue",
       "TriggerConfig",
     ]);
@@ -76,6 +77,11 @@ describe("schema invariants", () => {
     expect(schema.$defs.TriggerConfig.properties.threshold).toEqual(
       expect.objectContaining({ minimum: 0, maximum: 1 }),
     );
+    const tilt = schema.$defs.TiltValue.properties;
+    expect(tilt.x).toEqual(expect.objectContaining({ minimum: -180, maximum: 180 }));
+    expect(tilt.y).toEqual(expect.objectContaining({ minimum: -180, maximum: 180 }));
+    expect(tilt.perspective).toEqual(expect.objectContaining({ exclusiveMinimum: 0 }));
+    expect(tilt.depth).toEqual(expect.objectContaining({ minimum: -2000, maximum: 2000 }));
   });
 
   it("exposes the Rule E preset parameters", () => {

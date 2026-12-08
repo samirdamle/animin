@@ -3,7 +3,7 @@
 // Produces:
 //   dist/animin.min.js — src/index.ts bundled + minified, ESM, fully
 //     self-contained. This is the artifact the size harness measures
-//     (spec §13: gzip -9, budget 15,360 bytes). It carries the preset
+//     (spec §13: gzip -9, budget 19,456 bytes). It carries the preset
 //     *registry* but NOT the catalogue data (§13) — the data lives in
 //     the presets entry below, so it never appears in the metafile.
 //   dist/meta.json — the esbuild metafile from the minified build,
