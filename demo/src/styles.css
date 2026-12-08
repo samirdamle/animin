@@ -242,6 +242,18 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-panel .control-row > .control-label { flex: 0 0 92px; font-size: 0.875rem; color: var(--dm-ink-muted); }
 .gallery-panel .control-row input[type="range"] { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--dm-accent); }
 .gallery-panel .control-row output { flex: 0 0 60px; font-size: 0.875rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Six-stop tick labels (#97), aligned under the slider track. Slider
+ * rows use narrower label/readout columns than the button rows so the
+ * track is wide enough for six labels (four-digit stops included)
+ * without overlap at the 320 px panel width; the tick margins mirror
+ * those columns plus the row gap, so the first/last labels sit at the
+ * track's ends. */
+.gallery-panel .control-slider { display: flex; flex-direction: column; min-width: 0; }
+.gallery-panel .control-slider .control-row { gap: calc(var(--dm-space) * 0.75); }
+.gallery-panel .control-slider .control-row > label { flex-basis: 64px; }
+.gallery-panel .control-slider .control-row output { flex-basis: 54px; }
+.gallery-panel .control-ticks { display: flex; justify-content: space-between; gap: calc(var(--dm-space) * 0.25); min-width: 0; margin-left: calc(64px + var(--dm-space) * 0.75); margin-right: calc(54px + var(--dm-space) * 0.75); font-size: 0.625rem; line-height: 1.2; color: var(--dm-ink-muted); font-variant-numeric: tabular-nums; }
+.gallery-panel .control-ticks span { min-width: 0; }
 .gallery-panel .control-buttons { flex-wrap: wrap; row-gap: calc(var(--dm-space) * 0.5); }
 .gallery-panel .control-buttons button { min-height: 44px; padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.25); font-size: 0.875rem; }
 .gallery-panel .control-buttons button:disabled { opacity: 0.4; }

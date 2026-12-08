@@ -20,8 +20,9 @@
 // code; Direction also swaps the Directional fade tile's preset /
 // sets the Wipe edge). At rest the shared state is empty: no
 // push-button group shows a pressed button, and the sliders sit at
-// their #60 starting values (the values a move writes, not values
-// already applied to the tiles).
+// their resting stops (#97: duration 500 ms, distance 25 px, gap
+// 80 ms, delay 0 — the values a move writes, not values already
+// applied to the tiles).
 //
 // Loop owns repetition (#91): in the gallery, no preset repeats on its
 // own. The tile code never carries `iterations` (scripts/gallery.mjs
@@ -117,7 +118,7 @@ export function writeShownConfig(
   if (preview) preview.textContent = json;
 }
 
-/** "600 ms" / "24 px" — the slider value readout (mirrors
+/** "500 ms" / "25 px" — the slider stop readout (mirrors
  *  scripts/gallery.mjs `formatControlValue`; the two must agree, and
  *  the render-time value is the test's cross-check). */
 export function formatControlValue(key: string, value: number): string {
@@ -151,8 +152,8 @@ type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
  *  absent here is at rest — the tile shows its own default. The state
  *  holds VALUES, not per-tile defaults: once a value is set, every tile
  *  it applies to shows that value — duration is no longer clamped per
- *  tile (#94: the shared 100–8000 ms slider range applies to every
- *  tile) — and there is no per-tile "back to my default" — reload
+ *  tile (#94: the shared duration stop applies to every tile) —
+ *  and there is no per-tile "back to my default" — reload
  *  restores the at-rest gallery. The only key-removing cases are the
  *  existing ones — delay 0 and mode-at-natural — now applied to all
  *  tiles. Created fresh per `wireGallery` call, so a re-render starts
@@ -177,8 +178,8 @@ type GallerySharedState = {
  *  whether the distance / gap keys apply, `data-natural` says whether
  *  `mode` has an effect, and `data-direction-kind` + `data-direction-map`
  *  (JSON) say how a Direction value lands on the tile. Duration is not
- *  clamped per tile (#94): the shared 100–8000 ms slider range
- *  applies to every tile, so the code always shows the shared value. */
+ *  clamped per tile (#94): the shared duration stop applies to every
+ *  tile, so the code always shows the shared value. */
 function applySharedKey(
   card: Element,
   shared: GallerySharedState,
@@ -198,13 +199,10 @@ function applySharedKey(
     const data = (card as HTMLElement).dataset;
     if (key === "distance" && data.usesDistance !== "true") return;
     if (key === "gap" && data.hasGap !== "true") return;
-    // Duration is not clamped per tile (#94): the shared slider's
-    // 100–8000 ms range applies to every tile. The 100 ms floor is
-    // the slider's own minimum, kept as a guard.
-    let applied = value;
-    if (key === "duration") applied = Math.max(value, 100);
-    if (key === "delay" && applied === 0) delete shown.delay;
-    else shown[key] = applied;
+    // Duration is not clamped per tile (#94): the shared stop is
+    // the applied value, exactly as shown.
+    if (key === "delay" && value === 0) delete shown.delay;
+    else shown[key] = value;
     writeShownConfig(card, shown);
     return;
   }
@@ -608,18 +606,30 @@ export function wireGallery(root: ParentNode = document): void {
         continue;
       }
       const sliderKey: SharedSliderKey = key;
+      // The input's value is the stop index (#97); the ladder itself
+      // is rendered on the input by scripts/gallery.mjs, the single
+      // source — the shared state carries the stop's ms/px value.
+      const stops = (slider.dataset.panelStops ?? "")
+        .split(",")
+        .map(Number)
+        .filter((stop) => Number.isFinite(stop));
+      if (stops.length !== 6) continue;
       const writeSlider = (): void => {
-        shared[sliderKey] = Number(slider.value);
+        const index = Math.min(
+          stops.length - 1,
+          Math.max(0, Math.trunc(Number(slider.value) || 0)),
+        );
+        shared[sliderKey] = stops[index];
         syncSharedKey(cards, shared, sliderKey);
+        const readout = formatControlValue(
+          sliderKey,
+          shared[sliderKey] as number,
+        );
+        slider.setAttribute("aria-valuetext", readout);
         const output = panel.querySelector<HTMLOutputElement>(
           `[data-panel-value="${sliderKey}"]`,
         );
-        if (output) {
-          output.textContent = formatControlValue(
-            sliderKey,
-            shared[sliderKey] as number,
-          );
-        }
+        if (output) output.textContent = readout;
         syncBarReadout(barReadout, shared);
       };
       // Dragging updates the shown code live but does not replay;
