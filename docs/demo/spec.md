@@ -83,7 +83,7 @@ Total duration is computed (§3.3 Rule L), never declared. Headline words are se
 
 ### 3.3 Act 3 — Use-case scenes
 
-Five scenes, each a complete artefact (§4). Order on the page: website hero → presentation → explainer → story → UI micro-interactions. Each scene has a heading, a one-line "what this proves" caption, the live scene, a replay button, and a "View config" toggle showing the exact configs behind it.
+Six scenes, each a complete artefact (§4). Order on the page: website hero → presentation → explainer → story → UI micro-interactions → coverflow. Each scene has a heading, a one-line "what this proves" caption, the live scene, a replay button (coverflow: Previous/Next + readout instead), and a "View config" toggle showing the exact configs behind it.
 
 ### 3.4 Act 4 — Playground
 
@@ -319,6 +319,18 @@ The `ken-burns` attributes sit on the `<img>`, not the `<figure>` (#73): the cha
 - Spinner: `spin`, 1000 ms, `linear`, infinite — the one place a loop is honest, because the motion *is* the content (library §12 `reducedMotion: "off"` is *not* used here; under reduced motion the spinner renders statically, per the §12 default).
 
 **Depends on:** library steps 2–6 (schema through triggers) + step 9 (presets). Micro-distances and micro-durations are the point: the scene proves the library is precise at 200 ms, not only at 600 ms.
+
+### 4.7 Scene G — Coverflow: "3D perspective cards" (#109)
+
+**Layout.** A stage frame with 7 cards stacked centred in one grid cell (CSS layout only; the stage clips side-card bleed so the page never overflows), Previous/Next buttons, and an `n / 7` readout. Starts centred at 4 / 7.
+
+**Exact behaviours (locked).**
+
+- Centre card flat (`rotateY(0)`), side cards in 3D perspective via one `coverflow(stage, { active: 3, angle: 45, perspective: 1000, spacing: 0.55, depth: 140, scale: 0.88, opacity: 0.72, visible: 3, duration: 600, easing: "smooth" })` call per change (library §9.6 defaults, spelled out in "View config").
+- The demo is the host: Previous/Next, click a side card to centre it, arrow keys when the stage is focused. No drag/swipe in v1. Previous/Next disable at the ends.
+- Demo CSS contains no `@keyframes` motion of its own (§7.4 grep); all motion through Animin. The reduced-motion toggle (§6.5) switches the scene to the flat static layout.
+
+**Depends on:** the `tilt` primitive (#108) + `coverflow()` helper (library §9.6).
 
 ## 5. Styling system
 

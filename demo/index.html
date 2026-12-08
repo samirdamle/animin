@@ -302,6 +302,32 @@ animin(el, { preset: "fade-up" });</code></pre>
           <button type="button" data-copy-from="#ui-config">Copy config</button>
         </details>
       </article>
+
+      <article class="scene" id="scene-coverflow" aria-labelledby="scene-coverflow-heading">
+        <h3 id="scene-coverflow-heading">Coverflow — 3D perspective cards</h3>
+        <p class="scene-proves">What this proves: the centre card faces you flat while side cards turn away in 3D perspective — one <code>coverflow()</code> call per change; the host owns the buttons, keys, and clicks.</p>
+        <div class="scene-frame coverflow-frame">
+          <div class="coverflow-stage" id="coverflow-stage" tabindex="0" role="region" aria-label="Coverflow: use Previous and Next, click a side card, or focus here and use arrow keys">
+            <button type="button" class="coverflow-card"><span class="coverflow-card-title">Fade</span><span class="coverflow-card-family">Enter</span><span class="coverflow-card-line">Opacity, nothing else.</span></button>
+            <button type="button" class="coverflow-card"><span class="coverflow-card-title">Zoom</span><span class="coverflow-card-family">Enter</span><span class="coverflow-card-line">Scale with a fade beat.</span></button>
+            <button type="button" class="coverflow-card"><span class="coverflow-card-title">Wipe</span><span class="coverflow-card-family">Enter</span><span class="coverflow-card-line">A clip edge sweeps in.</span></button>
+            <button type="button" class="coverflow-card"><span class="coverflow-card-title">Tilt</span><span class="coverflow-card-family">3D primitive</span><span class="coverflow-card-line">Rotate in perspective.</span></button>
+            <button type="button" class="coverflow-card"><span class="coverflow-card-title">Pulse</span><span class="coverflow-card-family">Emphasis</span><span class="coverflow-card-line">A heartbeat of scale.</span></button>
+            <button type="button" class="coverflow-card"><span class="coverflow-card-title">Float</span><span class="coverflow-card-family">Loop</span><span class="coverflow-card-line">Drifts up and down.</span></button>
+            <button type="button" class="coverflow-card"><span class="coverflow-card-title">Draw</span><span class="coverflow-card-family">SVG</span><span class="coverflow-card-line">A path draws itself.</span></button>
+          </div>
+          <p class="coverflow-controls">
+            <button type="button" id="coverflow-prev">Previous</button>
+            <span id="coverflow-readout" aria-live="polite">4 / 7</span>
+            <button type="button" id="coverflow-next">Next</button>
+          </p>
+        </div>
+        <details class="config">
+          <summary>View config</summary>
+          <pre><code id="coverflow-config"></code></pre>
+          <button type="button" data-copy-from="#coverflow-config">Copy config</button>
+        </details>
+      </article>
     </section>
 
     <!-- Act 4 — Playground (demo spec §3.4, §6.2). -->

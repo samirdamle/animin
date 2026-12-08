@@ -442,6 +442,45 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
   vertical-align: middle;
 }
 
+/* Coverflow (Scene G, demo spec §4.7, #109): layout only — cards stack
+   centred in one grid cell and the helper's transforms do all motion.
+   The stage clips the side cards' bleed so the page never overflows. */
+.coverflow-stage {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  overflow: hidden;
+  border-radius: var(--dm-radius-card);
+}
+.coverflow-card {
+  grid-area: 1 / 1;
+  width: min(200px, 52vw);
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--dm-space) * 1);
+  padding: calc(var(--dm-space) * 2.5);
+  background: var(--dm-paper);
+  border: 1px solid var(--dm-line);
+  border-radius: var(--dm-radius-card);
+  color: var(--dm-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.coverflow-card-title { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 600; font-size: 1.75rem; line-height: 1.15; }
+.coverflow-card-family { color: var(--dm-accent); font-size: 0.875rem; font-weight: 600; }
+.coverflow-card-line { color: var(--dm-ink-muted); font-size: 0.875rem; }
+.coverflow-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--dm-space) * 2);
+  margin: calc(var(--dm-space) * 2) 0 0;
+}
+#coverflow-readout { font-variant-numeric: tabular-nums; color: var(--dm-ink-muted); min-width: 3.5em; text-align: center; }
+
 /* --- Playground (Act 4, demo spec §3.4, §6.2) --------------------------- */
 .playground-grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--dm-space) * 4); align-items: start; }
 .playground-editor label { font-weight: 600; display: block; margin-bottom: calc(var(--dm-space) * 1); }
