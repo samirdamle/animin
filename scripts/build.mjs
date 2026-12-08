@@ -21,7 +21,7 @@
 //     unminified, ESM. This is what makes the barrel tree-shakeable:
 //     each preset module self-registers on import, so the definitions
 //     cannot live in one concatenated file — a bundler importing
-//     `{ fadeUp }` from the barrel would have to keep all 25
+//     `{ fadeUp }` from the barrel would have to keep all 26
 //     `registerPreset()` calls. With one module per preset, the
 //     bundler drops the 24 it never imports. The probe in
 //     scripts/probe-presets.mjs measures exactly that.

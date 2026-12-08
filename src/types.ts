@@ -19,7 +19,7 @@ export type PrimitiveName =
   | "stroke-dashoffset"
   | "tilt";
 
-/** The ~25 v0.1 presets (spec §8). `(string & {})` keeps autocomplete for
+/** The 26 presets (spec §8). `(string & {})` keeps autocomplete for
  *  the known names while still accepting registered custom names. */
 export type PresetName =
   | "fade"
@@ -30,6 +30,7 @@ export type PresetName =
   | "zoom-in"
   | "blur-in"
   | "wipe-in"
+  | "page-turn"
   | "fade-out"
   | "rise-out"
   | "slide-out"

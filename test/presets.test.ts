@@ -37,7 +37,7 @@ const presetsJson = JSON.parse(
 );
 
 const FAMILIES = {
-  enter: ["fade", "fade-up", "fade-down", "fade-left", "fade-right", "zoom-in", "blur-in", "wipe-in"],
+  enter: ["fade", "fade-up", "fade-down", "fade-left", "fade-right", "zoom-in", "blur-in", "wipe-in", "page-turn"],
   exit: ["fade-out", "rise-out", "slide-out", "zoom-out", "blur-out", "wipe-out"],
   emphasis: ["pulse", "shake", "bounce", "wiggle", "heartbeat"],
   loop: ["float", "spin", "marquee", "ken-burns"],
@@ -62,7 +62,7 @@ beforeEach(() => {
 });
 
 describe("catalogue completeness (§8)", () => {
-  it("has exactly the 25 §8 presets, in §8 order", () => {
+  it("has exactly the 26 §8 presets, in §8 order", () => {
     expect(PRESETS.map((p) => p.name)).toEqual([
       ...FAMILIES.enter,
       ...FAMILIES.exit,
@@ -562,7 +562,7 @@ describe("assemble through the registry (§8.5)", () => {
 describe("presets.json (§8.6, §14.2)", () => {
   it("is generated from the same data — it matches the definitions exactly", () => {
     expect(presetsJson.version).toBe(pkg.version);
-    expect(presetsJson.presets).toHaveLength(25);
+    expect(presetsJson.presets).toHaveLength(26);
     expect(presetsJson.presets.map((p: { name: string }) => p.name)).toEqual(
       PRESETS.map((p) => p.name),
     );

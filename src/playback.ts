@@ -314,7 +314,7 @@ function makeAnim(
   // already sane. Without a transform primitive the origin is inert,
   // so an explicit origin on a non-transform animation is set and
   // restored like any other inline style.
-  const origin = cfg.origin;
+  const origin = compiled.origin;
   const hasTilt = keyframes.some(
     (kf) =>
       typeof kf.transform === "string" && kf.transform.includes("perspective("),
@@ -391,10 +391,17 @@ function makeAnim(
 
   // Idempotent cleanup: the `cancel` event fires async in real browsers,
   // so interrupt paths also call it synchronously (see interruptFor).
+  // A stale async cancel must not restore over a newer run's styles
+  // (#110: gallery cancelAll + immediate replay lost the hinge origin
+  // when the old run's restore landed after the new run's setup) —
+  // when a different animation owns the element now, it owns the
+  // inline styles too, and this cleanup is a no-op.
   let cleaned = false;
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
+    const cur = active.get(el);
+    if (cur !== undefined && cur.anim !== anim) return;
     restore();
   };
   cleanups.set(anim, cleanup);

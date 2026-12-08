@@ -254,6 +254,68 @@
       ]
     },
     {
+      "name": "page-turn",
+      "family": "enter",
+      "description": "Turn like a page, hinged at the left or right edge.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "direction": "left",
+        "angle": 90,
+        "perspective": 1000,
+        "depth": 0
+      },
+      "effects": [
+        {
+          "name": "tilt",
+          "keyframes": [
+            {
+              "value": {
+                "y": -90,
+                "perspective": 1000,
+                "depth": 0
+              },
+              "offset": 0
+            },
+            {
+              "value": {
+                "y": -60,
+                "perspective": 1000,
+                "depth": 0
+              },
+              "offset": 0.3333333333333333
+            },
+            {
+              "value": {
+                "y": 0,
+                "perspective": 1000,
+                "depth": 0
+              },
+              "offset": 1
+            }
+          ]
+        },
+        {
+          "name": "opacity",
+          "keyframes": [
+            {
+              "value": 0,
+              "offset": 0
+            },
+            {
+              "value": 1,
+              "offset": 0.3333333333333333
+            },
+            {
+              "value": 1,
+              "offset": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "fade-out",
       "family": "exit",
       "description": "Fade opacity out.",

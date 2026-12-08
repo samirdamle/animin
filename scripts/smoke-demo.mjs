@@ -142,13 +142,13 @@ check(
   document.querySelector("#hero-eyebrow")?.textContent?.trim(),
 );
 check(
-  "gallery has 21 cards",
-  document.querySelectorAll(".gallery-card").length === 21,
+  "gallery has 22 cards",
+  document.querySelectorAll(".gallery-card").length === 22,
   `got ${document.querySelectorAll(".gallery-card").length}`,
 );
 check(
   "gallery card configs present",
-  document.querySelectorAll(".card-config").length === 21,
+  document.querySelectorAll(".card-config").length === 22,
 );
 check(
   "size badges show the real number",
@@ -212,7 +212,7 @@ check(
   `${animateCalls} calls`,
 );
 
-// Interactions. The panel Play (#91) replays all 21 tiles with a
+// Interactions. The panel Play (#91) replays all 22 tiles with a
 // 40 ms cascade — the first tile fires synchronously on the click
 // (its timer is 0 ms), so animateCalls must rise right away.
 const before = animateCalls;

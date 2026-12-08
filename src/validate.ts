@@ -540,7 +540,7 @@ function validateAnimation(
   chk(cfg, "iterations", path, errors, (v) => v === "infinite" || (isNum(v) && v >= 1), 'a number ≥ 1 or "infinite"', "Use iterations: 1.");
 
   // `direction`: the timing field, unless the value is a preset edge
-  // (wipe-in/out, slide-out) — the two value sets are disjoint.
+  // (wipe-in/out, slide-out, page-turn) — the two value sets are disjoint.
   if ("direction" in cfg) {
     const v = cfg.direction;
     const edgeKind = meta !== undefined ? meta[2].direction : undefined;
@@ -552,10 +552,16 @@ function validateAnimation(
         errors,
         j(path, "direction"),
         v,
-        edgeKind !== undefined
-          ? `one of: ${quoted(TIMING_DIRECTIONS)}, or a preset direction`
-          : `one of: ${quoted(TIMING_DIRECTIONS)}`,
-        `Use direction: "normal".`,
+        edgeKind === "e2"
+          ? `one of: ${quoted(TIMING_DIRECTIONS)}, "left", "right"`
+          : edgeKind !== undefined
+            ? `one of: ${quoted(TIMING_DIRECTIONS)}, or a preset direction`
+            : `one of: ${quoted(TIMING_DIRECTIONS)}`,
+        // Page-turn / slide-out edges are left/right only (#110):
+        // up/down get the concrete fix, not the timing default.
+        edgeKind === "e2"
+          ? `Use direction: "left" or "right".`
+          : `Use direction: "normal".`,
       );
     }
   }

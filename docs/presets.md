@@ -404,6 +404,68 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wipe-in"`.
 
+### `page-turn`
+
+Turn like a page, hinged at the left or right edge.
+
+Natural direction: `in` — `{ preset: "page-turn", mode: "out" }` inverts it at compile time (Rule M).
+
+Config (as the demo gallery card runs it):
+
+```json
+{
+  "preset": "page-turn",
+  "duration": 600,
+  "easing": "smooth",
+  "direction": "left",
+  "angle": 90,
+  "perspective": 1000,
+  "depth": 0
+}
+```
+
+Compiled keyframes (`an-1defab`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+
+```json
+[
+  {
+    "offset": 0,
+    "transform": "perspective(1000px) translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(-90deg)",
+    "opacity": 0,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+  },
+  {
+    "offset": 0.3333333333333333,
+    "transform": "perspective(1000px) translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(-60deg)",
+    "opacity": 1,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+  },
+  {
+    "offset": 1,
+    "transform": "perspective(1000px) translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg)",
+    "opacity": 1
+  }
+]
+```
+
+CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
+
+```css
+  --an-duration: 600ms;
+  --an-delay: 0ms;
+  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
+  --an-iterations: 1;
+  --an-from-tilt-x: 0deg;
+  --an-to-tilt-x: 0deg;
+  --an-from-tilt-y: -90deg;
+  --an-to-tilt-y: 0deg;
+  --an-perspective: 1000px;
+  --an-from-depth: 0px;
+  --an-to-depth: 0px;
+```
+
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="page-turn"`.
+
 ## Exit
 
 ### `fade-out`
