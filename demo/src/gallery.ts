@@ -67,7 +67,7 @@ import { animin, type AnimationConfig } from "@samirdamle/animin";
 // scripts/smoke-demo.mjs. Importing the catalogue array pulls all 26
 // preset modules into the graph, and each self-registers on import.
 import { PRESETS } from "@samirdamle/animin/presets";
-import { isReducedMotion, motionConfig } from "./chrome";
+import { isDebug, isReducedMotion, motionConfig } from "./chrome";
 
 /** The gallery card count (demo spec §3.2, #68, #110): 26 presets − 3 folded
  *  fade directions − 1 folded wipe-out = 22 cards. test/demo.test.ts
@@ -279,6 +279,7 @@ function syncSharedKey(
   key: SharedControlKey,
 ): void {
   for (const card of cards) applySharedKey(card, shared, key);
+  renderAllDebugBlocks(cards, shared);
 }
 
 /** Set every push button's pressed state in the panel from the shared
@@ -363,19 +364,21 @@ function syncBarReadout(
  *  animation so the caller can cancel it (Loop off / reduced motion
  *  on) — for assemble that is the first child's animation; the whole
  *  run is cancelled through getAnimations() (see cancelAll). */
-function runTile(
+/** The config a run of this tile passes to animin() right now: the
+ *  shown config plus the panel additions (motion switch, Loop-owned
+ *  iterations). One construction site, so the debug block's resolved
+ *  config can never drift from the run. */
+function resolvedRunConfig(
   card: Element,
   shared: GallerySharedState,
-  running: Map<Element, Animation>,
-): void {
+): AnimationConfig | null {
   const config = cardShownConfig(card);
-  const sample = sampleElement(card);
-  if (!config || !sample) return;
+  if (!config) return null;
   const preset = PRESETS.find((p) => p.name === config.preset);
   const repeatsForever =
     (preset?.defaults as Record<string, unknown> | undefined)
       ?.iterations === "infinite";
-  const anim = animin(sample, {
+  return {
     ...config,
     ...motionConfig(),
     ...(shared.loop
@@ -383,8 +386,116 @@ function runTile(
       : repeatsForever
         ? { iterations: 1 as const }
         : {}),
-  });
+  };
+}
+
+// --- Debug blocks (#125) -------------------------------------------------
+// Below each tile's code snippet, the truth of the last run, read from
+// the live Animation objects (effect.getTiming()/getKeyframes()) and
+// the sample's inline style — never re-derived from the config, so a
+// compiler or wiring defect shows up here instead of being papered
+// over. The resolved config is the current one (it follows panel
+// changes); the last run is labelled as such, so a panel change that
+// has not replayed yet reads as a visible mismatch, not a lie.
+type DebugRun = {
+  config: AnimationConfig;
+  animations: Animation[];
+};
+const debugRuns = new WeakMap<Element, DebugRun>();
+
+function debugBlock(card: Element): HTMLElement | null {
+  return card.querySelector<HTMLElement>(".card-debug");
+}
+
+function ensureDebugBlock(card: Element): HTMLElement | null {
+  const existing = debugBlock(card);
+  if (existing) return existing;
+  const code = card.querySelector(".card-config");
+  if (!code) return null;
+  const block = document.createElement("pre");
+  block.className = "card-debug";
+  block.hidden = !isDebug();
+  code.after(block);
+  return block;
+}
+
+function describeTarget(el: Element | null): string {
+  if (!el) return "unknown";
+  const cls = el.getAttribute("class");
+  return cls ? `${el.tagName.toLowerCase()}.${cls.split(" ").join(".")}` : el.tagName.toLowerCase();
+}
+
+export function renderDebugBlock(
+  card: Element,
+  shared: GallerySharedState,
+): void {
+  const block = ensureDebugBlock(card);
+  if (!block) return;
+  block.hidden = !isDebug();
+  const run = debugRuns.get(card);
+  const payload: Record<string, unknown> = {
+    resolvedConfig: resolvedRunConfig(card, shared),
+    lastRun: run
+      ? {
+          config: run.config,
+          animations: run.animations.map((anim) => {
+            const effect = anim.effect as KeyframeEffect | null;
+            const target = effect?.target ?? null;
+            return {
+              target: describeTarget(target),
+              timing: effect?.getTiming() ?? null,
+              keyframes: effect?.getKeyframes() ?? null,
+              inlineStyle:
+                target instanceof HTMLElement || target instanceof SVGElement
+                  ? target.style.cssText
+                  : "",
+            };
+          }),
+        }
+      : "not run yet",
+  };
+  block.textContent =
+    "Debug — applied styles/effects\n" +
+    JSON.stringify(
+      payload,
+      (_key, value: unknown) =>
+        value === Number.POSITIVE_INFINITY ? "Infinity" : value,
+      2,
+    );
+}
+
+function renderAllDebugBlocks(
+  cards: Element[],
+  shared: GallerySharedState,
+): void {
+  for (const card of cards) renderDebugBlock(card, shared);
+}
+
+function runTile(
+  card: Element,
+  shared: GallerySharedState,
+  running: Map<Element, Animation>,
+): void {
+  const config = resolvedRunConfig(card, shared);
+  const sample = sampleElement(card);
+  if (!config || !sample) return;
+  const before =
+    typeof sample.getAnimations === "function"
+      ? new Set(sample.getAnimations({ subtree: true }))
+      : new Set<Animation>();
+  const anim = animin(sample, config);
   running.set(card, anim);
+  // The animations this run created (assemble fans out over children);
+  // stale finished runs from earlier plays are excluded by the diff.
+  let created: Animation[] = [anim];
+  if (typeof sample.getAnimations === "function") {
+    const fresh = sample
+      .getAnimations({ subtree: true })
+      .filter((a) => !before.has(a));
+    if (fresh.length > 0) created = fresh;
+  }
+  debugRuns.set(card, { config, animations: created });
+  renderDebugBlock(card, shared);
 }
 
 function clearPending(timers: number[]): void {
@@ -715,6 +826,7 @@ export function wireGallery(root: ParentNode = document): void {
       // running loops and the tiles return to rest.
       if (shared.loop) playAll(cards, shared, running, timers);
       else cancelAll(cards, running, timers);
+      renderAllDebugBlocks(cards, shared);
     });
   }
 
@@ -735,7 +847,7 @@ export function wireGallery(root: ParentNode = document): void {
       const target = event.target as HTMLElement | null;
       if (
         target?.closest?.(
-          ".card-config, .card-config-preview, .card-actions",
+          ".card-config, .card-config-preview, .card-actions, .card-debug",
         )
       ) {
         return;
@@ -789,12 +901,20 @@ export function wireGallery(root: ParentNode = document): void {
     }
     if (reduced) cancelAll(cards, running, timers);
     else if (shared.loop) playAll(cards, shared, running, timers);
+    renderAllDebugBlocks(cards, shared);
   }
   document.addEventListener("animin:motion-change", () => {
     if (panel && !document.contains(panel)) return;
     syncReducedState();
   });
   syncReducedState();
+  // Debug blocks (#125): created for every tile, hidden while debug is
+  // off; the toggle event re-renders them from the stored last runs.
+  document.addEventListener("animin:debug-change", () => {
+    if (panel && !document.contains(panel)) return;
+    renderAllDebugBlocks(cards, shared);
+  });
+  renderAllDebugBlocks(cards, shared);
   syncPlayVisibility(root, shared);
   syncBarReadout(barReadout, shared);
 }

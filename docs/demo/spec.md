@@ -384,7 +384,7 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 
 ### 5.4 Chrome
 
-- **Header (sticky, minimal):** wordmark `Animin` (Bricolage Grotesque, accent dot) · anchor links (Hero, Gallery, Scenes, Playground, Explainer, Proof) · size badge · theme toggle · reduced-motion toggle. Height 64 px, backdrop blur, 1 px bottom border. On phones the anchor links collapse into a horizontal scroll row (no hamburger — six short links fit).
+- **Header (sticky, minimal):** wordmark `Animin` (Bricolage Grotesque, accent dot) · anchor links (Hero, Gallery, Scenes, Playground, Explainer, Proof) · size badge · hamburger menu (#125: a native `popover` holding the Theme, Reduce motion, and Debug toggles, each `aria-pressed`; the menu stays open after a toggle, Esc/outside/hamburger closes it). Height 64 px, backdrop blur, 1 px bottom border. On phones the anchor links collapse into a horizontal scroll row (six short links fit).
 - **Size badge:** `core — <n> B gzipped` where `<n>` is injected at build time (§7.3). Same value in the hero and the header; the two are rendered from one injected constant, so they cannot disagree.
 - **Copy buttons:** every config block and the install command has one (§6.4).
 - **Footer:** one line: `Animin v0.1.0 — MIT · Built with Animin · <GitHub link>`. No newsletter, no tracking notice (there is no tracking).
@@ -429,7 +429,7 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
   - The **bottom sheet** holds the full panel (same component, same shared state — one panel, two presentations). Half-height (~50–60 vh) so the top tiles stay visible above it. Opens from the bar's Controls button. Dismisses by swipe-down, scrim tap, or a Close button. Play inside the sheet replays without closing it, so the visitor can adjust, play, watch the visible tiles, and adjust again without reopening. The sheet opens showing the panel's current values (it is the same state, not a copy).
   - The sheet and bar are gallery-scoped: they appear with the gallery section and do not follow the visitor into the hero, scenes, playground, or explainer. (Implementation: rendered inside the gallery section; `position: fixed` bottom bar shown only while the gallery is in view — the build picks the mechanism, e.g. IntersectionObserver on the section.)
   - No left drawer: a drawer is a navigation pattern; this panel is form controls. The bottom sheet is the native pattern on iOS and Android for a control panel.
-- **Reduced motion (§6.5).** While the motion toggle is on, Loop and Play (panel, sheet, and bar) render disabled, panel changes update the shown code without auto-playing (#100), and the gallery notice explains why. The motion toggle itself stays in the header (§5.4).
+- **Reduced motion (§6.5).** While the motion toggle is on, Loop and Play (panel, sheet, and bar) render disabled, panel changes update the shown code without auto-playing (#100), and the gallery notice explains why. The motion toggle itself stays in the header menu (§5.4).
 - **Early-click buffer (#59):** the buttons are server-rendered and clickable before `demo.js` wires them (a module script runs after parsing), so a click landing in that window was silently lost — zero pixel change, no error. An inline script in `demo/index.html` buffers such clicks on every `<button>` except copy buttons (clipboard writes need a user gesture, which a replayed click no longer carries); `drainEarlyClicks()` in `demo/src/early-clicks.ts`, called at the end of `main.ts` once every listener exists, replays each buffered click in order. A click is therefore either fully before wiring (queued, replayed once) or fully after it (handled live, never queued) — the wiring calls run synchronously in one task, so no click can land half-wired.
 
 ### 6.2 Playground
@@ -454,11 +454,16 @@ Tokens live in `demo/src/tokens.css` as CSS custom properties on `:root` (light)
 
 ### 6.5 Reduced-motion toggle
 
-- A header toggle (`aria-pressed`, label `Reduce motion`). Default state follows the OS (`matchMedia("(prefers-reduced-motion: reduce)")`); the toggle overrides it and persists in `localStorage` (`animin-demo-motion`).
+- A header-menu toggle (`aria-pressed`, label `Reduce motion`). Default state follows the OS (`matchMedia("(prefers-reduced-motion: reduce)")`); the toggle overrides it and persists in `localStorage` (`animin-demo-motion`).
 - Semantics (locked, #85): when on, the demo passes `reducedMotion: "instant"` to every `animin()` / `sequence()` call it makes (library §12), and adds `data-motion="reduced"` to `<html>` so CSS-path gallery cards skip their animation and render their end state. When off, the demo passes `reducedMotion: "off"` — full motion at the chosen duration, on any OS. The old shape (off passed nothing, so the library default `auto` still capped duration at 200 ms on a reduced-motion OS) made the toggle a lie: off did not mean off, and a 2000 ms duration slider ran in 0 ms. The toggle affects the *next* run of each animation, not a running one (library §9.4 — the preference is read per run). The player's `effectiveTotal()` tracks the same reality: `instant` while on, the undegraded total while off.
 - A gallery notice (`[data-motion-note]`, §3.2): visible exactly while reduced motion is in force, saying the animations run instantly and pointing at the header toggle — so the duration slider never silently promises what the run will not do.
 - While reduced motion is in force, the gallery Loop toggle and Play button (panel, sheet, and bottom bar) render disabled, and panel changes do not auto-play (#100) — the run would degrade to instant, so the panel must not promise motion it cannot deliver. The gallery notice (§3.2) is what explains it.
 - The Act 6 reduced-motion panel (§3.6) shows the same animation twice — toggle off vs on — so the degradation is inspectable without touching the header toggle. (It hardcodes `reducedMotion: "off"` / `"instant"` on its two squares, so the toggle change does not alter it.)
+
+### 6.6 Debug mode (#125)
+
+- `?debug=true` enables debug on load; absent/`false`/any other value is off. The Debug toggle in the header menu (§5.4) rewrites the URL with `history.replaceState`, preserving other params and the hash, with no reload and no `localStorage` — the URL is the state, so a debug link is shareable.
+- While debug is on, below each gallery tile's code snippet a debug block shows the resolved run config actually passed to `animin()` (shown config plus panel additions: Loop iterations, reduced-motion switch) and the last run read from the live `Animation` objects — per-animation `effect.getTiming()`, `effect.getKeyframes()`, and the sample's inline style (`--an-*` variables, transform-origin/box). Assemble shows its child animations. Before the first run it reads "not run yet". Nothing is re-derived from the config: a compiler or wiring defect must show up here, not be papered over. It updates on every run and panel change; while debug is off the blocks are hidden and behaviour is unchanged.
 
 ## 7. Tech + build
 

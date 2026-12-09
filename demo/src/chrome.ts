@@ -122,6 +122,92 @@ export function wireMotionToggle(button: HTMLButtonElement): void {
   button.addEventListener("click", () => apply(!reduced));
 }
 
+// --- Debug mode (#125) ---------------------------------------------------
+// The URL is the state: ?debug=true enables on load, anything else is
+// off, and the toggle rewrites the URL with replaceState (other params
+// and the hash preserved, no reload, no localStorage) so a debug link
+// is shareable. The gallery listens for the change event and shows or
+// hides each tile's applied-styles block.
+let debug = false;
+
+export function isDebug(): boolean {
+  return debug;
+}
+
+/** True only for exactly `debug=true` in a query string (#125). */
+export function parseDebug(search: string): boolean {
+  return new URLSearchParams(search).get("debug") === "true";
+}
+
+export function wireDebugToggle(button: HTMLButtonElement): void {
+  const apply = (on: boolean, updateUrl: boolean): void => {
+    debug = on;
+    button.setAttribute("aria-pressed", String(on));
+    if (on) document.documentElement.dataset.debug = "true";
+    else delete document.documentElement.dataset.debug;
+    if (updateUrl) {
+      const url = new URL(window.location.href);
+      if (on) url.searchParams.set("debug", "true");
+      else url.searchParams.delete("debug");
+      window.history.replaceState(null, "", url);
+    }
+    document.dispatchEvent(
+      new CustomEvent("animin:debug-change", { detail: { debug: on } }),
+    );
+  };
+  apply(parseDebug(window.location.search), false);
+  button.addEventListener("click", () => apply(!debug, true));
+}
+
+// --- Header menu (#125) --------------------------------------------------
+// A native popover: the platform owns light-dismiss, Esc, and top-layer
+// placement; popovertarget (not invoker commands) for the widest
+// Safari support. The toggle buttons inside stay usable — activating
+// one does not close the menu. aria-expanded is synced from the
+// popover's toggle event. Where popover is unsupported (old browsers,
+// jsdom) a minimal fallback toggles the same box with a class and
+// closes on Esc / outside click; no polyfill dependency.
+export function wireHeaderMenu(
+  button: HTMLButtonElement,
+  menu: HTMLElement,
+): void {
+  const supported =
+    "popover" in HTMLElement.prototype &&
+    typeof (menu as HTMLElement & { showPopover?: unknown }).showPopover ===
+      "function";
+  if (supported) {
+    menu.addEventListener("toggle", (event) => {
+      const open = (event as ToggleEvent).newState === "open";
+      button.setAttribute("aria-expanded", String(open));
+    });
+    return;
+  }
+  const setOpen = (open: boolean): void => {
+    menu.classList.toggle("is-open", open);
+    button.setAttribute("aria-expanded", String(open));
+  };
+  button.addEventListener("click", () => {
+    setOpen(!menu.classList.contains("is-open"));
+  });
+  document.addEventListener("click", (event) => {
+    const target = event.target as Node | null;
+    if (
+      menu.classList.contains("is-open") &&
+      target &&
+      !menu.contains(target) &&
+      !button.contains(target)
+    ) {
+      setOpen(false);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu.classList.contains("is-open")) {
+      setOpen(false);
+      button.focus();
+    }
+  });
+}
+
 // --- Copy helper (demo spec §6.4) ----------------------------------------
 // Clipboard API with a textarea + execCommand fallback. Success shows
 // "Copied ✓" for 1.5 s; failure is never silent — the button says so.

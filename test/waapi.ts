@@ -15,6 +15,13 @@ export class FakeAnimation extends EventTarget {
   readonly keyframes: Keyframe[];
   readonly options: KeyframeAnimationOptions;
   readonly target: Element;
+  /** Models KeyframeEffect's read surface (#125 debug blocks read the
+   *  live timing/keyframes through it). */
+  readonly effect: {
+    target: Element;
+    getTiming: () => KeyframeAnimationOptions;
+    getKeyframes: () => Keyframe[];
+  };
   /** Control calls in order, e.g. ["pause", "play", "cancel"]. */
   calls: string[] = [];
   private _resolve!: (v: Animation) => void;
@@ -29,6 +36,11 @@ export class FakeAnimation extends EventTarget {
     this.target = target;
     this.keyframes = keyframes;
     this.options = options;
+    this.effect = {
+      target,
+      getTiming: () => ({ ...options }),
+      getKeyframes: () => keyframes,
+    };
     this.finished = new Promise<Animation>((res, rej) => {
       this._resolve = res;
       this._reject = rej;

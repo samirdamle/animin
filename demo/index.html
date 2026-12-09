@@ -39,8 +39,12 @@
       <a href="#proof">Proof</a>
     </nav>
     <span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span>
-    <button type="button" id="theme-toggle" aria-pressed="false">Theme</button>
-    <button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button>
+    <button type="button" id="menu-toggle" aria-label="Menu" aria-haspopup="true" aria-expanded="false" popovertarget="header-menu"><span class="hamburger" aria-hidden="true"><span></span><span></span><span></span></span></button>
+    <div id="header-menu" class="header-menu" popover="auto" aria-label="Menu">
+      <button type="button" id="theme-toggle" aria-pressed="false">Theme</button>
+      <button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button>
+      <button type="button" id="debug-toggle" aria-pressed="false">Debug</button>
+    </div>
   </header>
 
   <main>
