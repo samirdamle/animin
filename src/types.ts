@@ -146,7 +146,8 @@ export interface AnimationConfig {
   direction?: "normal" | "reverse" | "alternate" | "alternate-reverse";
   fill?: "none" | "forwards" | "backwards" | "both";
   trigger?: TriggerConfig;
-  /** Rule M: inverts the preset/effects at compile time (spec §3.1). */
+  /** Rule M: inverts the preset/effects at compile time (spec §3.1);
+   *  rejected on direction-neutral presets (#120). */
   mode?: "in" | "out";
   interrupt?: "cancel" | "finish";
   reducedMotion?: "auto" | "opacity" | "instant" | "off";

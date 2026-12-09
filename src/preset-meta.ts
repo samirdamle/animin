@@ -14,7 +14,7 @@
 // One row per preset, as a labeled tuple:
 //   [natural, defaultDuration, params]
 // `natural` is the preset's natural direction; null = direction-neutral
-// (`mode` ignored). Durations are spec §8 shared + per-preset defaults.
+// (`mode` rejected, #120). Durations are spec §8 shared + per-preset defaults.
 //
 // Param kinds (short codes — the table is read by `checkParam` only):
 //   len — a CSS length (Rule H)
@@ -63,18 +63,18 @@ export const PRESET_META: Record<string, PresetMeta> = {
   // Exit (duration 400, easing smooth)
   "fade-out": ["out", 400, {}],
   "rise-out": ["out", 400, { distance: "len" }],
-  "slide-out": ["out", 400, { direction: "e2" }],
+  "slide-out": ["out", 400, { direction: "e2", distance: "len" }],
   "zoom-out": ["out", 400, { scale: "pos" }],
   "blur-out": ["out", 400, { blur: "nnl" }],
   "wipe-out": ["out", 400, { direction: "e4" }],
   // Emphasis (duration 500, easing smooth)
   pulse: [null, 500, {}],
-  shake: [null, 500, { direction: "e4" }],
-  bounce: [null, 500, { direction: "e4" }],
+  shake: [null, 500, { direction: "e4", distance: "len" }],
+  bounce: [null, 500, { direction: "e4", distance: "len" }],
   wiggle: [null, 500, {}],
   heartbeat: [null, 700, {}],
   // Loop (iterations infinite unless stated)
-  float: [null, 3000, {}],
+  float: [null, 3000, { distance: "len" }],
   spin: [null, 2000, { direction: "e2" }],
   marquee: [null, 8000, {}],
   "ken-burns": [null, 12000, { scale: "pos" }],
@@ -83,7 +83,7 @@ export const PRESET_META: Record<string, PresetMeta> = {
   // Assemble is a sequence over the target's children (spec §8.5, §11):
   // its real duration is computed by the scheduler once the children are
   // known, so the 600 here is the one-child floor used by totalDuration().
-  assemble: [null, 600, { gap: "time" }],
+  assemble: [null, 600, { gap: "time", distance: "len" }],
 };
 
 export const PRESET_NAMES = Object.keys(PRESET_META);

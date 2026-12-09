@@ -34,7 +34,7 @@ describe("validate: valid configs", () => {
   it("accepts keyframes, triggers, mode, and timing overrides", () => {
     expect(
       validate({
-        preset: "shake",
+        preset: "fade-up",
         duration: 500,
         trigger: { type: "in-view", threshold: 0.5 },
         mode: "in",
@@ -327,10 +327,11 @@ describe("Triggers (spec §6)", () => {
 });
 
 describe("Rule M: mode", () => {
-  it("accepts in/out on any preset", () => {
+  it("accepts in/out on directional presets", () => {
     expect(validate({ preset: "zoom-in", mode: "out" }).valid).toBe(true);
     expect(validate({ preset: "zoom-out", mode: "in" }).valid).toBe(true);
-    expect(validate({ preset: "pulse", mode: "out" }).valid).toBe(true);
+    // Direction-neutral presets reject mode (#120, mode-reject.test.ts).
+    expect(validate({ preset: "pulse", mode: "out" }).valid).toBe(false);
   });
 
   it("rejects other mode values", () => {

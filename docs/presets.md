@@ -573,7 +573,8 @@ Config (as the demo gallery card runs it):
   "preset": "slide-out",
   "duration": 400,
   "easing": "smooth",
-  "direction": "left"
+  "direction": "left",
+  "distance": 64
 }
 ```
 
@@ -604,6 +605,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: 1;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 64px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="slide-out"`.
@@ -765,7 +767,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A gentle scale pulse, twice.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -815,7 +817,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A quick shake along the selected direction.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -824,7 +826,8 @@ Config (as the demo gallery card runs it):
   "preset": "shake",
   "duration": 500,
   "easing": "smooth",
-  "direction": "left"
+  "direction": "left",
+  "distance": 8
 }
 ```
 
@@ -873,6 +876,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: 1;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 8px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="shake"`.
@@ -881,7 +885,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A small bounce toward the selected direction.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -890,7 +894,8 @@ Config (as the demo gallery card runs it):
   "preset": "bounce",
   "duration": 500,
   "easing": "smooth",
-  "direction": "top"
+  "direction": "top",
+  "distance": 12
 }
 ```
 
@@ -924,6 +929,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: 1;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 12px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="bounce"`.
@@ -932,7 +938,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A playful rotation wiggle.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -991,7 +997,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A two-beat scale thump.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1052,7 +1058,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A slow endless vertical drift.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1062,7 +1068,8 @@ Config (as the demo gallery card runs it):
   "duration": 3000,
   "easing": "ease-in-out",
   "direction": "alternate",
-  "iterations": "infinite"
+  "iterations": "infinite",
+  "distance": 10
 }
 ```
 
@@ -1091,6 +1098,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: infinite;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 10px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="float"`.
@@ -1099,7 +1107,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A continuous rotation — right is clockwise, left anticlockwise.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1145,7 +1153,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A seamless horizontal scroll (author duplicates content).
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1191,7 +1199,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A slow cinematic zoom and pan.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1286,7 +1294,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 Stagger fade-up over a container's children.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1295,7 +1303,8 @@ Config (as the demo gallery card runs it):
   "preset": "assemble",
   "duration": 600,
   "easing": "smooth",
-  "gap": 80
+  "gap": 80,
+  "distance": 24
 }
 ```
 

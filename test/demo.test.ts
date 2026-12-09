@@ -1753,13 +1753,13 @@ describe("gallery copy honesty (issue #119)", () => {
       distance: cards.filter((c) => usesDistance(c)).length,
       gap: cards.filter((c) => c.defaults.gap !== undefined).length,
     };
-    // Sanity: the derived picture itself (recount after #115/#116).
+    // Sanity: the derived picture itself (recount after #115/#116/#121).
     expect(derived).toEqual({
       total: 22,
       mode: 12,
       direction: 7,
       leftRightOnly: 3,
-      distance: 2,
+      distance: 7,
       gap: 1,
     });
     const claim = html.match(

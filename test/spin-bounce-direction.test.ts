@@ -113,7 +113,7 @@ describe("spin direction (§8.4, #116)", () => {
     expect(left.cssText).not.toContain("rotate(360deg)");
   });
 
-  it("Rule M mode is ignored (direction-neutral), sign still applies", () => {
+  it("compile alone ignores mode (validate rejects, #120), sign still applies", () => {
     for (const mode of ["in", "out"] as const) {
       const c = compile(
         { preset: "spin", direction: "left", mode } as AnimationConfig,
@@ -209,7 +209,7 @@ describe("bounce direction (§8.3, #116)", () => {
     }
   });
 
-  it("Rule M mode is ignored (direction-neutral), axis still applies", () => {
+  it("compile alone ignores mode (validate rejects, #120), axis still applies", () => {
     for (const mode of ["in", "out"] as const) {
       const c = compile(
         { preset: "bounce", direction: "right", mode } as AnimationConfig,

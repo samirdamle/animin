@@ -440,13 +440,13 @@ function finishedStub(): Animation {
  * §8.5): the `fade-up` preset by name, with the assemble config's
  * timing overrides passed through (Rule E) and `gap` as the stagger.
  * Shared by `assembleOn` (`animin()`) and `scheduleSteps`
- * (`sequence()`) so the two paths cannot drift. `mode` is ignored:
+ * (`sequence()`) so the two paths cannot drift. `mode` never reaches here (validate rejects it, #120):
  * assemble is direction-neutral and its children always fade up.
  * `origin` IS forwarded (Rule N) — the children are the animations
  * of an assemble, so an explicit origin means it for them; before
  * #49 assemble validated `origin` but silently dropped it. `distance`
- * stays the definition default (24), since `distance` is not an
- * assemble parameter (§8.5).
+ * (#121) forwards the same way to each child's fade-up; unspecified
+ * keeps the child default (24).
  */
 function assembleChildConfig(config: AnimationConfig): AnimationConfig {
   // Only set the keys that are defined — a bare child config stays
@@ -470,6 +470,7 @@ function assembleChildConfig(config: AnimationConfig): AnimationConfig {
   if (config.reducedMotion !== undefined)
     childCfg.reducedMotion = config.reducedMotion;
   if (config.origin !== undefined) childCfg.origin = config.origin;
+  if (config.distance !== undefined) childCfg.distance = config.distance;
   return childCfg;
 }
 
@@ -491,8 +492,8 @@ function isAssembleStep(cfg: AnimationConfig): boolean {
  * at compile time — the definition lives in `src/presets/fade-up.ts`,
  * not here (step 9 replaced the inline copy that used to live in this
  * function). The assemble config's timing overrides pass through
- * (Rule E) and `gap` is the stagger. `mode` is ignored: assemble is
- * direction-neutral and its children always fade up. Event overrides
+ * (Rule E) and `gap` is the stagger. `mode` never reaches here (validate rejects it, #120):
+ * assemble is direction-neutral and its children always fade up. Event overrides
  * are ignored, as for sequences (step 6). Returns the first child's
  * Animation (multi-target `animin()` returns the first); a container
  * with no element children warns and returns a finished stub — never

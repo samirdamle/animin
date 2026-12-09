@@ -369,7 +369,8 @@
       "defaults": {
         "duration": 400,
         "easing": "smooth",
-        "direction": "left"
+        "direction": "left",
+        "distance": 64
       },
       "effects": [
         {
@@ -384,7 +385,7 @@
             "y": 0
           },
           "to": {
-            "x": -64,
+            "x": "-distance",
             "y": 0
           }
         }
@@ -537,7 +538,8 @@
       "defaults": {
         "duration": 500,
         "easing": "smooth",
-        "direction": "left"
+        "direction": "left",
+        "distance": 8
       },
       "effects": [
         {
@@ -573,7 +575,8 @@
       "defaults": {
         "duration": 500,
         "easing": "smooth",
-        "direction": "top"
+        "direction": "top",
+        "distance": 12
       },
       "effects": [
         {
@@ -583,7 +586,7 @@
               "y": 0
             },
             {
-              "y": -12
+              "y": "-distance"
             },
             {
               "y": 0
@@ -645,7 +648,8 @@
         "duration": 3000,
         "easing": "ease-in-out",
         "direction": "alternate",
-        "iterations": "infinite"
+        "iterations": "infinite",
+        "distance": 10
       },
       "effects": [
         {
@@ -656,7 +660,7 @@
           },
           "to": {
             "x": 0,
-            "y": -10
+            "y": "-distance"
           }
         }
       ]
@@ -758,7 +762,8 @@
       "defaults": {
         "duration": 600,
         "easing": "smooth",
-        "gap": 80
+        "gap": 80,
+        "distance": 24
       },
       "effects": []
     }
