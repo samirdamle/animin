@@ -107,6 +107,31 @@ header nav { display: flex; gap: calc(var(--dm-space) * 2); margin-left: auto; f
 header nav a { color: var(--dm-ink-muted); text-decoration: none; font-size: 0.875rem; white-space: nowrap; }
 header nav a:hover { color: var(--dm-ink); }
 header .size-badge { margin-left: calc(var(--dm-space) * 1); }
+/* Header menu (#125): hamburger + native popover. Fixed positioning
+   (not anchor positioning) so placement is identical in every
+   popover-capable browser; right edge tracks the centred header. */
+#menu-toggle { display: grid; place-items: center; padding: calc(var(--dm-space) * 1); }
+.hamburger { display: grid; gap: 4px; }
+.hamburger span { display: block; width: 20px; height: 2px; background: currentColor; border-radius: 1px; }
+.header-menu {
+  position: fixed;
+  inset: auto;
+  top: 72px;
+  right: max(calc(var(--dm-space) * 2), calc((100vw - var(--dm-max)) / 2 + calc(var(--dm-space) * 3)));
+  margin: 0;
+  padding: calc(var(--dm-space) * 1.5);
+  background: var(--dm-panel);
+  color: var(--dm-ink);
+  border: 1px solid var(--dm-line);
+  border-radius: var(--dm-radius-card);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  flex-direction: column;
+  gap: calc(var(--dm-space) * 1);
+  min-width: 200px;
+  z-index: 20;
+}
+.header-menu:popover-open, .header-menu.is-open { display: flex; }
+.header-menu button { text-align: left; }
 
 /* --- Hero (Act 1, demo spec §3.1) --------------------------------------- */
 .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--dm-space) * 5); align-items: start; }
@@ -214,6 +239,9 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-card .card-config-preview { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; min-width: 0; }
 .gallery-card .card-actions { display: flex; gap: calc(var(--dm-space) * 1); flex-wrap: wrap; margin-top: auto; }
 .gallery-card .card-actions button { padding: calc(var(--dm-space) * 0.5) calc(var(--dm-space) * 1.5); font-size: 0.875rem; }
+/* Debug block (#125): applied styles/effects below the code snippet.
+   Long keyframe JSON wraps inside the tile — never widens it. */
+.gallery-card .card-debug { font-size: 0.75rem; white-space: pre-wrap; word-break: break-word; margin: 0; min-width: 0; max-height: 320px; overflow-y: auto; cursor: text; }
 
 /* --- Gallery layout + single shared panel (demo spec §3.2, §6.1, #91) -- */
 /* Below 1100 px the layout is one column: the panel lives in the

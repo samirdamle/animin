@@ -39,8 +39,12 @@
       <a href="#proof">Proof</a>
     </nav>
     <span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span>
-    <button type="button" id="theme-toggle" aria-pressed="false">Theme</button>
-    <button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button>
+    <button type="button" id="menu-toggle" aria-label="Menu" aria-haspopup="true" aria-expanded="false" popovertarget="header-menu"><span class="hamburger" aria-hidden="true"><span></span><span></span><span></span></span></button>
+    <div id="header-menu" class="header-menu" popover="auto" aria-label="Menu">
+      <button type="button" id="theme-toggle" aria-pressed="false">Theme</button>
+      <button type="button" id="motion-toggle" aria-pressed="false">Reduce motion</button>
+      <button type="button" id="debug-toggle" aria-pressed="false">Debug</button>
+    </div>
   </header>
 
   <main>
@@ -86,7 +90,7 @@ animin(el, { preset: "fade-up" });</code></pre>
          placeholder is replaced by scripts/build-demo.mjs. -->
     <section id="gallery" aria-labelledby="gallery-heading">
       <h2 id="gallery-heading">Preset gallery</h2>
-      <p>All 26 presets, each at its defaults, each usable in both directions. The controls on the left drive every sample below — one panel, one set of values. Turn Loop on and all 22 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs: it follows the panel live.</p>
+      <p>All 26 presets on 22 tiles, each at its defaults. One panel, one set of values — but not every control applies to every tile: Duration, Delay, Easing, and Loop apply to all 22; Mode (Enter/Exit) to 12; Direction to 7 (three of those Left/Right only); Distance to 2; Stagger gap to 1 (Assemble). Turn Loop on and all 22 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs and the source of truth: it follows the panel where a control applies, and stays put where it doesn&rsquo;t.</p>
       <p class="motion-note" data-motion-note hidden>Reduced motion is on — gallery animations jump to the end state instead of playing at the duration you pick, and Loop and Play are off while it is on. Turn off Reduce motion above to preview them at full duration.</p>
       {{GALLERY}}
     </section>
@@ -306,6 +310,7 @@ animin(el, { preset: "fade-up" });</code></pre>
       <article class="scene" id="scene-coverflow" aria-labelledby="scene-coverflow-heading">
         <h3 id="scene-coverflow-heading">Coverflow — 3D perspective cards</h3>
         <p class="scene-proves">What this proves: the centre card faces you flat while side cards turn away in 3D perspective — one <code>coverflow()</code> call per change; the host owns the buttons, keys, and clicks.</p>
+        <p class="scene-proves">The gallery panel doesn&rsquo;t drive this scene — the host owns the input (Previous/Next, click, arrow keys).</p>
         <div class="scene-frame coverflow-frame">
           <div class="coverflow-stage" id="coverflow-stage" tabindex="0" role="region" aria-label="Coverflow: use Previous and Next, click a side card, or focus here and use arrow keys">
             <button type="button" class="coverflow-card"><span class="coverflow-card-title">Fade</span><span class="coverflow-card-family">Enter</span><span class="coverflow-card-line">Opacity, nothing else.</span></button>

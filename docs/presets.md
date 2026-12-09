@@ -813,7 +813,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 ### `shake`
 
-A quick horizontal shake.
+A quick shake along the selected direction.
 
 `mode` is ignored — this preset is direction-neutral.
 
@@ -823,7 +823,8 @@ Config (as the demo gallery card runs it):
 {
   "preset": "shake",
   "duration": 500,
-  "easing": "smooth"
+  "easing": "smooth",
+  "direction": "left"
 }
 ```
 
@@ -878,7 +879,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 ### `bounce`
 
-A small vertical bounce.
+A small bounce toward the selected direction.
 
 `mode` is ignored — this preset is direction-neutral.
 
@@ -888,7 +889,8 @@ Config (as the demo gallery card runs it):
 {
   "preset": "bounce",
   "duration": 500,
-  "easing": "smooth"
+  "easing": "smooth",
+  "direction": "top"
 }
 ```
 
@@ -1095,7 +1097,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 ### `spin`
 
-A continuous rotation.
+A continuous rotation — right is clockwise, left anticlockwise.
 
 `mode` is ignored — this preset is direction-neutral.
 
@@ -1106,7 +1108,8 @@ Config (as the demo gallery card runs it):
   "preset": "spin",
   "duration": 2000,
   "easing": "linear",
-  "iterations": "infinite"
+  "iterations": "infinite",
+  "direction": "right"
 }
 ```
 

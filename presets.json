@@ -532,11 +532,12 @@
     {
       "name": "shake",
       "family": "emphasis",
-      "description": "A quick horizontal shake.",
+      "description": "A quick shake along the selected direction.",
       "natural": null,
       "defaults": {
         "duration": 500,
-        "easing": "smooth"
+        "easing": "smooth",
+        "direction": "left"
       },
       "effects": [
         {
@@ -567,11 +568,12 @@
     {
       "name": "bounce",
       "family": "emphasis",
-      "description": "A small vertical bounce.",
+      "description": "A small bounce toward the selected direction.",
       "natural": null,
       "defaults": {
         "duration": 500,
-        "easing": "smooth"
+        "easing": "smooth",
+        "direction": "top"
       },
       "effects": [
         {
@@ -662,12 +664,13 @@
     {
       "name": "spin",
       "family": "loop",
-      "description": "A continuous rotation.",
+      "description": "A continuous rotation — right is clockwise, left anticlockwise.",
       "natural": null,
       "defaults": {
         "duration": 2000,
         "easing": "linear",
-        "iterations": "infinite"
+        "iterations": "infinite",
+        "direction": "right"
       },
       "effects": [
         {

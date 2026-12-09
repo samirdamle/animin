@@ -330,8 +330,8 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | Preset | Primitives | Notes |
 |---|---|---|
 | `pulse` | scale keyframes `[1, 1.12, 1]` | iterations default `2`. 1.12, not 1.05 (#59): at 1.05 the swell is ~3 px on a 64 px sample and reads as nothing happening; 1.12 matches heartbeat's peak |
-| `shake` | translate-x keyframes `[0, -8, 8, -6, 6, 0]` (px) | |
-| `bounce` | translate-y keyframes `[0, -12, 0]` (px) | |
+| `shake` | translate keyframes `[0, -8, 8, -6, 6, 0]` (px) | `direction` param (#115): `left` default / `right` shake horizontally (translate-x); `top` / `bottom` shake vertically (translate-y, same amplitudes and sign order). Unspecified keeps the horizontal form byte-identical |
+| `bounce` | translate keyframes `[0, -12, 0]` (px) toward the edge | `direction` param (#116): `top` default (translate-y up); `bottom` down, `left` / `right` on translate-x. Unspecified keeps the up form byte-identical |
 | `wiggle` | rotate keyframes `[-6, 6, -4, 4, 0]` (deg) | ±6°, not ±3° (#59): at ±3° the sample's edges move under 2 px; ±6° moves them ~5 px — clearly visible without turning the wiggle into a wobble |
 | `heartbeat` | scale keyframes `[1, 1.12, 1, 1.08, 1]` | two-beat feel; duration default `700` |
 
@@ -340,7 +340,7 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | Preset | Primitives | Defaults |
 |---|---|---|
 | `float` | translate-y `0 → -10` (px), direction `alternate` | duration `3000`, easing `ease-in-out` |
-| `spin` | rotate `0 → 360` (deg) | duration `2000`, easing `linear` |
+| `spin` | rotate `0 → 360` (deg) | duration `2000`, easing `linear`. `direction` param (#116): `right` default = clockwise (`0 → 360`); `left` = anticlockwise (`0 → -360`). No `clockwise`/`anticlockwise` enum values; `top` / `bottom` invalid (`Use direction: "left" or "right".`). Unspecified keeps the clockwise form byte-identical |
 | `marquee` | translate-x `0 → -50%` | duration `8000`, easing `linear`. **Author duplicates the content** so the -50% loop point is seamless (§17 Q11) |
 | `ken-burns` | scale `1 → "scale"` (param, default `1.15`); translate `{0, 0} → {x: -8, y: -6}` (px), direction `alternate` | duration `12000`, easing `ease-in-out`. Image flagship |
 
@@ -497,7 +497,7 @@ interface CoverflowHandle {
 
 ### 10.3 CSS surface
 
-- **Preset classes:** `.an-<preset>` (e.g. `.an-fade-up`) applies the preset with defaults, using the generated `@keyframes` rule (§4.3 declarative path). Classes are the escape hatch for authors who live in stylesheets; they compose with the timing variables (`--an-duration` etc.) for retuning.
+- **Preset classes:** `.an-<preset>` (e.g. `.an-fade-up`) applies the preset with defaults, using the generated `@keyframes` rule (§4.3 declarative path). Classes are the escape hatch for authors who live in stylesheets; they compose with the timing variables (`--an-duration` etc.) for retuning. The generated class rule carries the compiled `transform-origin` when one is set (`.an-page-turn` hinges at the left edge, #118 — an author's inline `transform-origin` still wins), and transform presets get an SVG-scoped rule with the §11 `transform-box: fill-box` origin so the class spelling matches the JS/attribute spellings on SVG targets too.
 - **Plain CSS variables:** any author stylesheet may set `--an-*` variables (§4.2) on an element; the next run of its animation picks them up. This is how themes and media queries retune motion without touching JS.
 - **Draw-in exception:** `stroke-dashoffset` (§11) cannot run through the pure-CSS path (it needs a runtime length), so `.an-draw-in` and `data-animin="draw-in"` are handled by the scanner via `animin()` (§4.3). An author using the raw class without the scanner gets no animation and a `console.warn` on scan-less pages is impossible — so the docs state plainly: `draw-in` requires the JS runtime; the class alone is inert.
 
@@ -558,7 +558,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 54137 | 18623 | 2026-12-08 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 55131 | 18894 | 2026-12-08 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |

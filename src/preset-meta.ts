@@ -69,13 +69,13 @@ export const PRESET_META: Record<string, PresetMeta> = {
   "wipe-out": ["out", 400, { direction: "e4" }],
   // Emphasis (duration 500, easing smooth)
   pulse: [null, 500, {}],
-  shake: [null, 500, {}],
-  bounce: [null, 500, {}],
+  shake: [null, 500, { direction: "e4" }],
+  bounce: [null, 500, { direction: "e4" }],
   wiggle: [null, 500, {}],
   heartbeat: [null, 700, {}],
   // Loop (iterations infinite unless stated)
   float: [null, 3000, {}],
-  spin: [null, 2000, {}],
+  spin: [null, 2000, { direction: "e2" }],
   marquee: [null, 8000, {}],
   "ken-burns": [null, 12000, { scale: "pos" }],
   // SVG

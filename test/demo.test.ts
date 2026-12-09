@@ -358,6 +358,51 @@ describe("gallery generation", () => {
     });
     expect(pageTurnCard.dataset.natural).toBe("in");
 
+    // Shake (#115): own tile, all four directions (Up/Down vertical).
+    const shakeCard = document.querySelector(
+      '.gallery-card[data-preset="shake"]',
+    ) as HTMLElement;
+    expect(shakeCard).not.toBeNull();
+    expect(shakeCard.dataset.directionKind).toBe("key");
+    expect(JSON.parse(shakeCard.dataset.directionMap ?? "")).toEqual({
+      up: "top",
+      down: "bottom",
+      left: "left",
+      right: "right",
+    });
+    // At rest the shown config carries the default direction.
+    expect(cardShownConfig(shakeCard)?.direction).toBe("left");
+
+    // Bounce (#116): own tile, all four directions (bounce toward
+    // the edge), at rest showing the default top.
+    const bounceCard = document.querySelector(
+      '.gallery-card[data-preset="bounce"]',
+    ) as HTMLElement;
+    expect(bounceCard).not.toBeNull();
+    expect(bounceCard.dataset.directionKind).toBe("key");
+    expect(JSON.parse(bounceCard.dataset.directionMap ?? "")).toEqual({
+      up: "top",
+      down: "bottom",
+      left: "left",
+      right: "right",
+    });
+    expect(cardShownConfig(bounceCard)?.direction).toBe("top");
+
+    // Spin (#116): own tile, Left/Right only (Right clockwise,
+    // Left anticlockwise), at rest showing the default right.
+    const spinCard = document.querySelector(
+      '.gallery-card[data-preset="spin"]',
+    ) as HTMLElement;
+    expect(spinCard).not.toBeNull();
+    expect(spinCard.dataset.directionKind).toBe("key");
+    expect(JSON.parse(spinCard.dataset.directionMap ?? "")).toEqual({
+      up: null,
+      down: null,
+      left: "left",
+      right: "right",
+    });
+    expect(cardShownConfig(spinCard)?.direction).toBe("right");
+
     // Every other card: no direction data at all — a panel Direction
     // tap leaves its shown config untouched (pinned in the #91
     // describe's Direction test).
@@ -604,6 +649,15 @@ describe("gallery control sync (#86, panel #91)", () => {
     const slide = document.querySelector(
       '.gallery-card[data-preset="slide-out"]',
     ) as HTMLElement;
+    const shake = document.querySelector(
+      '.gallery-card[data-preset="shake"]',
+    ) as HTMLElement;
+    const bounce = document.querySelector(
+      '.gallery-card[data-preset="bounce"]',
+    ) as HTMLElement;
+    const spin = document.querySelector(
+      '.gallery-card[data-preset="spin"]',
+    ) as HTMLElement;
     setPanelSlider("duration", "2000");
     const before = new Map(
       allCards().map((card) => [
@@ -620,9 +674,20 @@ describe("gallery control sync (#86, panel #91)", () => {
     // edge moves to "left", slide-out already shows "left".
     expect(cardShownConfig(wipe)?.direction).toBe("left");
     expect(cardShownConfig(slide)?.direction).toBe("left");
+    expect(cardShownConfig(shake)?.direction).toBe("left");
+    expect(cardShownConfig(bounce)?.direction).toBe("left");
+    expect(cardShownConfig(spin)?.direction).toBe("left");
     // Every other card keeps its preset and its config exactly.
     for (const card of allCards()) {
-      if (card === fade || card === wipe || card === slide) continue;
+      if (
+        card === fade ||
+        card === wipe ||
+        card === slide ||
+        card === shake ||
+        card === bounce ||
+        card === spin
+      )
+        continue;
       const beforeConfig = JSON.parse(
         before.get(card) ?? "{}",
       ) as { preset?: string };
@@ -630,6 +695,117 @@ describe("gallery control sync (#86, panel #91)", () => {
       expect(card.querySelector(".card-config")?.textContent).toBe(
         before.get(card),
       );
+    }
+  });
+
+  it("panel Direction drives the Shake tile all four ways and replays it (#115)", () => {
+    mountGallery();
+    const shake = document.querySelector(
+      '.gallery-card[data-preset="shake"]',
+    ) as HTMLElement;
+    const pulse = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const pulseBefore = pulse.querySelector(".card-config")?.textContent;
+    expect(cardShownConfig(shake)?.direction).toBe("left");
+
+    const cases = [
+      ["up", "top", "translate(0px, -8px)"],
+      ["down", "bottom", "translate(0px, -8px)"],
+      ["right", "right", "translate(-8px, 0px)"],
+      ["left", "left", "translate(-8px, 0px)"],
+    ] as const;
+    for (const [button, direction, peak] of cases) {
+      const before = animateCalls.length;
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      // Shown code carries the direction (code == run).
+      expect(cardShownConfig(shake)?.direction).toBe(direction);
+      expect(shake.querySelector(".card-config")?.textContent).toContain(
+        `"direction":"${direction}"`,
+      );
+      expect(
+        shake.querySelector(".card-config-preview")?.textContent,
+      ).toContain(`"direction":"${direction}"`);
+      // Auto-play (#100): the tap replays all tiles; the Shake run's
+      // keyframes peak on the selected axis.
+      vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+      const shakeRun = animateCalls
+        .slice(before)
+        .find((c) => c.target === sampleElement(shake));
+      expect(shakeRun).toBeDefined();
+      expect(
+        shakeRun?.keyframes.map((k) => k.transform),
+      ).toContain(peak);
+      // A non-direction-aware tile is untouched.
+      expect(pulse.querySelector(".card-config")?.textContent).toBe(
+        pulseBefore,
+      );
+    }
+  });
+
+  it("panel Direction drives the Bounce tile all four ways and the Spin tile Left/Right, ignoring Up/Down (#116)", () => {
+    mountGallery();
+    const bounce = document.querySelector(
+      '.gallery-card[data-preset="bounce"]',
+    ) as HTMLElement;
+    const spin = document.querySelector(
+      '.gallery-card[data-preset="spin"]',
+    ) as HTMLElement;
+    const pulse = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const pulseBefore = pulse.querySelector(".card-config")?.textContent;
+    expect(cardShownConfig(bounce)?.direction).toBe("top");
+    expect(cardShownConfig(spin)?.direction).toBe("right");
+
+    const bounceCases = [
+      ["down", "bottom", "translate(0px, 12px)"],
+      ["right", "right", "translate(12px, 0px)"],
+      ["left", "left", "translate(-12px, 0px)"],
+      ["up", "top", "translate(0px, -12px)"],
+    ] as const;
+    for (const [button, direction, peak] of bounceCases) {
+      const before = animateCalls.length;
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      expect(cardShownConfig(bounce)?.direction).toBe(direction);
+      expect(bounce.querySelector(".card-config")?.textContent).toContain(
+        `"direction":"${direction}"`,
+      );
+      vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+      const bounceRun = animateCalls
+        .slice(before)
+        .find((c) => c.target === sampleElement(bounce));
+      expect(bounceRun).toBeDefined();
+      expect(bounceRun?.keyframes.map((k) => k.transform)).toContain(peak);
+      expect(pulse.querySelector(".card-config")?.textContent).toBe(
+        pulseBefore,
+      );
+    }
+
+    // Spin: Left is anticlockwise, Right clockwise; Up/Down are
+    // ignored (shown config unchanged, slide-out precedent).
+    const spinCases = [
+      ["left", "left", "rotate(-360deg)"],
+      ["right", "right", "rotate(360deg)"],
+    ] as const;
+    for (const [button, direction, end] of spinCases) {
+      const before = animateCalls.length;
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      expect(cardShownConfig(spin)?.direction).toBe(direction);
+      expect(spin.querySelector(".card-config")?.textContent).toContain(
+        `"direction":"${direction}"`,
+      );
+      vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+      const spinRun = animateCalls
+        .slice(before)
+        .find((c) => c.target === sampleElement(spin));
+      expect(spinRun).toBeDefined();
+      expect(spinRun?.keyframes.map((k) => k.transform)).toContain(end);
+    }
+    for (const button of ["up", "down"] as const) {
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      // Ignored: still clockwise right, config untouched for the key.
+      expect(cardShownConfig(spin)?.direction).toBe("right");
     }
   });
 
@@ -1514,7 +1690,180 @@ describe("single shared panel (issue #91)", () => {
       join(process.cwd(), "demo", "index.html"),
       "utf8",
     );
-    expect(html).toContain("The controls on the left drive every sample below");
+    expect(html).toContain("not every control applies to every tile");
+  });
+});
+
+// --- Gallery copy honesty (issue #119) ------------------------------------
+//
+// The intro copy states per-control coverage; the counts are derived
+// here from the same tile data the runtime reads (cardRecords /
+// usesDistance / natural), so copy and applicability cannot drift
+// apart silently. Mode flip swaps the standard 600/400 defaults only
+// while no panel duration is set.
+
+describe("gallery copy honesty (issue #119)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function allCards(): HTMLElement[] {
+    return Array.from(
+      document.querySelectorAll(".gallery-card"),
+    ) as HTMLElement[];
+  }
+  function panelButton(selector: string): HTMLButtonElement {
+    return document.querySelector(
+      `[data-gallery-panel] ${selector}`,
+    ) as HTMLButtonElement;
+  }
+  function setPanelSlider(key: string, value: string): void {
+    const slider = document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+    const stops =
+      PANEL_SLIDER_STOPS[key as keyof typeof PANEL_SLIDER_STOPS];
+    slider.value = String(stops.indexOf(Number(value)));
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  it("intro copy counts match derived tile applicability, no overclaim", () => {
+    const html = readFileSync(
+      join(process.cwd(), "demo", "index.html"),
+      "utf8",
+    );
+    expect(html).not.toContain("drive every sample");
+    expect(html).not.toContain("each usable in both directions");
+    const cards = cardRecords(PRESETS);
+    const derived = {
+      total: cards.length,
+      mode: cards.filter(
+        (c) => c.natural === "in" || c.natural === "out",
+      ).length,
+      direction: cards.filter((c) => c.direction).length,
+      leftRightOnly: cards.filter(
+        (c) =>
+          c.direction &&
+          c.direction.map.up === null &&
+          c.direction.map.down === null,
+      ).length,
+      distance: cards.filter((c) => usesDistance(c)).length,
+      gap: cards.filter((c) => c.defaults.gap !== undefined).length,
+    };
+    // Sanity: the derived picture itself (recount after #115/#116).
+    expect(derived).toEqual({
+      total: 22,
+      mode: 12,
+      direction: 7,
+      leftRightOnly: 3,
+      distance: 2,
+      gap: 1,
+    });
+    const claim = html.match(
+      /Duration, Delay, Easing, and Loop apply to all (\d+); Mode \(Enter\/Exit\) to (\d+); Direction to (\d+) \(three of those Left\/Right only\); Distance to (\d+); Stagger gap to (\d+) \(Assemble\)/,
+    );
+    expect(claim).not.toBeNull();
+    expect(claim?.slice(1).map(Number)).toEqual([
+      derived.total,
+      derived.mode,
+      derived.direction,
+      derived.distance,
+      derived.gap,
+    ]);
+    expect(derived.leftRightOnly).toBe(3);
+    expect(html).toContain("not every control applies to every tile");
+    expect(html).toContain("source of truth");
+    // The all-22 claim is behavioural, not just copy: duration,
+    // delay, and easing land on every tile.
+    mountGallery();
+    setPanelSlider("duration", "2000");
+    setPanelSlider("delay", "500");
+    panelButton('[data-panel-easing="linear"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(2000);
+      expect(cardShownConfig(card)?.delay).toBe(500);
+      expect(cardShownConfig(card)?.easing).toBe("linear");
+    }
+  });
+
+  it("coverflow scene discloses the gallery panel does not drive it", () => {
+    const html = readFileSync(
+      join(process.cwd(), "demo", "index.html"),
+      "utf8",
+    );
+    const scene = html.slice(html.indexOf('id="scene-coverflow"'));
+    expect(scene).toContain(
+      "The gallery panel doesn&rsquo;t drive this scene — the host owns the input (Previous/Next, click, arrow keys).",
+    );
+  });
+
+  it("mode flip swaps 600/400 defaults when panel duration unset; neutral and draw-in untouched", () => {
+    mountGallery();
+    const byPreset = (name: string) =>
+      document.querySelector(
+        `.gallery-card[data-preset="${name}"]`,
+      ) as HTMLElement;
+    const initial = new Map(
+      allCards().map((c) => [c, cardShownConfig(c)?.duration]),
+    );
+    const expectMatrix = (mode: "in" | "out") => {
+      for (const card of allCards()) {
+        const natural = card.dataset.natural ?? "none";
+        const shown = cardShownConfig(card);
+        if (natural !== "in" && natural !== "out") {
+          // Neutral: mode ignored, duration never swapped — even
+          // assemble, whose 600 ms could masquerade as an enter
+          // default.
+          expect(shown?.mode).toBeUndefined();
+          expect(shown?.duration).toBe(initial.get(card));
+        } else if (card.dataset.preset === "draw-in") {
+          // Own non-standard default survives both flips.
+          expect(shown?.duration).toBe(1200);
+          expect(shown?.mode).toBe(mode === natural ? undefined : mode);
+        } else {
+          expect(shown?.duration).toBe(mode === "out" ? 400 : 600);
+          expect(shown?.mode).toBe(mode === natural ? undefined : mode);
+        }
+      }
+    };
+    const before = animateCalls.length;
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("out");
+    // Code == run: the flipped fade actually runs at 400 ms.
+    const fadeRun = animateCalls
+      .slice(before)
+      .find((c) => c.target === sampleElement(byPreset("fade")));
+    expect(fadeRun?.options.duration).toBe(400);
+    // Idempotent: Exit again changes nothing.
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("out");
+    panelButton('[data-panel-mode="in"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("in");
+    panelButton('[data-panel-mode="in"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("in");
+  });
+
+  it("panel-set duration is never swapped by a mode flip", () => {
+    mountGallery();
+    setPanelSlider("duration", "2000");
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(2000);
+    }
+    panelButton('[data-panel-mode="in"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(2000);
+    }
   });
 });
 

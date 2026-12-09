@@ -512,16 +512,41 @@ const iter = (t: CompiledAnimation["timing"]): string =>
  * keyframes (§4.3, #94) — each keyframe block carries
  * `animation-timing-function:var(--an-easing,…)` — so a non-linear
  * function here would warp the offset-defined beats.
+ *
+ * Origin rides the rule too (#118): a compiled origin (page-turn's
+ * hinge, or an explicit Rule N origin) is emitted as
+ * `transform-origin`, and a tilt without one gets the centre origin
+ * playback would set — the class spelling must hinge where the
+ * JS/attribute spellings do, with no inline style to lean on. An
+ * author's inline `transform-origin` still wins over the rule.
+ * Transform animations additionally get an SVG-scoped rule carrying
+ * the §11 `transform-box:fill-box` + origin (centre unless compiled
+ * otherwise), so `.an-zoom-in` on a `<path>` scales around the shape
+ * like `animin()` does; HTML targets keep their sane defaults.
  */
 function classRule(selector: string, c: CompiledAnimation): string {
   const t = c.timing;
-  return (
+  const hasTransform = c.keyframes.some((kf) => "transform" in kf);
+  const hasTilt = c.keyframes.some(
+    (kf) =>
+      typeof kf.transform === "string" &&
+      kf.transform.includes("perspective("),
+  );
+  const origin = c.origin ?? (hasTilt ? "center" : undefined);
+  const main =
     `${selector}{animation-name:${c.name};` +
     `animation-duration:var(--an-duration,${t.duration}ms);` +
     `animation-delay:var(--an-delay,${t.delay}ms);` +
     `animation-timing-function:linear;` +
     `animation-iteration-count:var(--an-iterations,${iter(t)});` +
-    `animation-direction:${t.direction};animation-fill-mode:${t.fill}}`
+    `animation-direction:${t.direction};animation-fill-mode:${t.fill}` +
+    (origin !== undefined ? `;transform-origin:${origin}` : "") +
+    `}`;
+  if (!hasTransform) return main;
+  return (
+    main +
+    `svg ${selector},svg${selector}{transform-box:fill-box;` +
+    `transform-origin:${c.origin ?? "center"}}`
   );
 }
 

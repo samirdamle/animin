@@ -30,7 +30,8 @@
 // per card only as DATA (`data-direction-kind` + `data-direction-map`):
 // the panel's Direction buttons read the map to decide what a tap
 // does to that card — swap the preset on the Fade card, set the
-// `direction` key on Wipe and slide-out, nothing elsewhere. Tiles also
+// `direction` key on Wipe, slide-out, page-turn, and shake (#115),
+// nothing elsewhere. Tiles also
 // carry `data-uses-distance` and `data-has-gap` so the runtime can
 // apply the shared state without a copy of the records. Duration has
 // no per-tile clamp (#94): the shared duration stop applies to every
@@ -191,6 +192,11 @@ export const DIRECTION_GROUPS = [
  * slide-out's registry edge map is left/right only (library §8.2,
  * `EDGES2` — there is no up/down travel), so Up/Down render disabled.
  * Page-turn (#110) is the same shape: left/right hinge only.
+ * Shake (#115) takes all four: Up/Down shake vertically
+ * (`top` / `bottom`), Left/Right horizontally. Bounce (#116)
+ * takes all four (bounce toward the edge). Spin (#116) is
+ * Left/Right only: Right is clockwise, Left anticlockwise;
+ * Up/Down are ignored (slide-out precedent).
  */
 export const DIRECTION_KEYS = {
   "slide-out": {
@@ -202,6 +208,21 @@ export const DIRECTION_KEYS = {
     kind: "key",
     map: { up: null, down: null, left: "left", right: "right" },
     initial: "left",
+  },
+  shake: {
+    kind: "key",
+    map: { up: "top", down: "bottom", left: "left", right: "right" },
+    initial: "left",
+  },
+  bounce: {
+    kind: "key",
+    map: { up: "top", down: "bottom", left: "left", right: "right" },
+    initial: "up",
+  },
+  spin: {
+    kind: "key",
+    map: { up: null, down: null, left: "left", right: "right" },
+    initial: "right",
   },
 };
 
