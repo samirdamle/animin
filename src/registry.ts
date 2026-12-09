@@ -13,7 +13,8 @@
 // import; the demo gallery (D3/D4) imports the entry.
 //
 // Direction mapping (spec §8): `direction` on wipe-in / wipe-out /
-// slide-out / page-turn / shake is a preset *parameter* (an edge), not the timing field —
+// slide-out / page-turn / shake / spin / bounce is a preset *parameter*
+// (an edge), not the timing field —
 // the validator already keeps the two value sets apart (§3.1). A bare
 // scalar substitution cannot select an inset edge, so the registry
 // resolves the direction before the compiler sees the definition: the
@@ -225,6 +226,52 @@ function withShake(
 }
 
 /**
+ * Spin (#116): `direction: "left"` spins anticlockwise — flip the
+ * rotate end value to -360. `right` (clockwise) / unspecified / a
+ * timing direction keep the definition untouched, so the compiled
+ * output for those is byte-identical to before #116. `top` /
+ * `bottom` never reach here: validation rejects them for spin
+ * (`direction: "e2"` in preset-meta).
+ */
+function withSpin(
+  def: PresetDefinition,
+  config: AnimationConfig | undefined,
+): PresetDefinition {
+  const edge = effectiveEdge(config, EDGES2, def.defaults.direction ?? "right");
+  if (edge !== "left") return def;
+  return {
+    ...def,
+    effects: def.effects.map((p) =>
+      p.name === "rotate" ? { ...p, to: -360 } : p,
+    ),
+  };
+}
+
+/**
+ * Bounce (#116): bounce toward the selected edge — `top` (default)
+ * is the definition's up form; `bottom` flips the y sign, `left` /
+ * `right` move the keyframes onto the x axis. Unspecified / a
+ * timing direction keep the definition untouched, byte-identical
+ * to before #116.
+ */
+function withBounce(
+  def: PresetDefinition,
+  config: AnimationConfig | undefined,
+): PresetDefinition {
+  const edge = effectiveEdge(config, EDGES4, def.defaults.direction ?? "top");
+  if (edge === "top") return def;
+  const peak =
+    edge === "bottom" ? { y: 12 } : edge === "left" ? { x: -12 } : { x: 12 };
+  const rest = edge === "bottom" ? { y: 0 } : { x: 0 };
+  return {
+    ...def,
+    effects: def.effects.map((p) =>
+      p.name === "translate" ? { ...p, keyframes: [rest, peak, rest] } : p,
+    ),
+  };
+}
+
+/**
  * The compiler's preset resolver (spec §4.3, §9.3): return the
  * definition for `name`, or `undefined` when unknown (the compiler
  * then throws `ANIMIN_UNKNOWN_PRESET`). The optional `config` is what
@@ -260,5 +307,7 @@ export function resolvePreset(
   }
   if (name === "page-turn") return withPageTurn(def, config);
   if (name === "shake") return withShake(def, config);
+  if (name === "spin") return withSpin(def, config);
+  if (name === "bounce") return withBounce(def, config);
   return def;
 }

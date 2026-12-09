@@ -373,6 +373,36 @@ describe("gallery generation", () => {
     // At rest the shown config carries the default direction.
     expect(cardShownConfig(shakeCard)?.direction).toBe("left");
 
+    // Bounce (#116): own tile, all four directions (bounce toward
+    // the edge), at rest showing the default top.
+    const bounceCard = document.querySelector(
+      '.gallery-card[data-preset="bounce"]',
+    ) as HTMLElement;
+    expect(bounceCard).not.toBeNull();
+    expect(bounceCard.dataset.directionKind).toBe("key");
+    expect(JSON.parse(bounceCard.dataset.directionMap ?? "")).toEqual({
+      up: "top",
+      down: "bottom",
+      left: "left",
+      right: "right",
+    });
+    expect(cardShownConfig(bounceCard)?.direction).toBe("top");
+
+    // Spin (#116): own tile, Left/Right only (Right clockwise,
+    // Left anticlockwise), at rest showing the default right.
+    const spinCard = document.querySelector(
+      '.gallery-card[data-preset="spin"]',
+    ) as HTMLElement;
+    expect(spinCard).not.toBeNull();
+    expect(spinCard.dataset.directionKind).toBe("key");
+    expect(JSON.parse(spinCard.dataset.directionMap ?? "")).toEqual({
+      up: null,
+      down: null,
+      left: "left",
+      right: "right",
+    });
+    expect(cardShownConfig(spinCard)?.direction).toBe("right");
+
     // Every other card: no direction data at all — a panel Direction
     // tap leaves its shown config untouched (pinned in the #91
     // describe's Direction test).
@@ -622,6 +652,12 @@ describe("gallery control sync (#86, panel #91)", () => {
     const shake = document.querySelector(
       '.gallery-card[data-preset="shake"]',
     ) as HTMLElement;
+    const bounce = document.querySelector(
+      '.gallery-card[data-preset="bounce"]',
+    ) as HTMLElement;
+    const spin = document.querySelector(
+      '.gallery-card[data-preset="spin"]',
+    ) as HTMLElement;
     setPanelSlider("duration", "2000");
     const before = new Map(
       allCards().map((card) => [
@@ -639,9 +675,18 @@ describe("gallery control sync (#86, panel #91)", () => {
     expect(cardShownConfig(wipe)?.direction).toBe("left");
     expect(cardShownConfig(slide)?.direction).toBe("left");
     expect(cardShownConfig(shake)?.direction).toBe("left");
+    expect(cardShownConfig(bounce)?.direction).toBe("left");
+    expect(cardShownConfig(spin)?.direction).toBe("left");
     // Every other card keeps its preset and its config exactly.
     for (const card of allCards()) {
-      if (card === fade || card === wipe || card === slide || card === shake)
+      if (
+        card === fade ||
+        card === wipe ||
+        card === slide ||
+        card === shake ||
+        card === bounce ||
+        card === spin
+      )
         continue;
       const beforeConfig = JSON.parse(
         before.get(card) ?? "{}",
@@ -695,6 +740,72 @@ describe("gallery control sync (#86, panel #91)", () => {
       expect(pulse.querySelector(".card-config")?.textContent).toBe(
         pulseBefore,
       );
+    }
+  });
+
+  it("panel Direction drives the Bounce tile all four ways and the Spin tile Left/Right, ignoring Up/Down (#116)", () => {
+    mountGallery();
+    const bounce = document.querySelector(
+      '.gallery-card[data-preset="bounce"]',
+    ) as HTMLElement;
+    const spin = document.querySelector(
+      '.gallery-card[data-preset="spin"]',
+    ) as HTMLElement;
+    const pulse = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const pulseBefore = pulse.querySelector(".card-config")?.textContent;
+    expect(cardShownConfig(bounce)?.direction).toBe("top");
+    expect(cardShownConfig(spin)?.direction).toBe("right");
+
+    const bounceCases = [
+      ["down", "bottom", "translate(0px, 12px)"],
+      ["right", "right", "translate(12px, 0px)"],
+      ["left", "left", "translate(-12px, 0px)"],
+      ["up", "top", "translate(0px, -12px)"],
+    ] as const;
+    for (const [button, direction, peak] of bounceCases) {
+      const before = animateCalls.length;
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      expect(cardShownConfig(bounce)?.direction).toBe(direction);
+      expect(bounce.querySelector(".card-config")?.textContent).toContain(
+        `"direction":"${direction}"`,
+      );
+      vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+      const bounceRun = animateCalls
+        .slice(before)
+        .find((c) => c.target === sampleElement(bounce));
+      expect(bounceRun).toBeDefined();
+      expect(bounceRun?.keyframes.map((k) => k.transform)).toContain(peak);
+      expect(pulse.querySelector(".card-config")?.textContent).toBe(
+        pulseBefore,
+      );
+    }
+
+    // Spin: Left is anticlockwise, Right clockwise; Up/Down are
+    // ignored (shown config unchanged, slide-out precedent).
+    const spinCases = [
+      ["left", "left", "rotate(-360deg)"],
+      ["right", "right", "rotate(360deg)"],
+    ] as const;
+    for (const [button, direction, end] of spinCases) {
+      const before = animateCalls.length;
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      expect(cardShownConfig(spin)?.direction).toBe(direction);
+      expect(spin.querySelector(".card-config")?.textContent).toContain(
+        `"direction":"${direction}"`,
+      );
+      vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+      const spinRun = animateCalls
+        .slice(before)
+        .find((c) => c.target === sampleElement(spin));
+      expect(spinRun).toBeDefined();
+      expect(spinRun?.keyframes.map((k) => k.transform)).toContain(end);
+    }
+    for (const button of ["up", "down"] as const) {
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      // Ignored: still clockwise right, config untouched for the key.
+      expect(cardShownConfig(spin)?.direction).toBe("right");
     }
   });
 
