@@ -1690,7 +1690,180 @@ describe("single shared panel (issue #91)", () => {
       join(process.cwd(), "demo", "index.html"),
       "utf8",
     );
-    expect(html).toContain("The controls on the left drive every sample below");
+    expect(html).toContain("not every control applies to every tile");
+  });
+});
+
+// --- Gallery copy honesty (issue #119) ------------------------------------
+//
+// The intro copy states per-control coverage; the counts are derived
+// here from the same tile data the runtime reads (cardRecords /
+// usesDistance / natural), so copy and applicability cannot drift
+// apart silently. Mode flip swaps the standard 600/400 defaults only
+// while no panel duration is set.
+
+describe("gallery copy honesty (issue #119)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function allCards(): HTMLElement[] {
+    return Array.from(
+      document.querySelectorAll(".gallery-card"),
+    ) as HTMLElement[];
+  }
+  function panelButton(selector: string): HTMLButtonElement {
+    return document.querySelector(
+      `[data-gallery-panel] ${selector}`,
+    ) as HTMLButtonElement;
+  }
+  function setPanelSlider(key: string, value: string): void {
+    const slider = document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+    const stops =
+      PANEL_SLIDER_STOPS[key as keyof typeof PANEL_SLIDER_STOPS];
+    slider.value = String(stops.indexOf(Number(value)));
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  it("intro copy counts match derived tile applicability, no overclaim", () => {
+    const html = readFileSync(
+      join(process.cwd(), "demo", "index.html"),
+      "utf8",
+    );
+    expect(html).not.toContain("drive every sample");
+    expect(html).not.toContain("each usable in both directions");
+    const cards = cardRecords(PRESETS);
+    const derived = {
+      total: cards.length,
+      mode: cards.filter(
+        (c) => c.natural === "in" || c.natural === "out",
+      ).length,
+      direction: cards.filter((c) => c.direction).length,
+      leftRightOnly: cards.filter(
+        (c) =>
+          c.direction &&
+          c.direction.map.up === null &&
+          c.direction.map.down === null,
+      ).length,
+      distance: cards.filter((c) => usesDistance(c)).length,
+      gap: cards.filter((c) => c.defaults.gap !== undefined).length,
+    };
+    // Sanity: the derived picture itself (recount after #115/#116).
+    expect(derived).toEqual({
+      total: 22,
+      mode: 12,
+      direction: 7,
+      leftRightOnly: 3,
+      distance: 2,
+      gap: 1,
+    });
+    const claim = html.match(
+      /Duration, Delay, Easing, and Loop apply to all (\d+); Mode \(Enter\/Exit\) to (\d+); Direction to (\d+) \(three of those Left\/Right only\); Distance to (\d+); Stagger gap to (\d+) \(Assemble\)/,
+    );
+    expect(claim).not.toBeNull();
+    expect(claim?.slice(1).map(Number)).toEqual([
+      derived.total,
+      derived.mode,
+      derived.direction,
+      derived.distance,
+      derived.gap,
+    ]);
+    expect(derived.leftRightOnly).toBe(3);
+    expect(html).toContain("not every control applies to every tile");
+    expect(html).toContain("source of truth");
+    // The all-22 claim is behavioural, not just copy: duration,
+    // delay, and easing land on every tile.
+    mountGallery();
+    setPanelSlider("duration", "2000");
+    setPanelSlider("delay", "500");
+    panelButton('[data-panel-easing="linear"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(2000);
+      expect(cardShownConfig(card)?.delay).toBe(500);
+      expect(cardShownConfig(card)?.easing).toBe("linear");
+    }
+  });
+
+  it("coverflow scene discloses the gallery panel does not drive it", () => {
+    const html = readFileSync(
+      join(process.cwd(), "demo", "index.html"),
+      "utf8",
+    );
+    const scene = html.slice(html.indexOf('id="scene-coverflow"'));
+    expect(scene).toContain(
+      "The gallery panel doesn&rsquo;t drive this scene — the host owns the input (Previous/Next, click, arrow keys).",
+    );
+  });
+
+  it("mode flip swaps 600/400 defaults when panel duration unset; neutral and draw-in untouched", () => {
+    mountGallery();
+    const byPreset = (name: string) =>
+      document.querySelector(
+        `.gallery-card[data-preset="${name}"]`,
+      ) as HTMLElement;
+    const initial = new Map(
+      allCards().map((c) => [c, cardShownConfig(c)?.duration]),
+    );
+    const expectMatrix = (mode: "in" | "out") => {
+      for (const card of allCards()) {
+        const natural = card.dataset.natural ?? "none";
+        const shown = cardShownConfig(card);
+        if (natural !== "in" && natural !== "out") {
+          // Neutral: mode ignored, duration never swapped — even
+          // assemble, whose 600 ms could masquerade as an enter
+          // default.
+          expect(shown?.mode).toBeUndefined();
+          expect(shown?.duration).toBe(initial.get(card));
+        } else if (card.dataset.preset === "draw-in") {
+          // Own non-standard default survives both flips.
+          expect(shown?.duration).toBe(1200);
+          expect(shown?.mode).toBe(mode === natural ? undefined : mode);
+        } else {
+          expect(shown?.duration).toBe(mode === "out" ? 400 : 600);
+          expect(shown?.mode).toBe(mode === natural ? undefined : mode);
+        }
+      }
+    };
+    const before = animateCalls.length;
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("out");
+    // Code == run: the flipped fade actually runs at 400 ms.
+    const fadeRun = animateCalls
+      .slice(before)
+      .find((c) => c.target === sampleElement(byPreset("fade")));
+    expect(fadeRun?.options.duration).toBe(400);
+    // Idempotent: Exit again changes nothing.
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("out");
+    panelButton('[data-panel-mode="in"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("in");
+    panelButton('[data-panel-mode="in"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    expectMatrix("in");
+  });
+
+  it("panel-set duration is never swapped by a mode flip", () => {
+    mountGallery();
+    setPanelSlider("duration", "2000");
+    panelButton('[data-panel-mode="out"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(2000);
+    }
+    panelButton('[data-panel-mode="in"]').click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    for (const card of allCards()) {
+      expect(cardShownConfig(card)?.duration).toBe(2000);
+    }
   });
 });
 
