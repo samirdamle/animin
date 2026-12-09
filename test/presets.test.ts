@@ -593,6 +593,7 @@ describe("presets.json (§8.6, §14.2)", () => {
       duration: 600,
       easing: "smooth",
       gap: 80,
+      distance: 24,
     });
     expect(byName.get("assemble").effects).toEqual([]);
     expect(byName.get("wipe-in").defaults.direction).toBe("bottom");

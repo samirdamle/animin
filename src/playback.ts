@@ -445,8 +445,8 @@ function finishedStub(): Animation {
  * `origin` IS forwarded (Rule N) — the children are the animations
  * of an assemble, so an explicit origin means it for them; before
  * #49 assemble validated `origin` but silently dropped it. `distance`
- * stays the definition default (24), since `distance` is not an
- * assemble parameter (§8.5).
+ * (#121) forwards the same way to each child's fade-up; unspecified
+ * keeps the child default (24).
  */
 function assembleChildConfig(config: AnimationConfig): AnimationConfig {
   // Only set the keys that are defined — a bare child config stays
@@ -470,6 +470,7 @@ function assembleChildConfig(config: AnimationConfig): AnimationConfig {
   if (config.reducedMotion !== undefined)
     childCfg.reducedMotion = config.reducedMotion;
   if (config.origin !== undefined) childCfg.origin = config.origin;
+  if (config.distance !== undefined) childCfg.distance = config.distance;
   return childCfg;
 }
 

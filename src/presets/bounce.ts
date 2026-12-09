@@ -1,4 +1,5 @@
-// bounce — emphasis preset (spec §8.3, #116). A small bounce (px)
+// bounce — emphasis preset (spec §8.3, #116, #121). A small bounce
+// of `distance` (default 12 px)
 // toward the selected direction: up by default (`top`), or
 // `bottom` / `left` / `right` — the registry resolver rewrites
 // the keyframes (§9.3); the data below carries the default up form.
@@ -10,9 +11,9 @@ export const bounce: PresetDefinition = {
   family: "emphasis",
   description: "A small bounce toward the selected direction.",
   effects: [
-    { name: "translate", keyframes: [{ y: 0 }, { y: -12 }, { y: 0 }] },
+    { name: "translate", keyframes: [{ y: 0 }, { y: "-distance" }, { y: 0 }] },
   ],
-  defaults: { duration: 500, easing: "smooth", direction: "top" },
+  defaults: { duration: 500, easing: "smooth", direction: "top", distance: 12 },
 };
 
 // Self-registration (spec §15): importing this module registers the

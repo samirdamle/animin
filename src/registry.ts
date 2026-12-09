@@ -100,8 +100,31 @@ const WIPE_INSETS: Record<string, string> = {
   right: "inset(0 0 0 100%)",
 };
 
-/** Slide-out travel per edge (px): 64 + fade, never off-viewport (§8.2). */
-const SLIDE_X: Record<string, number> = { left: -64, right: 64 };
+/**
+ * The effective `distance` param (#121): the config override when
+ * given, else the definition default. A length — number (px) or CSS
+ * length string (Rule H) — so resolvers must handle both spellings.
+ */
+function distanceParam(
+  config: AnimationConfig | undefined,
+  def: PresetDefinition,
+  fallback: number,
+): number | string {
+  const v = config?.distance ?? def.defaults.distance;
+  return typeof v === "number" || typeof v === "string" ? v : fallback;
+}
+
+/** Negate a length param: numbers arithmetically, strings as calc(). */
+function negLength(v: number | string): number | string {
+  return typeof v === "number" ? -v : `calc(-1 * ${v})`;
+}
+
+/** Scale a length param by a factor (shake's 0.75 inner stops, #121). */
+function scaleLength(v: number | string, factor: number): number | string {
+  if (factor === 0) return 0;
+  if (typeof v === "number") return v * factor;
+  return factor === 1 ? v : `calc(${factor} * ${v})`;
+}
 
 /**
  * The effective edge for a direction preset: the config's `direction`
@@ -136,7 +159,7 @@ function withClip(
   };
 }
 
-function withSlideTo(def: PresetDefinition, x: number): PresetDefinition {
+function withSlideTo(def: PresetDefinition, x: number | string): PresetDefinition {
   return {
     ...def,
     effects: def.effects.map((p) =>
@@ -198,26 +221,30 @@ function withPageTurn(
 }
 
 /**
- * Shake (#115): `top` / `bottom` shake vertically — rewrite the
- * translate keyframes onto the y axis, same amplitudes and sign
- * order. `left` / `right` / unspecified / a timing direction keep
- * the definition's horizontal form untouched, so the compiled
- * output for those is byte-identical to before #115.
+ * Shake (#115, #121): `top` / `bottom` shake vertically, `left` /
+ * `right` horizontally; `distance` is the peak amplitude (default
+ * 8) and the inner stops scale at 0.75×, same sign order. With no
+ * distance override and a horizontal edge the definition passes
+ * through untouched, so the compiled output is byte-identical to
+ * before #115/#121.
  */
 function withShake(
   def: PresetDefinition,
   config: AnimationConfig | undefined,
 ): PresetDefinition {
   const edge = effectiveEdge(config, EDGES4, def.defaults.direction ?? "left");
-  if (edge !== "top" && edge !== "bottom") return def;
+  const vertical = edge === "top" || edge === "bottom";
+  if (!vertical && config?.distance === undefined) return def;
+  const distance = distanceParam(config, def, 8);
+  const axis = vertical ? "y" : "x";
   return {
     ...def,
     effects: def.effects.map((p) =>
       p.name === "translate"
         ? {
             ...p,
-            keyframes: (p.keyframes ?? []).map((k) => ({
-              y: (k as { x?: number }).x ?? 0,
+            keyframes: [0, -1, 1, -0.75, 0.75, 0].map((factor) => ({
+              [axis]: scaleLength(distance, factor),
             })),
           }
         : p,
@@ -248,11 +275,11 @@ function withSpin(
 }
 
 /**
- * Bounce (#116): bounce toward the selected edge — `top` (default)
- * is the definition's up form; `bottom` flips the y sign, `left` /
- * `right` move the keyframes onto the x axis. Unspecified / a
- * timing direction keep the definition untouched, byte-identical
- * to before #116.
+ * Bounce (#116, #121): bounce toward the selected edge by `distance`
+ * (default 12) — `top` (default) is the definition's up form (the
+ * compiler substitutes `-distance`); `bottom` flips the y sign,
+ * `left` / `right` move the keyframes onto the x axis. Unspecified
+ * keeps the definition untouched, byte-identical to before #116.
  */
 function withBounce(
   def: PresetDefinition,
@@ -260,8 +287,13 @@ function withBounce(
 ): PresetDefinition {
   const edge = effectiveEdge(config, EDGES4, def.defaults.direction ?? "top");
   if (edge === "top") return def;
+  const distance = distanceParam(config, def, 12);
   const peak =
-    edge === "bottom" ? { y: 12 } : edge === "left" ? { x: -12 } : { x: 12 };
+    edge === "bottom"
+      ? { y: distance }
+      : edge === "left"
+        ? { x: negLength(distance) }
+        : { x: distance };
   const rest = edge === "bottom" ? { y: 0 } : { x: 0 };
   return {
     ...def,
@@ -303,7 +335,11 @@ export function resolvePreset(
       EDGES2,
       def.defaults.direction ?? "left",
     );
-    return withSlideTo(def, SLIDE_X[edge]);
+    // Left is the definition's `-distance` form (compiler
+    // substitution, #121); right needs the positive spelling.
+    return edge === "left"
+      ? def
+      : withSlideTo(def, distanceParam(config, def, 64));
   }
   if (name === "page-turn") return withPageTurn(def, config);
   if (name === "shake") return withShake(def, config);
