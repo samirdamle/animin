@@ -1,7 +1,7 @@
 // Animin — preset registry (spec §8, §9.3).
 //
 // The registry is the map, not the catalogue: it holds name → definition
-// and knows nothing about the 25 built-ins except the direction mapping
+// and knows nothing about the 26 built-ins except the direction mapping
 // below. The built-in definitions live in `src/presets/` as data and
 // register themselves on import, so the core bundle (`src/index.ts` →
 // `dist/animin.min.js`) carries the registry but not the catalogue data
@@ -13,7 +13,7 @@
 // import; the demo gallery (D3/D4) imports the entry.
 //
 // Direction mapping (spec §8): `direction` on wipe-in / wipe-out /
-// slide-out is a preset *parameter* (an edge), not the timing field —
+// slide-out / page-turn is a preset *parameter* (an edge), not the timing field —
 // the validator already keeps the two value sets apart (§3.1). A bare
 // scalar substitution cannot select an inset edge, so the registry
 // resolves the direction before the compiler sees the definition: the
@@ -144,6 +144,58 @@ function withSlideTo(def: PresetDefinition, x: number): PresetDefinition {
   };
 }
 
+/** A finite-number param override, else the definition default. */
+function numParam(
+  config: AnimationConfig | undefined,
+  def: PresetDefinition,
+  key: string,
+  fallback: number,
+): number {
+  const v = config?.[key] ?? def.defaults[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+
+/**
+ * Page-turn (#110): rewrite the tilt stops for the effective hinge
+ * edge, angle, perspective, and depth, and inject the hinge origin
+ * into the defaults (the compiler reads it as the preset origin; an
+ * explicit config `origin` — Rule N — still wins). Natural `in`
+ * form: rotateY starts at the signed angle (left hinge negative,
+ * right hinge positive) and settles to 0, with the offset-1/3 stop
+ * at two-thirds of the angle so the turn progresses across the
+ * whole run while opacity completes its first-third beat. Rule M
+ * inversion mirrors the stops for `out`. The definition's own
+ * effects carry the default left/90/1000/0 form for the catalogue
+ * data; this resolver is what makes the params real.
+ */
+function withPageTurn(
+  def: PresetDefinition,
+  config: AnimationConfig | undefined,
+): PresetDefinition {
+  const edge = effectiveEdge(config, EDGES2, def.defaults.direction ?? "left");
+  const angle = numParam(config, def, "angle", 90);
+  const perspective = numParam(config, def, "perspective", 1000);
+  const depth = numParam(config, def, "depth", 0);
+  const signed = edge === "left" ? -angle : angle;
+  const stop = (fraction: number, offset: number) => ({
+    value: {
+      y: signed * fraction,
+      perspective,
+      depth: depth * fraction,
+    },
+    offset,
+  });
+  return {
+    ...def,
+    defaults: { ...def.defaults, origin: `${edge} center` },
+    effects: def.effects.map((p) =>
+      p.name === "tilt"
+        ? { ...p, keyframes: [stop(1, 0), stop(2 / 3, 1 / 3), stop(0, 1)] }
+        : p,
+    ),
+  };
+}
+
 /**
  * The compiler's preset resolver (spec §4.3, §9.3): return the
  * definition for `name`, or `undefined` when unknown (the compiler
@@ -178,5 +230,6 @@ export function resolvePreset(
     );
     return withSlideTo(def, SLIDE_X[edge]);
   }
+  if (name === "page-turn") return withPageTurn(def, config);
   return def;
 }

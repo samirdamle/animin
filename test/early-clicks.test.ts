@@ -57,7 +57,7 @@ const PRESETS = (
 
 function renderFullGallery(): void {
   document.body.innerHTML = renderGallery(PRESETS);
-  // Play runs ALL 21 tiles now (#91), so the draw-in tile runs on
+  // Play runs ALL 22 tiles now (#91), so the draw-in tile runs on
   // every Play — jsdom has no SVG geometry API, so stub its
   // getTotalLength() or the run throws inside the cascade timer.
   const drawIn = document.querySelector(

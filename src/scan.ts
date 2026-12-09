@@ -277,8 +277,8 @@ export function parseSequenceString(value: string): SequenceStringParse {
       }
       const key = tok.slice(0, colon);
       const raw = tok.slice(colon + 1);
-      if (!["dur", "del", "eas", "dir", "dist"].includes(key)) {
-        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist"]);
+      if (!["dur", "del", "eas", "dir", "dist", "ang", "per", "dep"].includes(key)) {
+        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist", "ang", "per", "dep"]);
         fail(
           `unknown option "${tok}"${hint ? ` — did you mean "${hint}:"?` : ""}`,
         );
@@ -322,13 +322,27 @@ export function parseSequenceString(value: string): SequenceStringParse {
           fail(`"${tok}" does not apply to preset "${name}"`);
         }
         cfg.direction = edge as AnimationConfig["direction"];
-      } else {
+      } else if (key === "dist") {
         const m = /^(-?\d+(?:\.\d+)?)(px)?$/.exec(raw);
         if (!m) fail(`bad distance "${tok}" — use e.g. "dist:24" or "dist:48px"`);
         if (PRESET_META[name][2].distance === undefined) {
           fail(`"${tok}" does not apply to preset "${name}"`);
         }
         cfg.distance = Number((m as RegExpExecArray)[1]);
+      } else {
+        // 3D options (#110): ang: degrees, per:/dep: px. Bare number
+        // or the matching suffix; range checks ride validate() at
+        // the end, so an out-of-range value fails the whole string.
+        const param = { ang: "angle", per: "perspective", dep: "depth" }[key] as string;
+        const suffix = key === "ang" ? "deg" : "px";
+        const m = new RegExp(`^(-?\\d+(?:\\.\\d+)?)(${suffix})?$`).exec(raw);
+        if (!m) {
+          fail(`bad ${param} "${tok}" — use e.g. "${key}:${key === "ang" ? "90" : key === "per" ? "1000" : "-140"}"`);
+        }
+        if (PRESET_META[name][2][param] === undefined) {
+          fail(`"${tok}" does not apply to preset "${name}"`);
+        }
+        cfg[param] = Number((m as RegExpExecArray)[1]);
       }
     }
     return cfg;
@@ -595,7 +609,15 @@ function hasLengthDash(effects: PrimitiveConfig[] | undefined): boolean {
  * (`event`), or a handle (`manual`). A custom preset resolving to a
  * length dashoffset is caught after compiling, in `wire()`.
  */
-function needsWaapi(config: AnimationConfig): boolean {
+function needsWaapi(config: AnimationConfig, el?: Element): boolean {
+  // SVG tilt degrades in playback (#108), so it cannot take the CSS path.
+  if (
+    el?.namespaceURI === "http://www.w3.org/2000/svg" &&
+    Array.isArray(config.effects) &&
+    config.effects.some((p) => p.name === "tilt")
+  ) {
+    return true;
+  }
   const hasEffects =
     Array.isArray(config.effects) && config.effects.length > 0;
   if (config.preset === "assemble" && !hasEffects) return true;
@@ -636,8 +658,16 @@ function wireCss(
     if (svg && hasTransform) {
       style.setProperty("transform-box", "fill-box");
       style.setProperty("transform-origin", compiled.origin ?? "center");
-    } else if (compiled.origin !== undefined) {
-      style.setProperty("transform-origin", compiled.origin);
+    } else if (
+      compiled.origin !== undefined ||
+      compiled.keyframes.some(
+        (kf) =>
+          typeof kf.transform === "string" &&
+          kf.transform.includes("perspective("),
+      )
+    ) {
+      // Tilt centre origin (#108), same rule as playback.
+      style.setProperty("transform-origin", compiled.origin ?? "center");
     }
   };
   const restoreOrigin = (): void => {
@@ -702,7 +732,7 @@ function wire(item: Item, staggerMs: number): void {
     const delay = baseDelay + staggerMs;
     const cfg =
       staggerMs === 0 ? config : { ...config, delay };
-    if (needsWaapi(config)) {
+    if (needsWaapi(config, el)) {
       animin(el, cfg);
     } else {
       const compiled = compile(config, resolvePreset);
@@ -711,7 +741,14 @@ function wire(item: Item, staggerMs: number): void {
       const dashLength = compiled.keyframes.some((kf) =>
         Object.values(kf).some((v) => v === "length"),
       );
-      if (dashLength) animin(el, cfg);
+      const svgTilt =
+        el.namespaceURI === "http://www.w3.org/2000/svg" &&
+        compiled.keyframes.some(
+          (kf) =>
+            typeof kf.transform === "string" &&
+            kf.transform.includes("perspective("),
+        );
+      if (dashLength || svgTilt) animin(el, cfg);
       else
         wireCss(
           el,
@@ -749,7 +786,7 @@ export function scan(root?: Element | Document): void {
   const scope: Element | Document =
     node?.nodeType === 1 ? (node as Element) : doc;
 
-  // Preset classes (§10.3): one query for all 25 names; each distinct
+  // Preset classes (§10.3): one query for all 26 names; each distinct
   // preset compiles once with defaults and its class rule is injected.
   // `draw-in` / `assemble` cannot live in a stylesheet — they go
   // through `animin()`, as §10.3 requires for draw-in.

@@ -72,7 +72,7 @@ const TRIGGER_PARAMS: Record<string, string[]> = {
   manual: [],
 };
 const PRIMITIVE_NAMES = [
-  "opacity", "translate", "scale", "rotate", "filter", "clip-path", "stroke-dashoffset",
+  "opacity", "translate", "scale", "rotate", "filter", "clip-path", "stroke-dashoffset", "tilt",
 ];
 const EDGES4 = ["top", "bottom", "left", "right"];
 const EDGES2 = ["left", "right"];
@@ -258,6 +258,10 @@ const VALUE_CHECK: Record<string, [(v: unknown) => boolean, string, string]> = {
   e4: [(v) => isStr(v) && EDGES4.includes(v), `one of: ${quoted(EDGES4)}`, '"bottom"'],
   e2: [(v) => isStr(v) && EDGES2.includes(v), `one of: ${quoted(EDGES2)}`, '"left"'],
   num0: [(v) => isNum(v) && v >= 0, "a number ≥ 0", "1"],
+  // Tilt fields (#108): angles, perspective, depth.
+  ang: [(v) => isNum(v) && v >= -180 && v <= 180, "a number of degrees, -180–180", "-45"],
+  per: [(v) => isNum(v) && v > 0, "a number of px > 0", "1000"],
+  dep: [(v) => isNum(v) && v >= -2000 && v <= 2000, "a number of px, -2000–2000", "-140"],
 };
 
 /** Trigger parameter specs: [predicate, expected, fix] per parameter. */
@@ -361,6 +365,14 @@ function checkPrimitiveValue(
       return;
     }
     checkObjKeys(v, path, errors, [["x", "pos"], ["y", "pos"]]);
+    return;
+  }
+  if (name === "tilt") {
+    if (!isRecord(v)) {
+      fail(errors, path, v, "a tilt object", `Use ${leaf(path)}: { y: -45 }.`);
+      return;
+    }
+    checkObjKeys(v, path, errors, [["x", "ang"], ["y", "ang"], ["perspective", "per"], ["depth", "dep"]]);
     return;
   }
   // filter
@@ -528,7 +540,7 @@ function validateAnimation(
   chk(cfg, "iterations", path, errors, (v) => v === "infinite" || (isNum(v) && v >= 1), 'a number ≥ 1 or "infinite"', "Use iterations: 1.");
 
   // `direction`: the timing field, unless the value is a preset edge
-  // (wipe-in/out, slide-out) — the two value sets are disjoint.
+  // (wipe-in/out, slide-out, page-turn) — the two value sets are disjoint.
   if ("direction" in cfg) {
     const v = cfg.direction;
     const edgeKind = meta !== undefined ? meta[2].direction : undefined;
@@ -540,10 +552,16 @@ function validateAnimation(
         errors,
         j(path, "direction"),
         v,
-        edgeKind !== undefined
-          ? `one of: ${quoted(TIMING_DIRECTIONS)}, or a preset direction`
-          : `one of: ${quoted(TIMING_DIRECTIONS)}`,
-        `Use direction: "normal".`,
+        edgeKind === "e2"
+          ? `one of: ${quoted(TIMING_DIRECTIONS)}, "left", "right"`
+          : edgeKind !== undefined
+            ? `one of: ${quoted(TIMING_DIRECTIONS)}, or a preset direction`
+            : `one of: ${quoted(TIMING_DIRECTIONS)}`,
+        // Page-turn / slide-out edges are left/right only (#110):
+        // up/down get the concrete fix, not the timing default.
+        edgeKind === "e2"
+          ? `Use direction: "left" or "right".`
+          : `Use direction: "normal".`,
       );
     }
   }

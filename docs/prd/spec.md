@@ -14,7 +14,7 @@ Conventions in this spec: **[Decided]** marks a settled decision (Samir, 2026-12
 
 ## 2. Goals / non-goals
 
-**Goals.** [Decided] Animin v0.1 ships the smallest complete animation library that is still the most capable: a CSS-native engine (JS compiles config → native animation work; the browser moves), a single JSON-able config schema usable from JS, HTML attributes, CSS, and JSON, seven composable primitives, ~25 named presets as data, sequence/stagger composition, declarative triggers, and AI-agent ergonomics (published JSON Schema, preset catalogue as data, deterministic output, errors that name the fix). Core ≤ 15 kB gzipped, hard and measured. ESM-only, zero dependencies, TypeScript types included.
+**Goals.** [Decided] Animin v0.1 ships the smallest complete animation library that is still the most capable: a CSS-native engine (JS compiles config → native animation work; the browser moves), a single JSON-able config schema usable from JS, HTML attributes, CSS, and JSON, eight composable primitives, 26 named presets as data, sequence/stagger composition, declarative triggers, and AI-agent ergonomics (published JSON Schema, preset catalogue as data, deterministic output, errors that name the fix). Core ≤ 19 kB gzipped, hard and measured. ESM-only, zero dependencies, TypeScript types included.
 
 **Non-goals (v0.1).** [Decided] Scroll-linked scrubbing (v0.2); spring/physics solver; framework bindings (separate package later, §17 Q8); GUI timeline editor; Lottie-style format/player; SVG attribute animation beyond CSS (e.g. `d` path morphing); CJS build (only if users ask). **Non-goals, ever:** a video editor/renderer; a game engine; a kitchen-sink match for a full tween engine's plugin ecosystem.
 
@@ -58,7 +58,7 @@ interface AnimationConfig {
 ```ts
 interface PrimitiveConfig {
   name: "opacity" | "translate" | "scale" | "rotate"
-      | "filter" | "clip-path" | "stroke-dashoffset";   // required
+      | "filter" | "clip-path" | "stroke-dashoffset" | "tilt";   // required
   from?: PrimitiveValue;              // default: identity (no visible change)
   to?: PrimitiveValue;                // default: identity
   keyframes?: PrimitiveValue[];       // default: none — overrides from/to
@@ -70,10 +70,11 @@ interface PrimitiveConfig {
   //   filter: { blur?: Length, brightness?: number }
   //   clip-path: { shape: "inset", from: string, to: string }
   //   stroke-dashoffset: { from?: number | "length", to?: number }
+  //   tilt: { x?: number, y?: number, perspective?: number, depth?: number }
 }
 ```
 
-- **Rule F:** `from` and `to` default to the identity value of the primitive (opacity `1`, translate `{x:0,y:0}`, scale `1`, rotate `0`, filter `{blur:0, brightness:1}`, clip-path `inset(0)`, dashoffset `0`). A primitive whose `from` equals its `to` is legal and a no-op — presets and authors supply the values; the primitive itself never invents motion.
+- **Rule F:** `from` and `to` default to the identity value of the primitive (opacity `1`, translate `{x:0,y:0}`, scale `1`, rotate `0`, filter `{blur:0, brightness:1}`, clip-path `inset(0)`, dashoffset `0`, tilt `{x:0, y:0, depth:0}`). A primitive whose `from` equals its `to` is legal and a no-op — presets and authors supply the values; the primitive itself never invents motion.
 - **Rule G:** `keyframes`, when present, is the full keyframe list and `from`/`to` are ignored. It must have ≥ 2 entries. This is how multi-step presets (`shake`, `bounce`, `wiggle`, `heartbeat`, §8) are expressed — still data, still over one primitive.
 - **Rule H (lengths):** a `Length` is a number (pixels) or a CSS length string (`"24px"`, `"10%"`, `"2em"`). Percentages resolve against the target's own box, per CSS. A bare string that is not a valid CSS length fails validation.
 
@@ -178,7 +179,7 @@ Published at `schema/animin.schema.json` in the repo and shipped in the npm pack
 
 ## 4. Primitives
 
-Seven atoms. Every preset in §8 is data over these; no preset has code of its own. Each primitive compiles to one entry in a single compiled keyframe set per animation (all primitives of one animation share one `@keyframes` rule / one WAAPI `Keyframe[]` — never one animation per primitive).
+Eight atoms. Every preset in §8 is data over these; no preset has code of its own. Each primitive compiles to one entry in a single compiled keyframe set per animation (all primitives of one animation share one `@keyframes` rule / one WAAPI `Keyframe[]` — never one animation per primitive).
 
 ### 4.1 Parameter and compilation table
 
@@ -191,9 +192,10 @@ Seven atoms. Every preset in §8 is data over these; no preset has code of its o
 | `filter` | `{ blur?: Length, brightness?: number }` | blur `≥ 0`; brightness `≥ 0` | CSS `filter: blur() brightness()` |
 | `clip-path` | `{ shape: "inset", from: string, to: string }` + `direction?: "top" \| "bottom" \| "left" \| "right"` | inset strings, e.g. `inset(0 0 100% 0)` | CSS `clip-path: inset(...)` |
 | `stroke-dashoffset` | `{ from?: number \| "length", to?: number }` | px in SVG user units; `"length"` = measured path length | WAAPI only (§4.3, §11) |
+| `tilt` | `{ x?: number, y?: number, perspective?: number, depth?: number }` | `x`/`y` rotateX/rotateY degrees `-180–180`; `perspective` px `> 0` (default 1000); `depth` translateZ px `-2000–2000` (negative = away) | CSS `transform: perspective(p) translate3d(x, y, depth) rotateX() rotateY()` (3D perspective, #108) |
 
-- **Transform order (locked):** when one animation uses several transform primitives, the compiled `transform` is always `translate(x, y) rotate(a) scale(sx, sy)` — translate, then rotate, then scale. Authors cannot reorder; predictability beats flexibility here, and any order can be expressed by splitting into two animations.
-- **Identity defaults (§3.2 Rule F):** `opacity 1`, `translate {0,0}`, `scale 1`, `rotate 0`, `filter {blur: 0, brightness: 1}`, `clip-path inset(0)`, `dashoffset 0`.
+- **Transform order (locked):** when one animation uses several transform primitives, the compiled `transform` is always `translate(x, y) rotate(a) scale(sx, sy)` — translate, then rotate, then scale. With `tilt` present the locked 3D order is `perspective(p) translate3d(x, y, depth) rotateX(a) rotateY(b) rotate(a) scale(sx, sy)` (`rotate`/`scale` fragments only when those primitives are used; `perspective()` only when tilt is used, so 2D-only output is byte-identical to pre-tilt). Authors cannot reorder; predictability beats flexibility here, and any order can be expressed by splitting into two animations. Perspective is a constant of the tilt primitive — the first specified value wins for every stop (default `1000px`) — not an animated value. Tilt rotates around the centre by default; Rule N `origin` wins.
+- **Identity defaults (§3.2 Rule F):** `opacity 1`, `translate {0,0}`, `scale 1`, `rotate 0`, `filter {blur: 0, brightness: 1}`, `clip-path inset(0)`, `dashoffset 0`, `tilt {x:0, y:0, depth:0}` (perspective alone is legal and a visual no-op).
 - **Multi-keyframe primitives:** `keyframes` entries use the same value shapes as `from`/`to`. Offsets are evenly spaced unless an entry is an object `{ value, offset }` with `offset` in `0–1`. Offsets must be non-decreasing; a decreasing offset fails validation.
 
 ### 4.2 CSS custom properties — naming [Proposal]
@@ -213,6 +215,10 @@ Seven atoms. Every preset in §8 is data over these; no preset has code of its o
 | `--an-blur` | blur from-value | `8px` |
 | `--an-clip` | clip-path from-value | `inset(0 0 100% 0)` |
 | `--an-dash` | dashoffset from-value (px) | `320` |
+| `--an-from-tilt-x`, `--an-to-tilt-x` | tilt rotateX from/to values | `0deg` |
+| `--an-from-tilt-y`, `--an-to-tilt-y` | tilt rotateY from/to values | `-45deg`, `0deg` |
+| `--an-perspective` | tilt perspective (constant) | `1000px` |
+| `--an-from-depth`, `--an-to-depth` | tilt depth (translateZ) from/to values | `-140px`, `0px` |
 
 Rules: the compiler writes timing variables on the target element's inline style; value variables are written only for primitives the animation actually uses. A keyframe rule references the variables (e.g. `from { opacity: var(--an-from-opacity, 0) }`) — so retuning in plain CSS works without re-compiling: changing `--an-duration` on an element retunes its next run. `--an-easing` feeds the per-keyframe timing functions (§4.3, #94): each keyframe block references it with the compiled easing as fallback, so retuning the easing in plain CSS still works without re-compiling — the animation-level timing function is linear. Variables are the parameter channel; the config is the source of truth at authoring time.
 
@@ -306,6 +312,7 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | `zoom-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; scale keyframes `0.8 → 0.8 → 1` at offsets `0 / 0.5 / 1` | two beats (#69): the fade completes in the first half while the scale holds, then the scale grows in the second half while the element is fully visible. The beat boundary is in wall time (#94): the easing rides the keyframes (§4.3), so offset `0.5` is 50% of the run. The old single-clock version grew only ~0.9 px of its 6.4 px while opacity was ≥ 0.8 — the zoom read as a side effect of appearing. `scale` param, default `0.8` (was `0.9`: 20% on a 64 px sample is 13 px, all of it visible, vs 10% / 6 px, most of it while fading in) |
 | `blur-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; filter blur keyframes `blur → blur → 0` at offsets `0 / 0.5 / 1` | two beats (#69), same fix as `zoom-in`: the fade completes in the first half while the blur holds, then the blur sharpens in the second half while the element is fully visible. Same wall-time rule as `zoom-in` (#94, §4.3). The old version had only ~2 px of its 8 px blur left by the time opacity reached 0.8, and its pixel-change curve was indistinguishable from a plain `fade` |
 | `wipe-in` | clip-path `inset(0 0 100% 0) → inset(0)` | reveals upward; `direction` param: `bottom` default, `top`/`left`/`right` map to the matching inset edge |
+| `page-turn` | tilt rotateY `-angle → 0` (left hinge) with the offset-1/3 stop at two-thirds of the angle; opacity keyframes `0 → 1` by offset `1/3`, then held | 3D page turn (#110), single-sided (no back face). `direction` param: `left` default (hinge at left edge, `mode: "out"` is rotateY `0 → -90`) / `right` (hinge at right edge, out is `0 → 90`); up/down invalid — fix `Use direction: "left" or "right".` Params: `angle` default `90` (−180–180), `perspective` default `1000` (> 0), `depth` default `0` (−2000–2000, far-endpoint translateZ). Hinge origin (`left center` / `right center`) is preset-declared; explicit `origin` (Rule N) overrides it. Out mode fades opacity `1 → 0` in the last third (Rule M mirror) |
 
 ### 8.2 Exit (duration 400, easing smooth)
 
@@ -353,7 +360,7 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 
 ## 9. JS API
 
-Minimal surface: `animin()`, `sequence()`, the registry functions, `validate()`, and `scan()`. Nothing beyond what §3–§7 needs.
+Minimal surface: `animin()`, `sequence()`, `coverflow()`, the registry functions, `validate()`, and `scan()`. Nothing beyond what §3–§7 needs.
 
 ### 9.1 `animin(target, config): Animation`
 
@@ -426,6 +433,42 @@ interface PresetDefinition {
 
 `(string & {})` keeps autocomplete for the known names while still accepting registered custom names — a standard trick, and the reason the JSON Schema (§3.5) lists only built-ins while runtime validation accepts registered ones.
 
+### 9.6 `coverflow(container, options): CoverflowHandle` (3D perspective, #109)
+
+Multi-card 3D layout over the `tilt` primitive (§4.1): the active card faces the viewer flat, side cards are pushed back in depth and rotated around the vertical axis. JS-only in v1 — no attribute/string form. The host owns carousel state and input (buttons, keyboard, click, routing, autoplay); Animin owns the motion. The helper adds no event listeners, is not a carousel component, and has no drag physics.
+
+```ts
+function coverflow(container: Element, options: CoverflowOptions): CoverflowHandle;
+
+interface CoverflowOptions {
+  active: number;        // centre card index, required
+  angle?: number;        // rotateY degrees at offset ±1, default 45
+  perspective?: number;  // px, default 1000
+  spacing?: number;      // fraction of card width per offset step, default 0.55
+  depth?: number;        // px back per offset step, default 140
+  scale?: number;        // multiplier per offset step, default 0.88
+  opacity?: number;      // multiplier per offset step, default 0.72
+  visible?: number;      // max |offset| shown, default 3
+  duration?: number;     // ms, default 600
+  easing?: EasingName | string;  // default "smooth"
+  reducedMotion?: "auto" | "instant" | "off";  // default "auto" (§12)
+}
+
+interface CoverflowHandle {
+  readonly animations: Animation[];   // native, in card (DOM) order
+  readonly finished: Promise<void>;   // resolves on settle (finish or cancel)
+  readonly totalDuration: number;     // the transition duration, ms
+  cancel(): void;                     // freeze cards at current positions
+}
+```
+
+- **Layout maths (locked).** Children are cards in DOM order; offset = index − active. The host stacks/centres the cards with CSS layout; the helper only transforms them. Centre (offset 0): `rotateY(0)`, depth 0, scale 1, opacity 1 — flat. Side card at offset `o`: translateX `o × spacing × cardWidth` (cardWidth = the centre card's layout width), rotateY `−sign(o) × angle` capped at ±60°, depth `−|o| × depth` clamped to the tilt range (−2000 px), scale `scale^|o|`, opacity `opacity^|o|`. Stacking (`z-index`) decreases with |offset| so the centre overlaps its neighbours.
+- **Hidden cards.** |offset| > `visible`: opacity 0, `pointer-events: none`, `aria-hidden="true"`. Only the centre card is tabbable (side cards get `tabindex="-1"` when focusable; the original tabindex is restored when a card becomes centre) — the host may override after the call.
+- **Perspective (decided by prototype, #109).** Per-card `perspective()` in each card's transform (the tilt primitive's locked order), not container `perspective` + `preserve-3d`. The prototype rendered both variants in Chromium with identical card states: **0 differing pixels** and identical card rects (centre 200×240, ±1 120.1×196, ±2 100.4×151.7) — the variants coincide because the cards share the stage centre, so the perspective origins are the same point. Per-card therefore wins on the tie-breakers: it mutates no host layout, survives `overflow: hidden` on the stage (which forces `preserve-3d` flat), and reuses the one compiler instead of hand-built keyframes.
+- **Re-call.** Calling again with a new `active` animates from the cards' current positions: the in-flight run is sampled at its eased progress and cancelled first, so a mid-flight change never snaps to a stale target. The first call fans out from the cards' natural (identity) positions. `cancel()` freezes cards at their sampled positions via inline styles — a layout helper's cancel never snaps cards back to their natural stack — and a later call animates from the freeze.
+- **Host-state mistakes never throw.** Out-of-range or fractional `active` clamps/rounds with one `console.warn`; an empty container is a no-op with one warning and an already-settled handle. Invalid options (unknown keys, out-of-range numbers, unknown easing) throw `AniminError` with field/expected/fix (§3.4).
+- **Reduced motion (§12).** `auto` reads the OS preference per call; when set (or `reducedMotion: "instant"`), the layout is flat and static — no rotation, no depth, applied immediately — with the centre emphasised by opacity/scale only and always visible/operable. `off` always animates in 3D.
+
 ## 10. HTML-attribute + CSS surfaces
 
 ### 10.1 Recommendation for Q7 [Proposal]
@@ -446,7 +489,7 @@ interface PresetDefinition {
 ```
 
 - `data-animin="<preset>"` is required on an annotated element; it is the preset name (§8). For a custom (non-preset) animation, `data-animin="custom"` with `data-animin-effects` holding a JSON-encoded `PrimitiveConfig[]`. This is the documented escape hatch for one-off custom effects in markup — JSON in an attribute is ugly and untyped, so the JS API is the recommended path for custom effects, but the attribute form works and is supported.
-- Attribute → config mapping is one-to-one with §3.1 field names, lowercased after the `data-animin-` prefix: `duration`, `delay`, `easing`, `origin`, `iterations`, `direction`, `fill`, `trigger`, `mode`, `interrupt`, `reduced-motion` (→ `reducedMotion`), `distance`, `once`, `threshold`, `root-margin` (→ `rootMargin`), `reverse`, `name` (event trigger). Numbers parse as ms; `"true"`/`"false"` parse as booleans. An unparsable value is a validation error surfaced as a `console.warn` naming the element and attribute (attributes cannot throw — the page must keep rendering).
+- Attribute → config mapping is one-to-one with §3.1 field names, lowercased after the `data-animin-` prefix: `duration`, `delay`, `easing`, `origin`, `iterations`, `direction`, `fill`, `trigger`, `mode`, `interrupt`, `reduced-motion` (→ `reducedMotion`), `distance`, `angle`, `perspective`, `depth`, `once`, `threshold`, `root-margin` (→ `rootMargin`), `reverse`, `name` (event trigger). Numbers parse as ms; `"true"`/`"false"` parse as booleans. An unparsable value is a validation error surfaced as a `console.warn` naming the element and attribute (attributes cannot throw — the page must keep rendering).
 - `data-animin-stagger` / `data-animin-stagger-from` are grouping attributes, not config fields: `stagger` is not an `AnimationConfig` field (§3.1, §5.2), so these two never enter the config. The scanner groups elements sharing one config and one stagger value and offsets each element's delay in document order (re-sorted by `from`) — the same scheduling as a multi-target step (§5.2).
 - **Activation:** `animin.scan(root = document)` wires every `[data-animin]` element under `root`. The CDN global build calls `scan()` automatically on `DOMContentLoaded`; the ESM build does not auto-scan (explicit is better in bundled apps — the author calls `scan()` once). Re-scanning is safe: already-wired elements are skipped (marked with `data-animin-wired`).
 - **Equivalence rule (tested, §16):** an attribute set and the JS config with the same fields must compile to the identical keyframe set and name (§4.3). The attribute surface is a spelling of the config, not a second implementation. A drift between them is a bug.
@@ -468,11 +511,11 @@ One string in `data-animin` declares a whole sequence — parallel and serial an
 
 Reads as: wipe in over 2s (smooth, entering) in parallel with zoom-in over 4s — then fade-out over 4s, starting 1s after the group finishes.
 
-- **Grammar:** `sequence := group ("|" group)*`; `group := term ("+" term)*`; `term := animation | "(" sequence ")"`; `animation := preset-name (option | flag)*`. Whitespace is free around operators and tokens. `+` = parallel (terms start together at the group's start); `|` = series (the next group starts when the previous finishes); parentheses group a sequence as one term. Options/flags may appear in any order after the preset name. Preset names are the 25 catalogue names (§8); anything else is a parse error.
+- **Grammar:** `sequence := group ("|" group)*`; `group := term ("+" term)*`; `term := animation | "(" sequence ")"`; `animation := preset-name (option | flag)*`. Whitespace is free around operators and tokens. `+` = parallel (terms start together at the group's start); `|` = series (the next group starts when the previous finishes); parentheses group a sequence as one term. Options/flags may appear in any order after the preset name. Preset names are the 26 catalogue names (§8); anything else is a parse error.
 - **Timing:** one animation's run length is `delay + duration` (delay relative to its group's start); a parallel group's length is the max of its terms; a serial sequence's length is the sum of its groups. A `del:` on a serial term delays it relative to its own group's start — after the previous group finished. The string compiles to the same `SequenceConfig`/Timeline the JS API builds (one compiler, §10.2 equivalence), via a hand-written recursive-descent parser in `src/scan.ts`.
-- **Options (v1, minimal):** `dur:` / `del:` — time (`2s`, `500ms`, bare number = ms); `eas:` — short code (`l` linear, `e` ease, `ei` ease-in, `eo` ease-out, `eio` ease-in-out, `s` smooth, `o` overshoot) or full name, registered custom easings by full name, raw `cubic-bezier(...)`/`steps(...)` not accepted; `dir:` — `u`/`d`/`l`/`r` or full word, mapping to the preset direction edge (only where the preset takes one); `dist:` — px (bare number = px, `px` suffix allowed, only where the preset takes `distance`). Flags: `ent` = mode in, `out` = mode out; no flag = the preset's natural direction (Rule M inversion applies). `in` is not a flag. A duplicate key/flag on one animation is a parse error.
+- **Options (v1, minimal):** `dur:` / `del:` — time (`2s`, `500ms`, bare number = ms); `eas:` — short code (`l` linear, `e` ease, `ei` ease-in, `eo` ease-out, `eio` ease-in-out, `s` smooth, `o` overshoot) or full name, registered custom easings by full name, raw `cubic-bezier(...)`/`steps(...)` not accepted; `dir:` — `u`/`d`/`l`/`r` or full word, mapping to the preset direction edge (only where the preset takes one); `dist:` — px (bare number = px, `px` suffix allowed, only where the preset takes `distance`); `ang:` — degrees (bare number or `deg` suffix, −180–180, only where the preset takes `angle` — `page-turn`); `per:` — perspective px (bare or `px`, > 0, `page-turn`); `dep:` — depth px (bare or `px`, −2000–2000, `page-turn`), e.g. `page-turn dir:l ang:90 dur:800ms`. Flags: `ent` = mode in, `out` = mode out; no flag = the preset's natural direction (Rule M inversion applies). `in` is not a flag. A duplicate key/flag on one animation is a parse error.
 - **Coexistence:** when a sequence string is present, `data-animin-*` animation fields are ignored (one `console.warn` naming them) — the string is the whole declaration. Trigger params (`trigger`, `once`, `threshold`, `rootMargin`, `reverse`, `name`, `target`) still apply: they say *when* it runs, not *what* runs. No trigger means `load`.
-- **Errors (§10.2 — attributes never throw):** any parse error (unknown preset/key/easing/direction, bad time/distance, duplicate key, unbalanced parenthesis, empty group, an option the preset does not take) → `console.warn` naming the element and the offending token, element left unwired. Whole-string fail: one bad token ignores the entire attribute — never run half the declared sequence. A suggestion is offered only for an exact-prefix/edit-distance-1 near miss with exactly one candidate.
+- **Errors (§10.2 — attributes never throw):** any parse error (unknown preset/key/easing/direction, bad time/distance/angle/perspective/depth, out-of-range 3D option, duplicate key, unbalanced parenthesis, empty group, an option the preset does not take) → `console.warn` naming the element and the offending token, element left unwired. Whole-string fail: one bad token ignores the entire attribute — never run half the declared sequence. A suggestion is offered only for an exact-prefix/edit-distance-1 near miss with exactly one candidate.
 - **Out of v1 (explicit):** stagger/`gap:`, origin/`org:`, repetition (`inf`/`xN` — preset iteration defaults apply), triggers inside the string, JS API strings, custom effects (`custom` stays the path).
 
 ## 11. SVG handling
@@ -480,6 +523,7 @@ Reads as: wipe in over 2s (smooth, entering) in parallel with zoom-in over 4s �
 - **Transform origin (locked):** for SVG targets, the compiler sets `transform-box: fill-box` and `transform-origin: center` on the target (inline style) whenever a transform primitive (`translate`/`scale`/`rotate`) is used, unless the config sets `origin` explicitly (§3.1 Rule N). For HTML targets it sets `transform-origin` only when `origin` is given (HTML defaults are already sane). `origin` accepts any CSS `transform-origin` value; an invalid value fails validation. Rationale: SVG's default transform origin is the viewport origin, so an uncorrected `scale` on a `<path>` scales it away from the canvas corner — the classic SVG animation foot-gun. The library owns this; the author never thinks about it.
 - **Draw-in math:** `draw-in` requires an `SVGGeometryElement` (`path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse`). At compile time the runtime calls `getTotalLength()`; `stroke-dasharray` is set to that length and `stroke-dashoffset` animates `length → 0`. If the target is not a geometry element (e.g. a `<g>` or a `<div>`), validation fails: `ANIMIN_UNSUPPORTED`, `field: "target"`, fix: "draw-in needs a path, circle, rect, or other SVG geometry element. Apply it to the shape itself, or use assemble on the group." For a `<g>`, the author uses `assemble` instead.
 - **Assemble semantics:** `assemble` targets a container (`<g>`, `<svg>`, or any element). Its children are the target's *element* children in document order; each child gets `fade-up` with the sequence stagger (§5.2, gap default 80). Non-element children are skipped. A container with no element children plays nothing and logs a `console.warn` (not an error — the markup may be populated later). An `assemble` step inside a `sequence()` expands the same way: the step's slot is the full expansion (`(n−1) × gap + child duration`), and the Timeline's `totalDuration` counts it (Rule L). An explicit `origin` on the assemble config forwards to the children; `mode` is ignored — assemble is direction-neutral and its children always fade up.
+- **Tilt on SVG (locked, #108):** tilt is HTML-first. On an SVG target the 3D transform is dropped and only `opacity` animates, with one `console.warn` per page load — the library never invents SVG 3D semantics. Declarative SVG tilt routes through WAAPI so the same degradation applies.
 - **Presentation attributes vs CSS:** the compiler writes transforms via CSS, never via the SVG `transform` attribute — so a CSS `transform` already on the element is overwritten for the animation's duration and restored on `cancel()` (the compiler snapshots the pre-existing inline `transform`/`opacity`/`filter`/`clip-path` and restores them).
 
 ## 12. Reduced motion
@@ -493,27 +537,28 @@ Checked at run time via `matchMedia("(prefers-reduced-motion: reduce)")`.
 | `instant` | Jump to the end state immediately — no animation at all, no fade. Triggers still gate: an in-view element appears in its end state when it enters view. |
 | `off` | Ignore the preference entirely; animate as configured. Documented as discouraged — only for motion that *is* the content (e.g. a loading spinner whose absence would confuse). |
 
+Tilt rotation/depth drop under `auto`/`opacity` like every non-opacity primitive (#108), so `page-turn` degrades to a fade with no rotation (#110). Coverflow (§9.6) reads the preference itself: flat static layout, centre emphasised by opacity/scale only, no rotation/depth, active card always visible/operable (#109).
 Rules: the preference is read per animation run (a mid-session OS toggle applies to the next run, §9.4). The compiler — not each preset — applies the degradation, so a custom effect and a built-in preset degrade identically. The demo page has a reduced-motion toggle (§16) so the degradation can be seen without changing OS settings.
 
 ## 13. Size budget + harness
 
-- **Budget [Decided]: core ≤ 15 kB gzipped = 15360 bytes.** Raised 2026-12-03 from 10,240 B by Samir's decision: step 5 (playback + composition) measured 9,460 B — 92% of the 10 kB budget — leaving 780 B for triggers, SVG, reduced motion, presets, and the attribute scanner, which cannot fit; 15 kB is still an order of magnitude smaller than any competitor core. (Previously raised 2026-12-03 from 5,120 B for the same reason: step 2 alone measured 4,879 B — 95% of the old budget.) "Core" is everything `import { animin } from "@samirdamle/animin"` pulls in: config schema + validation, compiler, primitives, composition, triggers, easing registry, target resolution, SVG normalisation, reduced motion, preset registry, and the attribute scanner. The preset *catalogue data* is excluded (separate entry, tree-shaken — §15); the JSON Schema file is excluded (not code).
+- **Budget [Decided]: core ≤ 19 kB gzipped = 19456 bytes.** Extended 2026-12-08 by Samir's decision for 3D perspective (tilt/coverflow/page-turn, #108–#110), from 15,360 B. Raised 2026-12-03 from 10,240 B by Samir's decision: step 5 (playback + composition) measured 9,460 B — 92% of the 10 kB budget — leaving 780 B for triggers, SVG, reduced motion, presets, and the attribute scanner, which cannot fit; 15 kB is still an order of magnitude smaller than any competitor core. (Previously raised 2026-12-03 from 5,120 B for the same reason: step 2 alone measured 4,879 B — 95% of the old budget.) "Core" is everything `import { animin } from "@samirdamle/animin"` pulls in: config schema + validation, compiler, primitives, composition, triggers, easing registry, target resolution, SVG normalisation, reduced motion, preset registry, and the attribute scanner. The preset *catalogue data* is excluded (separate entry, tree-shaken — §15); the JSON Schema file is excluded (not code).
 - **Measurement (locked — define it once, never re-argue it):**
 
 ```sh
 pnpm build:core    # esbuild src/index.ts --bundle --minify --format=esm --outfile=dist/animin.min.js
-gzip -9 -c dist/animin.min.js | wc -c    # must be ≤ 15360
+gzip -9 -c dist/animin.min.js | wc -c    # must be ≤ 19456
 pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 ```
 
 - **Per-module accounting:** `scripts/size.mjs` reads the esbuild metafile and prints each module's gzipped contribution. No per-module hard cap in v0.1 — but a PR that grows any single module by > 10% must carry a size note in its description, and the total is the gate.
-- **CI enforcement:** the size check runs on every PR (GitHub Actions, Node 20). It fails the PR if the total exceeds 15360 bytes. Raising the budget is a spec change: it needs Samir's decision and an update to this section, never a quiet edit to the check.
+- **CI enforcement:** the size check runs on every PR (GitHub Actions, Node 20). It fails the PR if the total exceeds 19456 bytes. Raising the budget is a spec change: it needs Samir's decision and an update to this section, never a quiet edit to the check.
 - **Published figures:** the README, `docs/prd/spec.md`, and the demo hero all show the measured core size, refreshed from `pnpm size` after every update. A stale size figure is a bug (standing rule, as with nano-charts).
 - **Honest comparison table** (carried in the README and the demo; measured 2026-12-04 with `scripts/compare.mjs`, which re-measures from the published npm tarballs — `pnpm compare:check` fails CI if the table goes stale. **Do not invent competitor byte sizes**):
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 44126 | 15273 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 54137 | 18623 | 2026-12-08 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -557,7 +602,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 ### 16.1 Demo page (deployed like the other projects' demos)
 
 - **Playground:** a config editor (JSON) → live preview on a sample element → copyable JSON + equivalent HTML-attribute form. The fastest path from "I have an idea" to "it moves".
-- **Preset gallery:** all ~25 presets, each with a trigger button, its default parameters, and its config shown beside it. Every preset must be visible and working here before v0.1 ships.
+- **Preset gallery:** all 26 presets, each with a trigger button, its default parameters, and its config shown beside it. Every preset must be visible and working here before v0.1 ships.
 - **Timeline example:** a 60-second explainer sequence (SVG diagram build + captions + image treatment) — the same artefact as the §14.6 acceptance test, playable on the page.
 - **SVG example:** a diagram that draws itself in (`draw-in`) and assembles (`assemble`).
 - **Image story:** a ken-burns-led photo sequence.
@@ -592,7 +637,7 @@ Each step is one issue → branch → code → PR for review (SOP). Order matter
 6. **Triggers** — §6: all seven trigger types.
 7. **SVG handling** — §11: transform-origin normalisation, `draw-in` math, `assemble`.
 8. **Reduced motion** — §12.
-9. **Preset catalogue** — §8: the ~25 presets as data + registry + per-preset tree-shaking entries + `presets.json` generation.
+9. **Preset catalogue** — §8: the 26 presets as data + registry + per-preset tree-shaking entries + `presets.json` generation.
 10. **Attribute + CSS surfaces** — §10: `scan()`, `data-animin-*` parsing, `.an-*` classes, equivalence tests.
 11. **Demo page** — §16.1: playground, gallery, timeline example, SVG + image examples, size badge, reduced-motion toggle.
 12. **Docs + measurement** — README (with the §13 comparison table measured, not claimed), preset docs pages, agent docs; run the §14.6 acceptance test by hand.

@@ -23,8 +23,20 @@
 //   time — a time value, 0–60000 ms (Rule B)
 //   e4  — one of "top" | "bottom" | "left" | "right"
 //   e2  — one of "left" | "right"
+//   ang — degrees, -180–180 (page-turn angle, #110)
+//   per — perspective px > 0 (page-turn, #110)
+//   dep — depth px, -2000–2000 (page-turn, #110)
 export type PresetFamily = "enter" | "exit" | "emphasis" | "loop" | "svg";
-export type PresetParamKind = "len" | "pos" | "nnl" | "time" | "e4" | "e2";
+export type PresetParamKind =
+  | "len"
+  | "pos"
+  | "nnl"
+  | "time"
+  | "e4"
+  | "e2"
+  | "ang"
+  | "per"
+  | "dep";
 
 export type PresetMeta = readonly [
   natural: "in" | "out" | null,
@@ -42,6 +54,12 @@ export const PRESET_META: Record<string, PresetMeta> = {
   "zoom-in": ["in", 600, { scale: "pos" }],
   "blur-in": ["in", 600, { blur: "nnl" }],
   "wipe-in": ["in", 600, { direction: "e4" }],
+  // Page-turn (#110): natural `in` (600); Rule M `out` is 400.
+  "page-turn": [
+    "in",
+    600,
+    { direction: "e2", angle: "ang", perspective: "per", depth: "dep" },
+  ],
   // Exit (duration 400, easing smooth)
   "fade-out": ["out", 400, {}],
   "rise-out": ["out", 400, { distance: "len" }],

@@ -178,6 +178,7 @@ function staggerOff(i: number, n: number, from: string): number {
 }
 
 let warnedNoWaapi = false;
+let warnedSvgTilt = false;
 
 /**
  * No-WAAPI fallback (§9.4): `Element.animate` is missing, so apply the
@@ -263,6 +264,30 @@ function makeAnim(
   const compiled = compile(cfg, resolvePreset);
   const style = (el as HTMLElement).style;
   let keyframes = compiled.keyframes;
+  const svg = el.namespaceURI === "http://www.w3.org/2000/svg";
+  // SVG tilt degradation (#108): tilt is HTML-first. On SVG targets
+  // the 3D transform is dropped and only opacity animates, with one
+  // warning per page load — never invented SVG 3D semantics.
+  if (
+    svg &&
+    keyframes.some(
+      (kf) =>
+        typeof kf.transform === "string" && kf.transform.includes("perspective("),
+    )
+  ) {
+    if (!warnedSvgTilt) {
+      warnedSvgTilt = true;
+      console.warn(
+        "Animin: tilt is not supported on SVG targets — degrading to opacity only.",
+      );
+    }
+    keyframes = keyframes.map((kf) => {
+      const out: Keyframe = { offset: kf.offset };
+      if (kf.easing !== undefined) out.easing = kf.easing;
+      if (kf.opacity !== undefined) out.opacity = kf.opacity;
+      return out;
+    });
+  }
 
   // Inline-style snapshot: cancel() restores the pre-animation state
   // (§5.3) — variables persist as harmless inert state, everything else
@@ -289,13 +314,17 @@ function makeAnim(
   // already sane. Without a transform primitive the origin is inert,
   // so an explicit origin on a non-transform animation is set and
   // restored like any other inline style.
-  const svg = el.namespaceURI === "http://www.w3.org/2000/svg";
-  const origin = cfg.origin;
+  const origin = compiled.origin;
+  const hasTilt = keyframes.some(
+    (kf) =>
+      typeof kf.transform === "string" && kf.transform.includes("perspective("),
+  );
   if (svg && keyframes.some((kf) => "transform" in kf)) {
     style.setProperty("transform-box", "fill-box");
     style.setProperty("transform-origin", origin ?? "center");
-  } else if (origin !== undefined) {
-    style.setProperty("transform-origin", origin);
+  } else if (origin !== undefined || hasTilt) {
+    // Tilt rotates around the centre by default (#108); Rule N wins.
+    style.setProperty("transform-origin", origin ?? "center");
   }
 
   // Draw-in length (§11): `stroke-dashoffset: "length"` is measured at
@@ -362,10 +391,17 @@ function makeAnim(
 
   // Idempotent cleanup: the `cancel` event fires async in real browsers,
   // so interrupt paths also call it synchronously (see interruptFor).
+  // A stale async cancel must not restore over a newer run's styles
+  // (#110: gallery cancelAll + immediate replay lost the hinge origin
+  // when the old run's restore landed after the new run's setup) —
+  // when a different animation owns the element now, it owns the
+  // inline styles too, and this cleanup is a no-op.
   let cleaned = false;
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
+    const cur = active.get(el);
+    if (cur !== undefined && cur.anim !== anim) return;
     restore();
   };
   cleanups.set(anim, cleanup);

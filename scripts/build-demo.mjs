@@ -74,8 +74,8 @@ function measureCoreSize() {
 
 // Gallery source (§7.2, D3): rendered from presets.json, fail-loud.
 // A missing file, an unparseable file, an empty list, or a rendered
-// card count that does not match the grouped card count (#68: 21 cards
-// for 25 records) all fail the build.
+// card count that does not match the grouped card count (#68: 22 cards
+// for 26 records) all fail the build.
 function galleryHtml() {
   const candidates = [
     join(ROOT, "presets.json"),

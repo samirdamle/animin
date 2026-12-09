@@ -232,7 +232,7 @@ three spellings.
 - Triggers: on load, in-view, hover / focus / click, imperative.
 - Easing: a small curated set (CSS easings plus a few
   signature curves), named and reusable.
-- Presets — the v0.1 catalogue (~25 named recipes over the
+- Presets — the v0.1 catalogue (26 named recipes over the
   primitives): **enter** — fade, fade-up, fade-down, fade-left,
   fade-right, zoom-in, blur-in, wipe-in; **exit** — fade-out,
   rise-out, slide-out (left / right), zoom-out, blur-out,
@@ -273,7 +273,7 @@ of libraries ten times its size.
   README, the docs, and the demo, and refreshed after every
   update. A stale size figure is a bug. (Standing rule, as
   with nano-charts.)
-- **Budget (decided 2026-12-03; raised to 10 kB 2026-12-03; raised to 15 kB 2026-12-03):** core ≤ **15 kB gzipped** (15,360 bytes — step 5 measured 9,460 B, 92% of the 10 kB budget),
+- **Budget (decided 2026-12-03; raised to 10 kB 2026-12-03; raised to 15 kB 2026-12-03; extended to 19 kB 2026-12-08 for 3D perspective):** core ≤ **19 kB gzipped** (19,456 bytes — step 5 measured 9,460 B, 92% of the 10 kB budget),
   with presets and composition modules counted separately
   and tree-shaken — so an app using one preset ships core +
   that preset, not the catalogue. The spec records the budget
@@ -353,7 +353,7 @@ voiceover — that plays correctly the first time.
 
 **Decided 2026-12-03** ("Defaults except 2 and 6"):
 
-1. **Size budget — decided:** core ≤ **15 kB gzipped** (15,360 bytes; raised 2026-12-03 from 10 kB, see §10) (§10).
+1. **Size budget — decided:** core ≤ **19 kB gzipped** (19,456 bytes; extended 2026-12-08 from 15 kB for 3D perspective, see §10) (§10).
 2. **Package name — decided:** scoped `@samirdamle/animin`
    (not unscoped `animin`, despite the registry returning 404).
 3. **Branch flow — decided:** merge this PR (#2) to `main`,
@@ -364,8 +364,8 @@ voiceover — that plays correctly the first time.
    users ask.
 6. **Effects taxonomy — decided:** the core engine and the v0.1
    preset catalogue in §9, as elaborated and approved by Samir:
-   seven primitives (opacity, translate, scale, rotate, filter,
-   clip-path, stroke-dashoffset); ~25 presets across enter /
+   eight primitives (opacity, translate, scale, rotate, filter,
+   clip-path, stroke-dashoffset, tilt); 26 presets across enter /
    exit / emphasis / loop / SVG.
 
 **Still open:**

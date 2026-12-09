@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-15273%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-18623%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -74,7 +74,7 @@ recommended path for custom effects.
 
 A whole sequence fits in one attribute too — `+` runs in parallel,
 `|` in series, parentheses group, options ride along
-(`dur:`/`del:`/`eas:`/`dir:`/`dist:`, flags `ent`/`out`):
+(`dur:`/`del:`/`eas:`/`dir:`/`dist:`/`ang:`/`per:`/`dep:`, flags `ent`/`out`):
 
 ```html
 <div data-animin="(wipe-in dir:u dur:2s eas:s ent + zoom-in dur:4s) | fade-out dur:4s del:1s"></div>
@@ -106,13 +106,14 @@ animin(".card", {
 animin(".needle", { preset: "rotate-in", origin: "50% 100%" });
 ```
 
-Seven primitives (`opacity`, `translate`, `scale`, `rotate`, `filter`,
-`clip-path`, `stroke-dashoffset`), applied in the order
-translate → rotate → scale. Every preset works in both directions via
+Eight primitives (`opacity`, `translate`, `scale`, `rotate`, `filter`,
+`clip-path`, `stroke-dashoffset`, `tilt`), applied in the locked order
+perspective → translate3d → rotateX → rotateY → rotate → scale
+(`perspective()` only when `tilt` is used). Every preset works in both directions via
 `mode: "in" | "out"` (Rule M): the duration default follows the
 effective mode (in 600 ms / out 400 ms), and there are no mirrored
 preset names. See [docs/presets.md](docs/presets.md) for the full
-catalogue — 25 presets, each with its config, CSS-variable form, and
+catalogue — 26 presets, each with its config, CSS-variable form, and
 rendered result — or read it as data in
 [`presets.json`](presets.json).
 
@@ -154,6 +155,37 @@ image treatment running under its text reveals, for instance — need
 a **parallel** sequence with an explicit `at` on every step. The
 acceptance explainer (`docs/acceptance/explainer.html`) is built
 exactly that way.
+
+### `coverflow(container, options): CoverflowHandle`
+
+3D perspective card layout (spec §9.6): the active card faces you
+flat, side cards turn away in depth. The host owns state and input —
+buttons, keys, clicks — and calls `coverflow()` on every change; the
+helper adds no listeners and is not a carousel component. Cards are
+the container's element children in DOM order, stacked/centred by
+your CSS:
+
+```ts
+import { coverflow } from "@samirdamle/animin";
+
+coverflow(stage, { active: 3 }); // defaults: angle 45, perspective 1000,
+// spacing 0.55, depth 140, scale 0.88, opacity 0.72, visible 3,
+// duration 600, easing "smooth"
+```
+
+Re-calling with a new `active` animates from the cards' current
+positions, even mid-flight. Out-of-range `active` clamps with a
+warning; invalid options throw with field/expected/fix. Under
+`prefers-reduced-motion` the layout is flat and static, centre
+emphasised by opacity/scale only.
+
+The `page-turn` preset is the single-element companion: hinged at the
+left edge by default (`direction: "right"` for the right hinge),
+`mode: "out"` turns it away (rotateY 0 → ∓90, fading in the last
+third), with `angle` / `perspective` / `depth` parameters and an
+explicit `origin` overriding the hinge. Declaratively:
+`data-animin="page-turn" data-animin-direction="right"`, or in a
+sequence string: `page-turn dir:l ang:90 dur:800ms`.
 
 ### Triggers
 
@@ -258,7 +290,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 44126 | 15273 | 2026-12-04 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 54137 | 18623 | 2026-12-08 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -275,9 +307,9 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 15,273 bytes gzipped** (minified 44,126 bytes), measured 2026-12-04
+- **Core: 18,623 bytes gzipped** (minified 54,137 bytes), measured 2026-12-08
   with `pnpm size` — the harness's real number, not a target.
-- **Budget: core ≤ 15,360 bytes gzipped** (spec §13). The harness fails
+- **Budget: core ≤ 19,456 bytes gzipped** (spec §13). The harness fails
   the build over budget; raising the budget is a spec change, never a
   quiet edit.
 - Measured exactly as the spec defines it: esbuild bundle + minify,
