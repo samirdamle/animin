@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
-// Demo debug mode (#125): ?debug=true, hamburger menu, per-tile
-// applied styles/effects read from the live Animation objects.
+// Demo debug mode (#125, #131): ?debug=true, hamburger menu, per-tile
+// verify lines (config → live ✓/✗) + effective-CSS rendering read
+// from the live Animation objects. WAAPI generates no CSS; the block
+// must never present a fake stylesheet or a JSON dump.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@samirdamle/animin/presets";
 import { renderGallery } from "../scripts/gallery.mjs";
-import { wireGallery } from "../demo/src/gallery";
+import { debugBlockText, wireGallery } from "../demo/src/gallery";
 import {
   isDebug,
   parseDebug,
@@ -80,22 +82,8 @@ function card(preset: string): HTMLElement {
   )!;
 }
 
-function debugPayload(preset: string): {
-  resolvedConfig: Record<string, unknown>;
-  lastRun:
-    | string
-    | {
-        config: Record<string, unknown>;
-        animations: Array<{
-          target: string;
-          timing: Record<string, unknown>;
-          keyframes: Array<Record<string, unknown>>;
-          inlineStyle: string;
-        }>;
-      };
-} {
-  const text = card(preset).querySelector(".card-debug")!.textContent!;
-  return JSON.parse(text.slice(text.indexOf("{")));
+function debugText(preset: string): string {
+  return card(preset).querySelector(".card-debug")!.textContent!;
 }
 
 beforeEach(() => {
@@ -223,7 +211,7 @@ describe("header menu (#125)", () => {
   });
 });
 
-describe("gallery debug blocks (#125)", () => {
+describe("gallery debug blocks (#125, #131)", () => {
   it("debug off: every block hidden; on via ?debug=true: visible below code, not run yet", () => {
     mountGalleryWithDebug("/");
     const blocks = Array.from(document.querySelectorAll(".card-debug"));
@@ -237,65 +225,102 @@ describe("gallery debug blocks (#125)", () => {
     // Below the code snippet, before the actions.
     const order = Array.from(fade.children).map((el) => el.className);
     expect(order.indexOf("card-debug")).toBe(order.indexOf("card-config") + 1);
-    const payload = debugPayload("fade");
-    expect(payload.resolvedConfig.preset).toBe("fade");
-    expect(payload.resolvedConfig.reducedMotion).toBe("off");
-    expect(payload.lastRun).toBe("not run yet");
+    expect(debugText("fade")).toContain("/* not run yet */");
+    expect(debugText("fade")).not.toContain("resolvedConfig");
   });
 
-  it("fade + zoom-in debug equals the live animation timing/keyframes at panel duration", () => {
+  it("fade + zoom-in at 8000ms: verify lines pass, effective CSS matches live run, no JSON", () => {
     vi.useFakeTimers();
     mountGalleryWithDebug("/?debug=true");
-    // Duration slider to the 8000 ms stop (index 5), release replays.
+    // Run fade at its 600 ms default first, then move the duration
+    // slider: before the release replay lands, the block must show
+    // the mismatch (config 8000 vs live 600), not paper over it.
+    card("fade").querySelector<HTMLElement>(".sample")!.click();
+    expect(debugText("fade")).toContain("✓ duration 600ms → 600ms");
     const slider = document.querySelector<HTMLInputElement>(
       '[data-panel-control="duration"]',
     )!;
     slider.value = "5";
     slider.dispatchEvent(new Event("input", { bubbles: true }));
-    // Panel change updates resolved config before the replay lands.
-    expect(debugPayload("fade").resolvedConfig.duration).toBe(8000);
+    expect(debugText("fade")).toContain("✗ duration 8000ms → 600ms");
     slider.dispatchEvent(new Event("change", { bubbles: true }));
     vi.advanceTimersByTime(21 * 40);
 
     for (const preset of ["fade", "zoom-in"]) {
-      const payload = debugPayload(preset);
-      expect(payload.resolvedConfig.duration).toBe(8000);
-      if (typeof payload.lastRun === "string") throw new Error("no run");
-      expect(payload.lastRun.config.duration).toBe(8000);
-      expect(payload.lastRun.animations).toHaveLength(1);
-      const shown = payload.lastRun.animations[0]!;
+      const text = debugText(preset);
+      // Verification first: every field passes against the live run.
+      expect(text).toContain("Debug — verify config → live");
+      expect(text).toContain("✓ duration 8000ms → 8000ms");
+      expect(text).toContain("✓ delay 0ms → 0ms");
+      expect(text).toContain(
+        "✓ easing smooth → cubic-bezier(0.22, 1, 0.36, 1) (on keyframes)",
+      );
+      expect(text).toContain("✓ iterations 1 → 1");
+      expect(text).toContain("✓ direction normal → normal");
+      expect(text).toContain("✓ fill both → both");
+      expect(text).toContain("✓ inline --an-duration 8000ms");
+      expect(text).not.toContain("✗");
+      // Effective CSS second, rendered from the live timing/keyframes.
+      expect(text.indexOf("✓ duration")).toBeLessThan(
+        text.indexOf("animation-duration:"),
+      );
+      expect(text).toContain("animation-duration: 8000ms;");
+      expect(text).toContain(
+        "animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);",
+      );
+      expect(text).toContain("animation-fill-mode: both;");
+      expect(text).toContain("animation-name: waapi-live;");
+      expect(text).toContain("@keyframes waapi-live {");
+      expect(text).toContain("--an-duration: 8000ms;");
+      // No JSON dump remains.
+      expect(text).not.toContain("resolvedConfig");
+      expect(text).not.toContain('"preset"');
+      // The live run really is the 8000 ms one the block describes.
       const live = animateCalls.filter(
         (c) => c.target === card(preset).querySelector(".sample-square"),
       );
-      const last = live[live.length - 1]!;
-      expect(shown.timing).toEqual(last.anim.effect.getTiming());
-      expect(shown.timing.duration).toBe(8000);
-      expect(shown.keyframes).toEqual(
-        JSON.parse(JSON.stringify(last.anim.effect.getKeyframes())),
+      expect(live[live.length - 1]!.anim.effect.getTiming().duration).toBe(
+        8000,
       );
     }
-    // Zoom-in's two beats are visible in the applied keyframes.
-    const zoom = debugPayload("zoom-in");
-    if (typeof zoom.lastRun === "string") throw new Error("no run");
-    const offsets = zoom.lastRun.animations[0]!.keyframes.map((k) => k.offset);
-    expect(offsets).toContain(0.5);
+    // Zoom-in's two beats are visible in stops and rendered keyframes.
+    expect(debugText("zoom-in")).toContain("keyframes 3 stops @ 0% 50% 100%");
+    expect(debugText("zoom-in")).toContain("50% {");
+    expect(debugText("fade")).toContain("0% { opacity: 0;");
   });
 
-  it("assemble shows its three child animations", () => {
+  it("assemble shows three child sections with staggered delays", () => {
     mountGalleryWithDebug("/?debug=true");
     card("assemble").querySelector<HTMLElement>(".sample")!.click();
-    const payload = debugPayload("assemble");
-    if (typeof payload.lastRun === "string") throw new Error("no run");
-    expect(payload.lastRun.animations).toHaveLength(3);
-    for (const anim of payload.lastRun.animations) {
-      expect(anim.timing.duration).toBe(600);
-    }
+    const text = debugText("assemble");
+    expect(text).toContain("/* child 1:");
+    expect(text).toContain("/* child 2:");
+    expect(text).toContain("/* child 3:");
+    expect(text).toContain("✓ duration 600ms → 600ms");
+    expect(text).toContain("✓ delay 0ms → 0ms");
+    expect(text).toContain("✓ delay 80ms → 80ms");
+    expect(text).toContain("✓ delay 160ms → 160ms");
+    expect(text).toContain("@keyframes waapi-live-3 {");
+    expect(text).not.toContain("✗");
+  });
+
+  it("finish refreshes the snapshot state", () => {
+    mountGalleryWithDebug("/?debug=true");
+    card("fade").querySelector<HTMLElement>(".sample")!.click();
+    expect(debugText("fade")).toContain("state: running");
+    expect(debugText("fade")).toContain("animation-play-state: running;");
+    const live = animateCalls.filter(
+      (c) => c.target === card("fade").querySelector(".sample-square"),
+    );
+    live[live.length - 1]!.anim.finish();
+    expect(debugText("fade")).toContain("state: finished");
+    expect(debugText("fade")).toContain("animation-play-state: finished;");
   });
 
   it("toggling debug off hides blocks; on again re-renders the stored run", () => {
     const debugButton = mountGalleryWithDebug("/?debug=true");
     card("fade").querySelector<HTMLElement>(".sample")!.click();
-    expect(debugPayload("fade").lastRun).not.toBe("not run yet");
+    expect(debugText("fade")).toContain("✓ duration 600ms → 600ms");
     debugButton.click();
     expect(
       Array.from(document.querySelectorAll(".card-debug")).every(
@@ -306,19 +331,74 @@ describe("gallery debug blocks (#125)", () => {
     expect(card("fade").querySelector<HTMLElement>(".card-debug")!.hidden).toBe(
       false,
     );
-    expect(debugPayload("fade").lastRun).not.toBe("not run yet");
+    expect(debugText("fade")).toContain("✓ duration 600ms → 600ms");
   });
 
-  it("loop-on resolved config carries infinite iterations in debug", () => {
+  it("loop-on spin verifies infinite iterations", () => {
     vi.useFakeTimers();
     mountGalleryWithDebug("/?debug=true");
     document
       .querySelector<HTMLButtonElement>("[data-panel-loop]")!
       .click();
     vi.advanceTimersByTime(21 * 40);
-    const payload = debugPayload("spin");
-    expect(payload.resolvedConfig.iterations).toBe("infinite");
-    if (typeof payload.lastRun === "string") throw new Error("no run");
-    expect(payload.lastRun.animations[0]!.timing.iterations).toBe("Infinity");
+    const text = debugText("spin");
+    expect(text).toContain("✓ iterations infinite → infinite");
+    expect(text).toContain("animation-iteration-count: infinite;");
+    expect(text).not.toContain("✗");
+  });
+
+  it("every tile verifies clean at defaults after Play", () => {
+    vi.useFakeTimers();
+    mountGalleryWithDebug("/?debug=true");
+    document.querySelector<HTMLButtonElement>("[data-panel-play]")!.click();
+    vi.advanceTimersByTime(21 * 40);
+    for (const block of Array.from(document.querySelectorAll(".card-debug"))) {
+      const preset = block.closest(".gallery-card")?.getAttribute("data-preset");
+      expect(block.textContent, preset ?? "?").not.toContain("✗");
+      expect(block.textContent, preset ?? "?").toContain("✓ duration");
+    }
+  });
+
+  it("mismatch unit: a live run that disagrees with config shows ✗ per field", () => {
+    const target = document.createElement("div");
+    target.className = "sample-square";
+    document.body.append(target);
+    target.style.setProperty("--an-duration", "600ms");
+    target.style.setProperty("--an-easing", "cubic-bezier(0.22, 1, 0.36, 1)");
+    const anim = {
+      playState: "running",
+      effect: {
+        target,
+        getTiming: () => ({
+          duration: 600,
+          delay: 0,
+          easing: "linear",
+          iterations: 1,
+          direction: "normal",
+          fill: "both",
+        }),
+        getKeyframes: () => [
+          {
+            offset: 0,
+            computedOffset: 0,
+            opacity: 0,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+          { offset: 1, computedOffset: 1, opacity: 1, easing: "linear" },
+        ],
+      },
+    } as unknown as Animation;
+    const text = debugBlockText(
+      { preset: "fade", duration: 8000, easing: "smooth" },
+      [anim],
+    );
+    expect(text).toContain("✗ duration 8000ms → 600ms");
+    expect(text).toContain("✗ inline --an-duration 600ms");
+    expect(text).toContain("✓ easing smooth →");
+    expect(text).toContain("✓ fill both → both");
+    // The CSS rendering still describes the live run, not the config.
+    expect(text).toContain("animation-duration: 600ms;");
+    // Platform bookkeeping (computedOffset) is not a CSS declaration.
+    expect(text).not.toContain("computed-offset");
   });
 });

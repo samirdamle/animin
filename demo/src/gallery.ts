@@ -59,7 +59,11 @@
 // only, up/down ignored like slide-out). Shake (#115) follows all
 // four directions: Up/Down shake vertically, Left/Right horizontally.
 
-import { animin, type AnimationConfig } from "@samirdamle/animin";
+import {
+  animin,
+  resolveEasing,
+  type AnimationConfig,
+} from "@samirdamle/animin";
 // PRESETS is imported as a USED value, not a bare side-effect import:
 // the package declares "sideEffects": false, so esbuild silently drops
 // `import "@samirdamle/animin/presets"` and the bundle then throws
@@ -389,14 +393,19 @@ function resolvedRunConfig(
   };
 }
 
-// --- Debug blocks (#125) -------------------------------------------------
-// Below each tile's code snippet, the truth of the last run, read from
-// the live Animation objects (effect.getTiming()/getKeyframes()) and
-// the sample's inline style — never re-derived from the config, so a
-// compiler or wiring defect shows up here instead of being papered
-// over. The resolved config is the current one (it follows panel
-// changes); the last run is labelled as such, so a panel change that
-// has not replayed yet reads as a visible mismatch, not a lie.
+// --- Debug blocks (#125, #131) -------------------------------------------
+// Below each tile's code snippet: verification first, effective CSS
+// second. WAAPI generates no CSS code — the gallery run is a live
+// Animation object, and computed `animation-name` reads `none` — so
+// nothing here fakes a stylesheet. The verify lines assert the
+// current config against the last run's live objects
+// (effect.getTiming()/getKeyframes(), inline `--an-*` vars): a panel
+// change that has not replayed yet, or a compiler/wiring defect,
+// reads as a visible ✗. The CSS block renders that same live run as
+// CSS text (animation-* longhands + @keyframes from the live timing
+// and keyframes, curated getComputedStyle declarations) for eye
+// review, labelled as a rendering. Snapshot at run start, refreshed
+// on finish/cancel; computed values are at that moment, not ticking.
 type DebugRun = {
   config: AnimationConfig;
   animations: Animation[];
@@ -425,6 +434,313 @@ function describeTarget(el: Element | null): string {
   return cls ? `${el.tagName.toLowerCase()}.${cls.split(" ").join(".")}` : el.tagName.toLowerCase();
 }
 
+/** A config time (`8000`, `"8000ms"`, `"8s"`) in milliseconds. */
+function parseMs(value: unknown): number | undefined {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string") return undefined;
+  const match = /^([\d.]+)(ms|s)?$/.exec(value.trim());
+  if (!match) return undefined;
+  return Number(match[1]) * (match[2] === "s" ? 1000 : 1);
+}
+
+const TIMING_DIRECTIONS = new Set([
+  "normal",
+  "reverse",
+  "alternate",
+  "alternate-reverse",
+]);
+
+type ExpectedTiming = {
+  duration: number;
+  delay: number;
+  easingName: string;
+  easing: string;
+  iterations: number | "infinite";
+  direction: string;
+  fill: string;
+};
+
+/** What the config asks the live run to be, per the spec's timing
+ *  rules (§4.3, §12): preset defaults under config values, assemble
+ *  children staggered by `gap`, reduced-motion `instant` collapsing
+ *  to a 0 ms end-state run. Derived from the config and the preset
+ *  catalogue only — never from the compiler's output, so the verify
+ *  lines are an independent check, not a tautology. */
+function expectedTiming(
+  config: AnimationConfig,
+  index: number,
+): ExpectedTiming {
+  const preset = PRESETS.find((p) => p.name === config.preset);
+  const defaults = (preset?.defaults ?? {}) as Record<string, unknown>;
+  const instant = config.reducedMotion === "instant";
+  const assemble = config.preset === "assemble" && !config.effects;
+  const gap = parseMs(config.gap) ?? parseMs(defaults.gap) ?? 80;
+  const easingName = String(config.easing ?? defaults.easing ?? "smooth");
+  const direction =
+    typeof config.direction === "string" &&
+    TIMING_DIRECTIONS.has(config.direction)
+      ? config.direction
+      : typeof defaults.direction === "string" &&
+          TIMING_DIRECTIONS.has(defaults.direction)
+        ? defaults.direction
+        : "normal";
+  const fill = String(config.fill ?? "both");
+  return {
+    duration: instant
+      ? 0
+      : (parseMs(config.duration) ?? parseMs(defaults.duration) ?? 600),
+    delay: (parseMs(config.delay) ?? 0) + (assemble ? index * gap : 0),
+    easingName,
+    easing: resolveEasing(easingName),
+    iterations: instant
+      ? 1
+      : ((config.iterations ?? defaults.iterations ?? 1) as
+          | number
+          | "infinite"),
+    direction: instant ? "normal" : direction,
+    fill: instant && fill === "none" ? "forwards" : fill,
+  };
+}
+
+function kebab(prop: string): string {
+  return prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+}
+
+function fmtIterations(value: unknown): string {
+  return value === Infinity || value === "infinite"
+    ? "infinite"
+    : String(value);
+}
+
+/** One animation's verify lines: config → live, ✓/✗ per field. */
+function verifyLines(
+  config: AnimationConfig,
+  anim: Animation,
+  index: number,
+): string[] {
+  const expected = expectedTiming(config, index);
+  const effect = anim.effect as KeyframeEffect | null;
+  const timing = (effect?.getTiming() ?? {}) as Record<string, unknown>;
+  const keyframes = (effect?.getKeyframes() ?? []) as Array<
+    Record<string, unknown>
+  >;
+  const target = effect?.target ?? null;
+  const style =
+    target instanceof HTMLElement || target instanceof SVGElement
+      ? target.style
+      : null;
+  const line = (ok: boolean, text: string) => `${ok ? "✓" : "✗"} ${text}`;
+  const lines: string[] = [];
+  lines.push(
+    line(
+      timing.duration === expected.duration,
+      `duration ${expected.duration}ms → ${String(timing.duration)}ms`,
+    ),
+  );
+  lines.push(
+    line(
+      (timing.delay ?? 0) === expected.delay,
+      `delay ${expected.delay}ms → ${String(timing.delay ?? 0)}ms`,
+    ),
+  );
+  // Easing lives on the keyframes (§4.3, #94); animation-level is
+  // linear. Every segment but the last stop carries it.
+  const segmentEasings = keyframes
+    .slice(0, -1)
+    .map((kf) => String(kf.easing ?? timing.easing ?? ""));
+  const liveEasing = segmentEasings[0] ?? String(timing.easing ?? "");
+  const easingOk =
+    segmentEasings.length > 0
+      ? segmentEasings.every((e) => e === expected.easing)
+      : liveEasing === expected.easing;
+  lines.push(
+    line(
+      easingOk,
+      `easing ${expected.easingName} → ${liveEasing} (on keyframes)`,
+    ),
+  );
+  lines.push(
+    line(
+      fmtIterations(timing.iterations ?? 1) ===
+        fmtIterations(expected.iterations),
+      `iterations ${fmtIterations(expected.iterations)} → ${fmtIterations(timing.iterations ?? 1)}`,
+    ),
+  );
+  lines.push(
+    line(
+      (timing.direction ?? "normal") === expected.direction,
+      `direction ${expected.direction} → ${String(timing.direction ?? "normal")}`,
+    ),
+  );
+  lines.push(
+    line(
+      (timing.fill ?? "none") === expected.fill,
+      `fill ${expected.fill} → ${String(timing.fill ?? "none")}`,
+    ),
+  );
+  const offsets = keyframes.map((kf, i) =>
+    typeof kf.offset === "number"
+      ? kf.offset
+      : keyframes.length > 1
+        ? i / (keyframes.length - 1)
+        : 0,
+  );
+  const props = [
+    ...new Set(
+      keyframes.flatMap((kf) =>
+        Object.keys(kf).filter(
+          (k) =>
+            k !== "offset" &&
+            k !== "computedOffset" &&
+            k !== "easing" &&
+            k !== "composite",
+        ),
+      ),
+    ),
+  ].map(kebab);
+  lines.push(
+    line(
+      keyframes.length >= 2 && offsets[0] === 0 && offsets.at(-1) === 1,
+      `keyframes ${keyframes.length} stops @ ${offsets.map((o) => `${Math.round(o * 100)}%`).join(" ")} (${props.join(", ")})`,
+    ),
+  );
+  const inlineDuration = style?.getPropertyValue("--an-duration") ?? "";
+  const inlineEasing = style?.getPropertyValue("--an-easing") ?? "";
+  lines.push(
+    line(
+      inlineDuration === `${expected.duration}ms` &&
+        inlineEasing === expected.easing,
+      `inline --an-duration ${inlineDuration || "(missing)"}, --an-easing ${inlineEasing || "(missing)"}`,
+    ),
+  );
+  if (config.origin !== undefined) {
+    const origin = style?.getPropertyValue("transform-origin") ?? "";
+    lines.push(
+      line(
+        origin === config.origin,
+        `origin ${config.origin} → ${origin || "(missing)"}`,
+      ),
+    );
+  }
+  lines.push(`state: ${anim.playState}`);
+  return lines;
+}
+
+/** Curated computed properties shown in the effective-CSS rendering
+ *  (#131): the animation-adjacent surface, not all ~300 properties. */
+const COMPUTED_PROPS = [
+  "transition-property",
+  "transition-duration",
+  "transition-timing-function",
+  "transition-delay",
+  "opacity",
+  "transform",
+  "translate",
+  "rotate",
+  "scale",
+  "filter",
+  "clip-path",
+  "transform-origin",
+  "transform-box",
+  "background",
+  "background-color",
+  "color",
+  "visibility",
+  "will-change",
+];
+
+/** One animation rendered as CSS text from its live timing/keyframes
+ *  plus the target's computed style. The name is a labelled
+ *  placeholder — WAAPI animations are unnamed; no stylesheet rule
+ *  with this name exists. */
+function effectiveCss(anim: Animation, index: number, total: number): string {
+  const effect = anim.effect as KeyframeEffect | null;
+  const timing = (effect?.getTiming() ?? {}) as Record<string, unknown>;
+  const keyframes = (effect?.getKeyframes() ?? []) as Array<
+    Record<string, unknown>
+  >;
+  const target = effect?.target ?? null;
+  const name = total > 1 ? `waapi-live-${index + 1}` : "waapi-live";
+  const easing =
+    (keyframes[0]?.easing as string | undefined) ??
+    String(timing.easing ?? "linear");
+  const lines: string[] = [
+    `${describeTarget(target)} {`,
+    `  animation-name: ${name}; /* placeholder: WAAPI animations are unnamed */`,
+    `  animation-duration: ${String(timing.duration)}ms;`,
+    `  animation-delay: ${String(timing.delay ?? 0)}ms;`,
+    `  animation-timing-function: ${easing};`,
+    `  animation-iteration-count: ${fmtIterations(timing.iterations ?? 1)};`,
+    `  animation-direction: ${String(timing.direction ?? "normal")};`,
+    `  animation-fill-mode: ${String(timing.fill ?? "none")};`,
+    `  animation-play-state: ${anim.playState};`,
+  ];
+  const view = target?.ownerDocument?.defaultView;
+  if (target && view) {
+    const computed = view.getComputedStyle(target as Element);
+    for (const prop of COMPUTED_PROPS) {
+      const value = computed.getPropertyValue(prop);
+      if (value) lines.push(`  ${prop}: ${value};`);
+    }
+  }
+  if (target instanceof HTMLElement || target instanceof SVGElement) {
+    for (let i = 0; i < target.style.length; i++) {
+      const prop = target.style.item(i);
+      if (prop.startsWith("--an-")) {
+        lines.push(`  ${prop}: ${target.style.getPropertyValue(prop)};`);
+      }
+    }
+  }
+  lines.push("}", `@keyframes ${name} {`);
+  keyframes.forEach((kf, i) => {
+    const offset =
+      typeof kf.offset === "number"
+        ? kf.offset
+        : keyframes.length > 1
+          ? i / (keyframes.length - 1)
+          : 0;
+    const decls = Object.entries(kf)
+      .filter(
+        ([k]) =>
+          k !== "offset" &&
+          k !== "computedOffset" &&
+          k !== "easing" &&
+          k !== "composite",
+      )
+      .map(([k, v]) => `${kebab(k)}: ${String(v)};`);
+    if (kf.easing !== undefined) {
+      decls.push(`animation-timing-function: ${String(kf.easing)};`);
+    }
+    lines.push(`  ${Math.round(offset * 100)}% { ${decls.join(" ")} }`);
+  });
+  lines.push("}");
+  return lines.join("\n");
+}
+
+/** The whole debug block text for a run: verify lines first,
+ *  effective-CSS rendering second (#131). Exported for tests. */
+export function debugBlockText(
+  config: AnimationConfig,
+  animations: Animation[],
+): string {
+  const sections = animations.map((anim, i) => {
+    const heading =
+      animations.length > 1
+        ? `/* child ${i + 1}: ${describeTarget((anim.effect as KeyframeEffect | null)?.target ?? null)} */\n`
+        : "";
+    return (
+      heading +
+      verifyLines(config, anim, i).join("\n") +
+      "\n\n" +
+      effectiveCss(anim, i, animations.length)
+    );
+  });
+  return (
+    "Debug — verify config → live (WAAPI; no CSS generated)\n" +
+    sections.join("\n\n")
+  );
+}
+
 export function renderDebugBlock(
   card: Element,
   shared: GallerySharedState,
@@ -433,35 +749,15 @@ export function renderDebugBlock(
   if (!block) return;
   block.hidden = !isDebug();
   const run = debugRuns.get(card);
-  const payload: Record<string, unknown> = {
-    resolvedConfig: resolvedRunConfig(card, shared),
-    lastRun: run
-      ? {
-          config: run.config,
-          animations: run.animations.map((anim) => {
-            const effect = anim.effect as KeyframeEffect | null;
-            const target = effect?.target ?? null;
-            return {
-              target: describeTarget(target),
-              timing: effect?.getTiming() ?? null,
-              keyframes: effect?.getKeyframes() ?? null,
-              inlineStyle:
-                target instanceof HTMLElement || target instanceof SVGElement
-                  ? target.style.cssText
-                  : "",
-            };
-          }),
-        }
-      : "not run yet",
-  };
-  block.textContent =
-    "Debug — applied styles/effects\n" +
-    JSON.stringify(
-      payload,
-      (_key, value: unknown) =>
-        value === Number.POSITIVE_INFINITY ? "Infinity" : value,
-      2,
-    );
+  if (!run) {
+    block.textContent =
+      "Debug — verify config → live (WAAPI; no CSS generated)\n/* not run yet */";
+    return;
+  }
+  // Expected values follow the current panel config, so a change
+  // that has not replayed yet reads as ✗ against the last run.
+  const config = resolvedRunConfig(card, shared) ?? run.config;
+  block.textContent = debugBlockText(config, run.animations);
 }
 
 function renderAllDebugBlocks(
@@ -495,6 +791,19 @@ function runTile(
     if (fresh.length > 0) created = fresh;
   }
   debugRuns.set(card, { config, animations: created });
+  // Snapshot semantics (#131): refresh the block when the run ends so
+  // state/computed values read finished/idle, not stale running. The
+  // identity guard keeps a stale run's async cancel from overwriting
+  // a newer run's block.
+  for (const createdAnim of created) {
+    const refresh = () => {
+      if (debugRuns.get(card)?.animations === created) {
+        renderDebugBlock(card, shared);
+      }
+    };
+    createdAnim.addEventListener("finish", refresh);
+    createdAnim.addEventListener("cancel", refresh);
+  }
   renderDebugBlock(card, shared);
 }
 
