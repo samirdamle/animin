@@ -232,7 +232,7 @@ three spellings.
 - Triggers: on load, in-view, hover / focus / click, imperative.
 - Easing: a small curated set (CSS easings plus a few
   signature curves), named and reusable.
-- Presets — the v0.1 catalogue (~25 named recipes over the
+- Presets — the v0.1 catalogue (26 named recipes over the
   primitives): **enter** — fade, fade-up, fade-down, fade-left,
   fade-right, zoom-in, blur-in, wipe-in; **exit** — fade-out,
   rise-out, slide-out (left / right), zoom-out, blur-out,
@@ -365,7 +365,7 @@ voiceover — that plays correctly the first time.
 6. **Effects taxonomy — decided:** the core engine and the v0.1
    preset catalogue in §9, as elaborated and approved by Samir:
    eight primitives (opacity, translate, scale, rotate, filter,
-   clip-path, stroke-dashoffset, tilt); ~25 presets across enter /
+   clip-path, stroke-dashoffset, tilt); 26 presets across enter /
    exit / emphasis / loop / SVG.
 
 **Still open:**

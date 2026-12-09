@@ -73,7 +73,7 @@ an example of it*.
 | # | Act | What it demonstrates | What the visitor does |
 |---|---|---|---|
 | 1 | **Hero** | The library's headline case: staggered headline entrance, featured card, ken-burns image, CTA | Watches it arrive; replays it |
-| 2 | **Preset gallery** | All ~25 presets, each with its config beside it | Triggers each one; copies the config |
+| 2 | **Preset gallery** | All 26 presets, each with its config beside it | Triggers each one; copies the config |
 | 3 | **Use-case scenes** | Hero, presentation, explainer, story, UI (§5) | Walks through each scene; sees the same primitives in different jobs |
 | 4 | **Playground** | Config editor → live preview → copy JSON + attributes | Writes a config; watches it move |
 | 5 | **The 60-second explainer** | The spec §14.6 acceptance test, playable | Presses play; watches an SVG diagram build, captions, and image treatment in sequence |
@@ -138,7 +138,7 @@ focus / click triggers, interruption (`interrupt: "finish"` vs
 
 ## 6. Interactive elements
 
-- **Preset gallery:** all ~25 presets, each a card with a live
+- **Preset gallery:** all 26 presets, each a card with a live
   trigger button, its default parameters, and its config shown
   beside it. Triggering one must never disturb the others.
 - **Playground:** JSON config editor → live preview on a sample

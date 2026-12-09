@@ -316,6 +316,7 @@
             "zoom-in",
             "blur-in",
             "wipe-in",
+            "page-turn",
             "fade-out",
             "rise-out",
             "slide-out",
@@ -471,6 +472,20 @@
             "number",
             "string"
           ]
+        },
+        "angle": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "perspective": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "depth": {
+          "type": "number",
+          "minimum": -2000,
+          "maximum": 2000
         }
       },
       "additionalProperties": false

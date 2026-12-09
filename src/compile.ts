@@ -22,7 +22,7 @@
 // declarative path can never express it — draw-in is WAAPI-only (§4.3).
 //
 // Presets resolve through the injected `resolvePreset` (the registry,
-// step 9 — `src/registry.ts`, with the 25 definitions in
+// step 9 — `src/registry.ts`, with the 26 definitions in
 // `src/presets/`). The compiler never imports the catalogue itself:
 // the data stays out of the core bundle (spec §13). Without a
 // resolver, any preset throws `ANIMIN_UNKNOWN_PRESET`.
@@ -83,7 +83,9 @@ export interface CompiledAnimation {
   /** The declarative path: `@keyframes <name> { ... }`. */
   cssText: string;
   /**
-   * Explicit transform origin (§3.1 Rule N), when given: the declarative
+   * Effective transform origin: the config's explicit origin (§3.1
+   * Rule N) when given, else a preset-declared origin (page-turn's
+   * hinge, #110). The declarative
    * path (step 10's scanner) reads it to set `transform-origin` on the
    * target, exactly as playback does for the WAAPI path. It is part of
    * the cache key, so two configs differing only in origin compile to
@@ -250,6 +252,9 @@ interface ResolvedEffects {
    * compiler can use (see `defaultDuration`'s `fallback`).
    */
   presetDuration?: number;
+  /** The preset's declared origin (page-turn hinge, #110), when it
+   *  sets one in its defaults. Explicit config origin wins. */
+  presetOrigin?: string;
 }
 
 /**
@@ -322,6 +327,8 @@ function resolveEffects(
           ? direction
           : undefined,
       presetDuration: parseTime(d.duration) ?? undefined,
+      presetOrigin:
+        typeof d.origin === "string" && d.origin !== "" ? d.origin : undefined,
     };
   }
   throw new AniminError({
@@ -591,8 +598,11 @@ export function compile(
    */
   forceReducedMotion = false,
 ): CompiledAnimation {
-  const { effects, params, presetEasing, presetIterations, presetDirection, presetDuration } =
+  const { effects, params, presetEasing, presetIterations, presetDirection, presetDuration, presetOrigin } =
     resolveEffects(config, resolvePreset);
+  // Rule N explicit origin wins over a preset-declared origin
+  // (page-turn's hinge, #110).
+  const origin = config.origin ?? presetOrigin;
 
   // Rule M: `mode` inverts at compile time. The preset's natural
   // direction (or "in" for custom effects) is the un-inverted one;
@@ -695,7 +705,7 @@ export function compile(
   // differing only in origin would share a name and a cached object.
   // `canonicalJson` drops `undefined`, so configs without an origin
   // hash exactly as before — no existing name changes.
-  const canonical = canonicalJson({ keyframes, timing, origin: config.origin });
+  const canonical = canonicalJson({ keyframes, timing, origin });
   const baseName = keyframeName(keyframes, timing);
   let name = baseName;
   const existing = cache.get(name);
@@ -722,7 +732,7 @@ export function compile(
     timing,
     variables,
     cssText: renderCssText(name, keyframes, new Set(prims.map((p) => p.name))),
-    origin: config.origin,
+    origin,
   };
   cache.set(name, { compiled, canonical });
   return compiled;

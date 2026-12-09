@@ -1,7 +1,7 @@
 // Gallery runtime wiring (demo spec §3.2, §6.1; step D4; #91 single panel).
 //
 // The tiles are server-rendered by scripts/gallery.mjs from
-// presets.json. One shared panel drives all 21 tiles: the panel is a
+// presets.json. One shared panel drives all 22 tiles: the panel is a
 // single DOM node that lives in the left column at ≥ 1100 px and in
 // the bottom sheet below it — reparented by matchMedia, so there is
 // exactly one panel and one shared state, never two copies that could
@@ -16,7 +16,7 @@
 // Shared control state (#86, moved into the panel by #91): duration,
 // distance, stagger gap, delay, easing, Mode, and Direction are ONE
 // state for the whole gallery. Changing any of them in the panel
-// writes the shared state first, then re-renders all 21 tiles (shown
+// writes the shared state first, then re-renders all 22 tiles (shown
 // code; Direction also swaps the Directional fade tile's preset /
 // sets the Wipe edge). At rest the shared state is empty: no
 // push-button group shows a pressed button, and the sliders sit at
@@ -33,7 +33,7 @@
 // running loops and the tiles return to rest.
 //
 // Auto-play (#100, reversing #91's "sliders never replay"): every panel
-// change replays all 21 tiles. Sliders replay on release (the `change`
+// change replays all 22 tiles. Sliders replay on release (the `change`
 // event) — the shown code still updates live on `input` while dragging,
 // but the motion waits for the thumb to lift, so a drag does not fire
 // dozens of runs. Push buttons (easing, Mode, Direction) replay
@@ -51,26 +51,27 @@
 // tiles (Wipe, slide-out), so returning to the starting direction
 // restores the default value instead of deleting the key.
 //
-// 21 tiles for 25 presets (#68): the four fade directions share one
+// 22 tiles for 26 presets (#68, #110): the four fade directions share one
 // Directional fade tile (Direction swaps the preset) and wipe-in/out
-// share one Wipe tile (Direction sets the `direction` key). The
-// catalogue is unchanged — 25 presets, grouped in the gallery only.
+// share one Wipe tile (Direction sets the `direction` key). Page-turn
+// (#110) is its own tile; Direction sets its hinge edge (left/right
+// only, up/down ignored like slide-out).
 
 import { animin, type AnimationConfig } from "@samirdamle/animin";
 // PRESETS is imported as a USED value, not a bare side-effect import:
 // the package declares "sideEffects": false, so esbuild silently drops
 // `import "@samirdamle/animin/presets"` and the bundle then throws
 // "expected a known preset name" on the first preset call — caught by
-// scripts/smoke-demo.mjs. Importing the catalogue array pulls all 25
+// scripts/smoke-demo.mjs. Importing the catalogue array pulls all 26
 // preset modules into the graph, and each self-registers on import.
 import { PRESETS } from "@samirdamle/animin/presets";
 import { isReducedMotion, motionConfig } from "./chrome";
 
-/** The gallery card count (demo spec §3.2, #68): 25 presets − 3 folded
- *  fade directions − 1 folded wipe-out = 21 cards. test/demo.test.ts
+/** The gallery card count (demo spec §3.2, #68, #110): 26 presets − 3 folded
+ *  fade directions − 1 folded wipe-out = 22 cards. test/demo.test.ts
  *  cross-checks this against `renderGallery`, so drift fails loudly
  *  instead of shipping a short gallery. */
-export const GALLERY_CARD_COUNT = 21;
+export const GALLERY_CARD_COUNT = 22;
 
 /** Cascade between tile starts on a Play / Loop-on replay (§6.1, #91):
  *  40 ms is a feel judgement — a one-line change if Samir's eye
