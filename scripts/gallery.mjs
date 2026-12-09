@@ -193,7 +193,10 @@ export const DIRECTION_GROUPS = [
  * `EDGES2` — there is no up/down travel), so Up/Down render disabled.
  * Page-turn (#110) is the same shape: left/right hinge only.
  * Shake (#115) takes all four: Up/Down shake vertically
- * (`top` / `bottom`), Left/Right horizontally.
+ * (`top` / `bottom`), Left/Right horizontally. Bounce (#116)
+ * takes all four (bounce toward the edge). Spin (#116) is
+ * Left/Right only: Right is clockwise, Left anticlockwise;
+ * Up/Down are ignored (slide-out precedent).
  */
 export const DIRECTION_KEYS = {
   "slide-out": {
@@ -210,6 +213,16 @@ export const DIRECTION_KEYS = {
     kind: "key",
     map: { up: "top", down: "bottom", left: "left", right: "right" },
     initial: "left",
+  },
+  bounce: {
+    kind: "key",
+    map: { up: "top", down: "bottom", left: "left", right: "right" },
+    initial: "up",
+  },
+  spin: {
+    kind: "key",
+    map: { up: null, down: null, left: "left", right: "right" },
+    initial: "right",
   },
 };
 
