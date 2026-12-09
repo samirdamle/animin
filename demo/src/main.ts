@@ -10,7 +10,13 @@
 // the bundle then throws "expected a known preset name" at runtime.
 // The core alone resolves no preset names (library §9.5).
 import { VERSION, scan } from "@samirdamle/animin";
-import { wireCopyButtons, wireMotionToggle, wireThemeToggle } from "./chrome";
+import {
+  wireCopyButtons,
+  wireDebugToggle,
+  wireHeaderMenu,
+  wireMotionToggle,
+  wireThemeToggle,
+} from "./chrome";
 import { drainEarlyClicks } from "./early-clicks";
 import { wireGallery } from "./gallery";
 import { wirePlayground } from "./playground";
@@ -30,6 +36,11 @@ if (themeToggle) wireThemeToggle(themeToggle);
 const motionToggle =
   document.querySelector<HTMLButtonElement>("#motion-toggle");
 if (motionToggle) wireMotionToggle(motionToggle);
+const debugToggle = document.querySelector<HTMLButtonElement>("#debug-toggle");
+if (debugToggle) wireDebugToggle(debugToggle);
+const menuToggle = document.querySelector<HTMLButtonElement>("#menu-toggle");
+const headerMenu = document.querySelector<HTMLElement>("#header-menu");
+if (menuToggle && headerMenu) wireHeaderMenu(menuToggle, headerMenu);
 
 wireCopyButtons();
 wireGallery();
