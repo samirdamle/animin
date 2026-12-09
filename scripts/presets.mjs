@@ -128,7 +128,7 @@ function presetDocSection(record) {
   const natural = meta[0];
   const modeNote =
     natural === null
-      ? "`mode` is ignored — this preset is direction-neutral."
+      ? "`mode` is rejected — this preset is direction-neutral (#120)."
       : `Natural direction: \`${natural}\` — \`{ preset: "${record.name}", mode: "${natural === "in" ? "out" : "in"}" }\` inverts it at compile time (Rule M).`;
   let compiledBlock;
   try {

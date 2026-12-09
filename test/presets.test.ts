@@ -128,7 +128,8 @@ describe("mode inversion (Rule M) — the whole catalogue", () => {
       const natural = PRESET_META[name][0];
       const base = compile({ preset: name as PresetName }, resolvePreset);
       if (natural === null) {
-        // Direction-neutral: mode is ignored, no error, no effect.
+        // Direction-neutral: validate() rejects mode (#120); compile()
+        // alone (valid-config assumed) is unchanged.
         const out = compile(
           { preset: name as PresetName, mode: "out" },
           resolvePreset,
