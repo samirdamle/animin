@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-18981%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-19102%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -112,7 +112,7 @@ perspective → translate3d → rotateX → rotateY → rotate → scale
 (`perspective()` only when `tilt` is used). Every preset works in both directions via
 `mode: "in" | "out"` (Rule M): the duration default follows the
 effective mode (in 600 ms / out 400 ms), and there are no mirrored
-preset names. Direction-neutral presets (emphasis, loop, `assemble`) reject `mode` instead of ignoring it. See [docs/presets.md](docs/presets.md) for the full
+preset names. Direction-neutral presets (emphasis, loop, `assemble`) reject `mode` instead of ignoring it. `distance` tunes travel/amplitude where a preset has one — the directional fades and `rise-out` (24), `slide-out` (64), `float` (10), `shake` (8, peak), `bounce` (12), and `assemble` (24, forwarded to each child); presets without travel (`ken-burns` pan and `marquee` are fixed/structural) reject it. See [docs/presets.md](docs/presets.md) for the full
 catalogue — 26 presets, each with its config, CSS-variable form, and
 rendered result — or read it as data in
 [`presets.json`](presets.json).
@@ -300,7 +300,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 55272 | 18981 | 2026-12-08 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 55702 | 19102 | 2026-12-08 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -317,7 +317,7 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 18,981 bytes gzipped** (minified 55,272 bytes), measured 2026-12-08
+- **Core: 19,102 bytes gzipped** (minified 55,702 bytes), measured 2026-12-08
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 19,456 bytes gzipped** (spec §13). The harness fails
   the build over budget; raising the budget is a spec change, never a

@@ -136,10 +136,15 @@ export function labelCase(name) {
   return String(name).charAt(0).toUpperCase() + String(name).slice(1);
 }
 
-/** True when the preset's effects reference the `distance` variable
- *  (translate presets) — the distance slider applies only then. */
+/** True when the preset takes a `distance` param (#121) — its effects
+ *  reference the variable, or its defaults carry it (shake's amplitude
+ *  and assemble's child distance resolve outside the effects data).
+ *  The distance slider applies only then. */
 export function usesDistance(record) {
-  return JSON.stringify(record.effects ?? []).includes("distance");
+  return (
+    record.defaults?.distance !== undefined ||
+    JSON.stringify(record.effects ?? []).includes("distance")
+  );
 }
 
 /** Direction buttons, in display order (demo spec §6.1, #68). */

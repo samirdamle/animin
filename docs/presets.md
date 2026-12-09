@@ -573,7 +573,8 @@ Config (as the demo gallery card runs it):
   "preset": "slide-out",
   "duration": 400,
   "easing": "smooth",
-  "direction": "left"
+  "direction": "left",
+  "distance": 64
 }
 ```
 
@@ -604,6 +605,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: 1;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 64px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="slide-out"`.
@@ -824,7 +826,8 @@ Config (as the demo gallery card runs it):
   "preset": "shake",
   "duration": 500,
   "easing": "smooth",
-  "direction": "left"
+  "direction": "left",
+  "distance": 8
 }
 ```
 
@@ -873,6 +876,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: 1;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 8px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="shake"`.
@@ -890,7 +894,8 @@ Config (as the demo gallery card runs it):
   "preset": "bounce",
   "duration": 500,
   "easing": "smooth",
-  "direction": "top"
+  "direction": "top",
+  "distance": 12
 }
 ```
 
@@ -924,6 +929,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: 1;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 12px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="bounce"`.
@@ -1062,7 +1068,8 @@ Config (as the demo gallery card runs it):
   "duration": 3000,
   "easing": "ease-in-out",
   "direction": "alternate",
-  "iterations": "infinite"
+  "iterations": "infinite",
+  "distance": 10
 }
 ```
 
@@ -1091,6 +1098,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-iterations: infinite;
   --an-x: 0px;
   --an-y: 0px;
+  --an-distance: 10px;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="float"`.
@@ -1295,7 +1303,8 @@ Config (as the demo gallery card runs it):
   "preset": "assemble",
   "duration": 600,
   "easing": "smooth",
-  "gap": 80
+  "gap": 80,
+  "distance": 24
 }
 ```
 
