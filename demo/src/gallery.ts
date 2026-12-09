@@ -223,6 +223,18 @@ function applySharedKey(
     if (natural !== "in" && natural !== "out") return;
     if (value === natural) delete shown.mode;
     else shown.mode = value;
+    // Mode-flip duration (#119): with no panel duration set, the
+    // standard enter/exit defaults swap with the effective mode
+    // (600 ms in ↔ 400 ms out, library Rule M) so a flipped tile
+    // runs at the flipped direction's default, not the natural
+    // one's. A panel-set duration wins and is never swapped; a
+    // preset's own non-standard default (draw-in's 1200 ms) is
+    // left alone. Shown code == run, as everywhere here.
+    if (shared.duration === undefined) {
+      if (value === "out" && shown.duration === 600) shown.duration = 400;
+      else if (value === "in" && shown.duration === 400)
+        shown.duration = 600;
+    }
     writeShownConfig(card, shown);
     return;
   }
