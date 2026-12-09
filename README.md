@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-18623%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-18678%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -187,6 +187,12 @@ explicit `origin` overriding the hinge. Declaratively:
 `data-animin="page-turn" data-animin-direction="right"`, or in a
 sequence string: `page-turn dir:l ang:90 dur:800ms`.
 
+`shake` follows its `direction` too: `left` (default) / `right`
+shake horizontally, `top` / `bottom` vertically — e.g.
+`{ preset: "shake", direction: "top" }`, declaratively
+`data-animin="shake" data-animin-direction="top"`, or `shake dir:u`
+in a sequence string.
+
 ### Triggers
 
 A config with a trigger does not play immediately — `load` plays at
@@ -290,7 +296,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 54137 | 18623 | 2026-12-08 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 54377 | 18678 | 2026-12-08 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -307,7 +313,7 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 18,623 bytes gzipped** (minified 54,137 bytes), measured 2026-12-08
+- **Core: 18,678 bytes gzipped** (minified 54,377 bytes), measured 2026-12-08
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 19,456 bytes gzipped** (spec §13). The harness fails
   the build over budget; raising the budget is a spec change, never a

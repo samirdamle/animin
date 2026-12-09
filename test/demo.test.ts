@@ -358,6 +358,21 @@ describe("gallery generation", () => {
     });
     expect(pageTurnCard.dataset.natural).toBe("in");
 
+    // Shake (#115): own tile, all four directions (Up/Down vertical).
+    const shakeCard = document.querySelector(
+      '.gallery-card[data-preset="shake"]',
+    ) as HTMLElement;
+    expect(shakeCard).not.toBeNull();
+    expect(shakeCard.dataset.directionKind).toBe("key");
+    expect(JSON.parse(shakeCard.dataset.directionMap ?? "")).toEqual({
+      up: "top",
+      down: "bottom",
+      left: "left",
+      right: "right",
+    });
+    // At rest the shown config carries the default direction.
+    expect(cardShownConfig(shakeCard)?.direction).toBe("left");
+
     // Every other card: no direction data at all — a panel Direction
     // tap leaves its shown config untouched (pinned in the #91
     // describe's Direction test).
@@ -604,6 +619,9 @@ describe("gallery control sync (#86, panel #91)", () => {
     const slide = document.querySelector(
       '.gallery-card[data-preset="slide-out"]',
     ) as HTMLElement;
+    const shake = document.querySelector(
+      '.gallery-card[data-preset="shake"]',
+    ) as HTMLElement;
     setPanelSlider("duration", "2000");
     const before = new Map(
       allCards().map((card) => [
@@ -620,15 +638,62 @@ describe("gallery control sync (#86, panel #91)", () => {
     // edge moves to "left", slide-out already shows "left".
     expect(cardShownConfig(wipe)?.direction).toBe("left");
     expect(cardShownConfig(slide)?.direction).toBe("left");
+    expect(cardShownConfig(shake)?.direction).toBe("left");
     // Every other card keeps its preset and its config exactly.
     for (const card of allCards()) {
-      if (card === fade || card === wipe || card === slide) continue;
+      if (card === fade || card === wipe || card === slide || card === shake)
+        continue;
       const beforeConfig = JSON.parse(
         before.get(card) ?? "{}",
       ) as { preset?: string };
       expect(cardShownConfig(card)?.preset).toBe(beforeConfig.preset);
       expect(card.querySelector(".card-config")?.textContent).toBe(
         before.get(card),
+      );
+    }
+  });
+
+  it("panel Direction drives the Shake tile all four ways and replays it (#115)", () => {
+    mountGallery();
+    const shake = document.querySelector(
+      '.gallery-card[data-preset="shake"]',
+    ) as HTMLElement;
+    const pulse = document.querySelector(
+      '.gallery-card[data-preset="pulse"]',
+    ) as HTMLElement;
+    const pulseBefore = pulse.querySelector(".card-config")?.textContent;
+    expect(cardShownConfig(shake)?.direction).toBe("left");
+
+    const cases = [
+      ["up", "top", "translate(0px, -8px)"],
+      ["down", "bottom", "translate(0px, -8px)"],
+      ["right", "right", "translate(-8px, 0px)"],
+      ["left", "left", "translate(-8px, 0px)"],
+    ] as const;
+    for (const [button, direction, peak] of cases) {
+      const before = animateCalls.length;
+      panelButton(`[data-panel-direction="${button}"]`).click();
+      // Shown code carries the direction (code == run).
+      expect(cardShownConfig(shake)?.direction).toBe(direction);
+      expect(shake.querySelector(".card-config")?.textContent).toContain(
+        `"direction":"${direction}"`,
+      );
+      expect(
+        shake.querySelector(".card-config-preview")?.textContent,
+      ).toContain(`"direction":"${direction}"`);
+      // Auto-play (#100): the tap replays all tiles; the Shake run's
+      // keyframes peak on the selected axis.
+      vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+      const shakeRun = animateCalls
+        .slice(before)
+        .find((c) => c.target === sampleElement(shake));
+      expect(shakeRun).toBeDefined();
+      expect(
+        shakeRun?.keyframes.map((k) => k.transform),
+      ).toContain(peak);
+      // A non-direction-aware tile is untouched.
+      expect(pulse.querySelector(".card-config")?.textContent).toBe(
+        pulseBefore,
       );
     }
   });

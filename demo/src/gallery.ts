@@ -18,7 +18,7 @@
 // state for the whole gallery. Changing any of them in the panel
 // writes the shared state first, then re-renders all 22 tiles (shown
 // code; Direction also swaps the Directional fade tile's preset /
-// sets the Wipe edge). At rest the shared state is empty: no
+// sets the Wipe edge / Shake axis). At rest the shared state is empty: no
 // push-button group shows a pressed button, and the sliders sit at
 // their resting stops (#97: duration 500 ms, distance 25 px, gap
 // 80 ms, delay 0 — the values a move writes, not values already
@@ -48,14 +48,16 @@
 // the key it added — `delay` is present only above 0, `mode` only when
 // flipped from the tile's natural direction (rendered as
 // `data-natural` on the tile). Direction is a defaults key on "key"
-// tiles (Wipe, slide-out), so returning to the starting direction
+// tiles (Wipe, slide-out, page-turn, shake), so returning to the
+// starting direction
 // restores the default value instead of deleting the key.
 //
 // 22 tiles for 26 presets (#68, #110): the four fade directions share one
 // Directional fade tile (Direction swaps the preset) and wipe-in/out
 // share one Wipe tile (Direction sets the `direction` key). Page-turn
 // (#110) is its own tile; Direction sets its hinge edge (left/right
-// only, up/down ignored like slide-out).
+// only, up/down ignored like slide-out). Shake (#115) follows all
+// four directions: Up/Down shake vertically, Left/Right horizontally.
 
 import { animin, type AnimationConfig } from "@samirdamle/animin";
 // PRESETS is imported as a USED value, not a bare side-effect import:
@@ -224,8 +226,8 @@ function applySharedKey(
     writeShownConfig(card, shown);
     return;
   }
-  // direction — a missing key or an explicit null (slide-out's
-  // up/down) means the direction is unsupported for this tile: the
+  // direction — a missing key or an explicit null (slide-out's and
+  // page-turn's up/down) means the direction is unsupported: the
   // tap leaves the tile's config untouched.
   const dir = shared.direction;
   if (dir === undefined) return;

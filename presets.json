@@ -532,11 +532,12 @@
     {
       "name": "shake",
       "family": "emphasis",
-      "description": "A quick horizontal shake.",
+      "description": "A quick shake along the selected direction.",
       "natural": null,
       "defaults": {
         "duration": 500,
-        "easing": "smooth"
+        "easing": "smooth",
+        "direction": "left"
       },
       "effects": [
         {

@@ -13,7 +13,7 @@
 // import; the demo gallery (D3/D4) imports the entry.
 //
 // Direction mapping (spec §8): `direction` on wipe-in / wipe-out /
-// slide-out / page-turn is a preset *parameter* (an edge), not the timing field —
+// slide-out / page-turn / shake is a preset *parameter* (an edge), not the timing field —
 // the validator already keeps the two value sets apart (§3.1). A bare
 // scalar substitution cannot select an inset edge, so the registry
 // resolves the direction before the compiler sees the definition: the
@@ -197,6 +197,34 @@ function withPageTurn(
 }
 
 /**
+ * Shake (#115): `top` / `bottom` shake vertically — rewrite the
+ * translate keyframes onto the y axis, same amplitudes and sign
+ * order. `left` / `right` / unspecified / a timing direction keep
+ * the definition's horizontal form untouched, so the compiled
+ * output for those is byte-identical to before #115.
+ */
+function withShake(
+  def: PresetDefinition,
+  config: AnimationConfig | undefined,
+): PresetDefinition {
+  const edge = effectiveEdge(config, EDGES4, def.defaults.direction ?? "left");
+  if (edge !== "top" && edge !== "bottom") return def;
+  return {
+    ...def,
+    effects: def.effects.map((p) =>
+      p.name === "translate"
+        ? {
+            ...p,
+            keyframes: (p.keyframes ?? []).map((k) => ({
+              y: (k as { x?: number }).x ?? 0,
+            })),
+          }
+        : p,
+    ),
+  };
+}
+
+/**
  * The compiler's preset resolver (spec §4.3, §9.3): return the
  * definition for `name`, or `undefined` when unknown (the compiler
  * then throws `ANIMIN_UNKNOWN_PRESET`). The optional `config` is what
@@ -231,5 +259,6 @@ export function resolvePreset(
     return withSlideTo(def, SLIDE_X[edge]);
   }
   if (name === "page-turn") return withPageTurn(def, config);
+  if (name === "shake") return withShake(def, config);
   return def;
 }
