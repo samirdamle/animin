@@ -568,6 +568,23 @@ function validateAnimation(
 
   checkEnum(cfg, "fill", ["none", "forwards", "backwards", "both"], path, errors);
   checkEnum(cfg, "mode", ["in", "out"], path, errors);
+  // Rule M (#120): direction-neutral presets (natural null) take no
+  // mode — reject instead of silently ignoring. Effects win (Rule A):
+  // there mode inverts the custom effects, so it stays valid.
+  if (
+    !effectsWin &&
+    meta !== undefined &&
+    meta[0] === null &&
+    (cfg.mode === "in" || cfg.mode === "out")
+  ) {
+    fail(
+      errors,
+      j(path, "mode"),
+      cfg.mode,
+      `no mode ("${presetName}" is direction-neutral)`,
+      "Remove mode.",
+    );
+  }
   checkEnum(cfg, "interrupt", ["cancel", "finish"], path, errors);
   checkEnum(cfg, "reducedMotion", ["auto", "opacity", "instant", "off"], path, errors);
   checkTarget(cfg, path, errors);

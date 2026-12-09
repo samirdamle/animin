@@ -600,22 +600,17 @@ describe("assemble inside sequence() (§11, #49)", () => {
     expect(c1.style.getPropertyValue("transform-origin")).toBe("10% 90%");
   });
 
-  it("ignores mode — children always fade up (assemble is direction-neutral)", () => {
+  it("rejects mode — assemble is direction-neutral (#120), children always fade up", () => {
     matrix();
-    sequence([{ target: "#m", config: { preset: "assemble", mode: "out" } }]);
-    expect(animateCalls).toHaveLength(8);
-    for (const c of animateCalls) {
-      expect(c.keyframes).toEqual([
-        {
-          offset: 0,
-          opacity: 0,
-          transform: "translate(0px, 24px)",
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-        },
-        { offset: 1, opacity: 1, transform: "translate(0px, 0px)" },
-      ]);
-      expect(c.options).toMatchObject({ duration: 600 });
+    let thrown: unknown;
+    try {
+      sequence([{ target: "#m", config: { preset: "assemble", mode: "out" } }]);
+    } catch (e) {
+      thrown = e;
     }
+    expect(thrown).toBeInstanceOf(AniminError);
+    expect((thrown as AniminError).field).toBe("steps[0].config.mode");
+    expect(animateCalls).toHaveLength(0);
   });
 
   it("does not expand when explicit effects are present (Rule A: effects win)", () => {

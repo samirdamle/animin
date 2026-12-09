@@ -5,7 +5,7 @@
 // top/bottom vertical, same amplitudes/sign order), unspecified =
 // pre-#115 horizontal output byte-identical (name + cssText),
 // JS/attribute/string equivalence, invalid direction rejection,
-// Rule M mode ignored (direction-neutral), timing direction still
+// Rule M mode rejected by validate (#120); compile alone unchanged, timing direction still
 // works, and reduced-motion degradation unchanged.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -116,7 +116,7 @@ describe("shake direction matrix (§8.3, #115)", () => {
     expect(top.cssText).not.toContain("translate(-8px, 0px)");
   });
 
-  it("Rule M mode is ignored (direction-neutral), axis still applies", () => {
+  it("compile alone ignores mode (validate rejects, #120), axis still applies", () => {
     for (const mode of ["in", "out"] as const) {
       const c = compile(
         { preset: "shake", direction: "top", mode } as AnimationConfig,

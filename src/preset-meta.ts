@@ -14,7 +14,7 @@
 // One row per preset, as a labeled tuple:
 //   [natural, defaultDuration, params]
 // `natural` is the preset's natural direction; null = direction-neutral
-// (`mode` ignored). Durations are spec §8 shared + per-preset defaults.
+// (`mode` rejected, #120). Durations are spec §8 shared + per-preset defaults.
 //
 // Param kinds (short codes — the table is read by `checkParam` only):
 //   len — a CSS length (Rule H)

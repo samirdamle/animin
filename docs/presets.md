@@ -765,7 +765,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A gentle scale pulse, twice.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -815,7 +815,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A quick shake along the selected direction.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -881,7 +881,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A small bounce toward the selected direction.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -932,7 +932,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A playful rotation wiggle.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -991,7 +991,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A two-beat scale thump.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1052,7 +1052,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A slow endless vertical drift.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1099,7 +1099,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A continuous rotation — right is clockwise, left anticlockwise.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1145,7 +1145,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A seamless horizontal scroll (author duplicates content).
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1191,7 +1191,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 A slow cinematic zoom and pan.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
@@ -1286,7 +1286,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 Stagger fade-up over a container's children.
 
-`mode` is ignored — this preset is direction-neutral.
+`mode` is rejected — this preset is direction-neutral (#120).
 
 Config (as the demo gallery card runs it):
 
