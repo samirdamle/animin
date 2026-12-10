@@ -232,17 +232,18 @@ describe("gallery debug blocks (#125, #131)", () => {
   it("fade + zoom-in at 8000ms: verify lines pass, effective CSS matches live run, no JSON", () => {
     vi.useFakeTimers();
     mountGalleryWithDebug("/?debug=true");
-    // Run fade at its 600 ms default first, then move the duration
-    // slider: before the release replay lands, the block must show
-    // the mismatch (config 8000 vs live 600), not paper over it.
+    // Run fade at the applied 4000 ms panel default (#134) first,
+    // then move the duration slider: before the release replay
+    // lands, the block must show the mismatch (config 8000 vs live
+    // 4000), not paper over it.
     card("fade").querySelector<HTMLElement>(".sample")!.click();
-    expect(debugText("fade")).toContain("✓ duration 600ms → 600ms");
+    expect(debugText("fade")).toContain("✓ duration 4000ms → 4000ms");
     const slider = document.querySelector<HTMLInputElement>(
       '[data-panel-control="duration"]',
     )!;
     slider.value = "5";
     slider.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(debugText("fade")).toContain("✗ duration 8000ms → 600ms");
+    expect(debugText("fade")).toContain("✗ duration 8000ms → 4000ms");
     slider.dispatchEvent(new Event("change", { bubbles: true }));
     vi.advanceTimersByTime(21 * 40);
 
@@ -296,10 +297,10 @@ describe("gallery debug blocks (#125, #131)", () => {
     expect(text).toContain("/* child 1:");
     expect(text).toContain("/* child 2:");
     expect(text).toContain("/* child 3:");
-    expect(text).toContain("✓ duration 600ms → 600ms");
+    expect(text).toContain("✓ duration 4000ms → 4000ms");
     expect(text).toContain("✓ delay 0ms → 0ms");
-    expect(text).toContain("✓ delay 80ms → 80ms");
-    expect(text).toContain("✓ delay 160ms → 160ms");
+    expect(text).toContain("✓ delay 320ms → 320ms");
+    expect(text).toContain("✓ delay 640ms → 640ms");
     expect(text).toContain("@keyframes waapi-live-3 {");
     expect(text).not.toContain("✗");
   });
@@ -320,7 +321,7 @@ describe("gallery debug blocks (#125, #131)", () => {
   it("toggling debug off hides blocks; on again re-renders the stored run", () => {
     const debugButton = mountGalleryWithDebug("/?debug=true");
     card("fade").querySelector<HTMLElement>(".sample")!.click();
-    expect(debugText("fade")).toContain("✓ duration 600ms → 600ms");
+    expect(debugText("fade")).toContain("✓ duration 4000ms → 4000ms");
     debugButton.click();
     expect(
       Array.from(document.querySelectorAll(".card-debug")).every(
@@ -331,7 +332,7 @@ describe("gallery debug blocks (#125, #131)", () => {
     expect(card("fade").querySelector<HTMLElement>(".card-debug")!.hidden).toBe(
       false,
     );
-    expect(debugText("fade")).toContain("✓ duration 600ms → 600ms");
+    expect(debugText("fade")).toContain("✓ duration 4000ms → 4000ms");
   });
 
   it("loop-on spin verifies infinite iterations", () => {
@@ -347,7 +348,7 @@ describe("gallery debug blocks (#125, #131)", () => {
     expect(text).not.toContain("✗");
   });
 
-  it("every tile verifies clean at defaults after Play", () => {
+  it("every tile verifies clean at the applied panel defaults after Play (#134)", () => {
     vi.useFakeTimers();
     mountGalleryWithDebug("/?debug=true");
     document.querySelector<HTMLButtonElement>("[data-panel-play]")!.click();
@@ -355,7 +356,9 @@ describe("gallery debug blocks (#125, #131)", () => {
     for (const block of Array.from(document.querySelectorAll(".card-debug"))) {
       const preset = block.closest(".gallery-card")?.getAttribute("data-preset");
       expect(block.textContent, preset ?? "?").not.toContain("✗");
-      expect(block.textContent, preset ?? "?").toContain("✓ duration");
+      expect(block.textContent, preset ?? "?").toContain(
+        "✓ duration 4000ms → 4000ms",
+      );
     }
   });
 
