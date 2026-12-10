@@ -18,11 +18,11 @@
 // state for the whole gallery. Changing any of them in the panel
 // writes the shared state first, then re-renders all 22 tiles (shown
 // code; Direction also swaps the Directional fade tile's preset /
-// sets the Wipe edge / Shake axis). At rest the shared state is empty: no
-// push-button group shows a pressed button, and the sliders sit at
-// their resting stops (#97: duration 500 ms, distance 25 px, gap
-// 80 ms, delay 0 — the values a move writes, not values already
-// applied to the tiles).
+// sets the Wipe edge / Shake axis). The panel defaults are applied
+// on load (#134): the shared state starts at duration 4000 ms,
+// distance 100 px, gap 320 ms — matching the rendered slider
+// positions, readouts, and shown configs — while delay, easing,
+// Mode, and Direction start unset (no push-button group pressed).
 //
 // Loop owns repetition (#91): in the gallery, no preset repeats on its
 // own. The tile code never carries `iterations` (scripts/gallery.mjs
@@ -43,9 +43,11 @@
 // update the code but do not replay.
 //
 // At-rest identity (§6.1): with every control at its starting position
-// the shown config is exactly `{ preset, ...defaults }` minus
-// `iterations`. A control that returns to its starting value removes
-// the key it added — `delay` is present only above 0, `mode` only when
+// the shown config is `{ preset, ...defaults }` minus `iterations`,
+// with the applied panel defaults (#134) written over duration (every
+// tile), distance, and gap where they apply. Returning a slider to
+// its default keeps that key — it is the state. `delay` is present
+// only above 0, `mode` only when
 // flipped from the tile's natural direction (rendered as
 // `data-natural` on the tile). Direction is a defaults key on "key"
 // tiles (Wipe, slide-out, page-turn, shake), so returning to the
@@ -125,7 +127,7 @@ export function writeShownConfig(
   if (preview) preview.textContent = json;
 }
 
-/** "500 ms" / "25 px" — the slider stop readout (mirrors
+/** "4000 ms" / "100 px" — the slider stop readout (mirrors
  *  scripts/gallery.mjs `formatControlValue`; the two must agree, and
  *  the render-time value is the test's cross-check). */
 export function formatControlValue(key: string, value: number): string {
@@ -156,19 +158,21 @@ type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
 
 /** One shared control state for the gallery (#86, #91): the values
  *  every tile shows for the synced keys, plus the Loop switch. A key
- *  absent here is at rest — the tile shows its own default. The state
+ *  absent here is unset — the tile shows its own default. The state
  *  holds VALUES, not per-tile defaults: once a value is set, every tile
  *  it applies to shows that value — duration is no longer clamped per
  *  tile (#94: the shared duration stop applies to every tile) —
  *  and there is no per-tile "back to my default" — reload
- *  restores the at-rest gallery. The only key-removing cases are the
- *  existing ones — delay 0 and mode-at-natural — now applied to all
- *  tiles. Created fresh per `wireGallery` call, so a re-render starts
- *  from at-rest. */
+ *  restores the applied panel defaults (#134). The only key-removing
+ *  cases are delay 0 and mode-at-natural, applied to all tiles.
+ *  Created fresh per `wireGallery` call, so a re-render starts from
+ *  the panel defaults. */
 type GallerySharedState = {
-  duration?: number;
-  distance?: number;
-  gap?: number;
+  // Duration/distance/gap start set to the applied panel defaults
+  // (#134) and are never unset — there is no reset.
+  duration: number;
+  distance: number;
+  gap: number;
   delay?: number;
   easing?: string;
   mode?: "in" | "out";
@@ -227,18 +231,9 @@ function applySharedKey(
     if (natural !== "in" && natural !== "out") return;
     if (value === natural) delete shown.mode;
     else shown.mode = value;
-    // Mode-flip duration (#119): with no panel duration set, the
-    // standard enter/exit defaults swap with the effective mode
-    // (600 ms in ↔ 400 ms out, library Rule M) so a flipped tile
-    // runs at the flipped direction's default, not the natural
-    // one's. A panel-set duration wins and is never swapped; a
-    // preset's own non-standard default (draw-in's 1200 ms) is
-    // left alone. Shown code == run, as everywhere here.
-    if (shared.duration === undefined) {
-      if (value === "out" && shown.duration === 600) shown.duration = 400;
-      else if (value === "in" && shown.duration === 400)
-        shown.duration = 600;
-    }
+    // The panel duration is always set (#134 applied default), so a
+    // Mode flip never swaps it (#119's panel-set rule) — the flipped
+    // tile runs at the panel duration. Shown code == run.
     writeShownConfig(card, shown);
     return;
   }
@@ -335,10 +330,10 @@ function syncPlayVisibility(
   }
 }
 
-/** The bottom bar readout (§6.1, #91): the shared duration and easing
- *  once set, or "Defaults" while the shared state is empty — and
- *  "Looping" while Loop is on, when Play is hidden and the bar shows
- *  the looping state instead. */
+/** The bottom bar readout (§6.1, #91): the shared duration (the
+ *  applied 4000 ms default until moved, #134) and easing once set —
+ *  and "Looping" while Loop is on, when Play is hidden and the bar
+ *  shows the looping state instead. */
 function syncBarReadout(
   readout: Element | null,
   shared: GallerySharedState,
@@ -348,12 +343,11 @@ function syncBarReadout(
     readout.textContent = "Looping";
     return;
   }
-  const parts: string[] = [];
-  if (shared.duration !== undefined) {
-    parts.push(formatControlValue("duration", shared.duration));
-  }
+  const parts: string[] = [
+    formatControlValue("duration", shared.duration),
+  ];
   if (shared.easing !== undefined) parts.push(labelCase(shared.easing));
-  readout.textContent = parts.length > 0 ? parts.join(" · ") : "Defaults";
+  readout.textContent = parts.join(" · ");
 }
 
 /** Run one tile's shown config on its sample. Repetition is panel
@@ -363,7 +357,7 @@ function syncBarReadout(
  *  single iteration — the shown config never carries `iterations`,
  *  so a Loop-off run plays once. A finite preset count (pulse's 2)
  *  is the preset's shape, not repetition, and is left alone: the
- *  gallery shows each preset at its defaults (§3.2), and the panel's
+ *  gallery shows each preset with the panel defaults applied (§3.2, #134), and the panel's
  *  Loop state stays the sole source of repetition. Returns the
  *  animation so the caller can cancel it (Loop off / reduced motion
  *  on) — for assemble that is the first child's animation; the whole
@@ -905,9 +899,16 @@ export function wireGallery(root: ParentNode = document): void {
   const grabber = root.querySelector<HTMLElement>("[data-sheet-grabber]");
 
   // One shared control state for the gallery (#86, #91), created fresh
-  // per wiring — a re-render starts from at-rest, with every tile
-  // showing its own defaults.
-  const shared: GallerySharedState = { loop: false };
+  // per wiring — a re-render starts from the applied panel defaults
+  // (#134), matching the rendered sliders and shown configs
+  // (scripts/gallery.mjs PANEL_DEFAULTS is the render-time source;
+  // these literals are its runtime mirror).
+  const shared: GallerySharedState = {
+    duration: 4000,
+    distance: 100,
+    gap: 320,
+    loop: false,
+  };
   const running = new Map<Element, Animation>();
   const timers: number[] = [];
 

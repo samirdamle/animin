@@ -317,13 +317,15 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-card:hover { border-color: var(--dm-accent); }
 .gallery-card .card-config { cursor: text; }
 
-/* --- Bottom sheet + bottom bar (demo spec §6.1, #91; below 1100 px) ----- */
+/* --- Bottom sheet + bottom bar (demo spec §6.1, #91, #134; below 1100 px) - */
 /* Desktop never sees them: the sheet, scrim and bar are display:none
  * at ≥ 1100 px, where the panel lives in its sidebar slot. Below it,
  * the bar is a fixed bottom strip (Controls + Play + readout) that
  * appears only while the gallery is in view (`.is-visible`, set by
  * IntersectionObserver in gallery.ts) and hides while the sheet is
- * open. The sheet is half the viewport tall and slides up over the
+ * open. Its background is the accent token (#134) — the same light
+ * violet as the sample square — with accent-ink text, so it stands
+ * out from the page. The sheet is half the viewport tall and slides up over the
  * scrim; the grabber is the swipe handle (touch-action: none so the
  * pointer events reach the runtime instead of the scroll). The
  * section's bottom padding clears the bar so the last tile is never
@@ -334,10 +336,12 @@ details.config pre { margin-top: calc(var(--dm-space) * 2); }
 .gallery-sheet .sheet-grabber { width: 48px; height: 8px; border-radius: 4px; background: var(--dm-line); touch-action: none; cursor: grab; }
 .gallery-sheet .sheet-head button { min-height: 44px; }
 .gallery-sheet .gallery-panel { background: none; border: 0; padding: 0; border-radius: 0; }
-.gallery-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: none; align-items: center; gap: calc(var(--dm-space) * 1); background: var(--dm-panel); border-top: 1px solid var(--dm-line); padding: calc(var(--dm-space) * 1); }
+.gallery-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: none; align-items: center; gap: calc(var(--dm-space) * 1); background: var(--dm-accent); color: var(--dm-accent-ink); border-top: 1px solid var(--dm-accent); padding: calc(var(--dm-space) * 1); }
 .gallery-bar.is-visible { display: flex; }
-.gallery-bar .bar-readout { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--dm-ink-muted); text-align: center; }
-.gallery-bar button { min-height: 44px; }
+.gallery-bar .bar-readout { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--dm-accent-ink); text-align: center; }
+.gallery-bar button { min-height: 44px; background: transparent; color: var(--dm-accent-ink); border-color: var(--dm-accent-ink); }
+.gallery-bar button:hover { border-color: var(--dm-accent-ink); }
+.gallery-bar button:focus-visible { outline-color: var(--dm-accent-ink); }
 @media (min-width: 1100px) {
   .gallery-sheet, .gallery-scrim, .gallery-bar, .gallery-bar.is-visible { display: none; }
 }
