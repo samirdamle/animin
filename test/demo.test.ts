@@ -24,7 +24,8 @@ import { parseAttributes, parseSequenceString } from "../src/scan";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
 import {
   DIRECTIONS,
-  PANEL_SLIDER_REST_INDEX,
+  PANEL_DEFAULTS,
+  PANEL_SLIDER_DEFAULT_INDEX,
   PANEL_SLIDER_STOPS,
   cardConfig,
   cardRecords,
@@ -193,25 +194,27 @@ describe("gallery generation", () => {
       const config = cardShownConfig(card) as Record<string, unknown> | null;
       expect(config).not.toBeNull();
       expect(config?.preset).toBe(record.name);
-      // The effective defaults (§3.2, #73): the Ken Burns card starts
-      // at the demo override (5000 ms, scale 1.3), not the preset
-      // default — the rendered card is compared against those.
+      // The effective defaults (§3.2, #73) with the panel defaults
+      // applied (#134): duration 4000 on every card (the Ken Burns
+      // card keeps its scale 1.3 demo override at the panel
+      // duration), distance 100 / gap 320 where they apply.
       // `iterations` is the one key never shown (#91 — Loop owns
       // repetition): the loop presets carry it in presets.json, the
       // tile code does not.
       const { iterations: _stripped, ...shownDefaults } =
         effectiveDefaults(record);
-      for (const [key, value] of Object.entries(shownDefaults)) {
-        expect(config?.[key]).toEqual(value);
-      }
-      expect(config?.iterations).toBeUndefined();
-      // At-rest identity (§6.1): the shown config is exactly
-      // `{ preset, ...effectiveDefaults }` minus `iterations` — no
-      // extra keys at rest.
-      expect(config).toEqual({
+      const expected: Record<string, unknown> = {
         preset: record.name,
         ...shownDefaults,
-      });
+        duration: PANEL_DEFAULTS.duration,
+      };
+      if (usesDistance(record)) expected.distance = PANEL_DEFAULTS.distance;
+      if (record.defaults.gap !== undefined)
+        expected.gap = PANEL_DEFAULTS.gap;
+      expect(config?.iterations).toBeUndefined();
+      // At-rest identity (§6.1, #134): exactly the expected config —
+      // no extra keys at rest.
+      expect(config).toEqual(expected);
       // No controls live on the cards (#91): every control is in the
       // single panel rendered once by renderPanel().
       expect(card.querySelector(".card-controls")).toBeNull();
@@ -710,10 +713,11 @@ describe("gallery control sync (#86, panel #91)", () => {
     expect(cardShownConfig(shake)?.direction).toBe("left");
 
     const cases = [
-      ["up", "top", "translate(0px, -8px)"],
-      ["down", "bottom", "translate(0px, -8px)"],
-      ["right", "right", "translate(-8px, 0px)"],
-      ["left", "left", "translate(-8px, 0px)"],
+      // Peak amplitude is the applied distance default, 100 px (#134).
+      ["up", "top", "translate(0px, -100px)"],
+      ["down", "bottom", "translate(0px, -100px)"],
+      ["right", "right", "translate(-100px, 0px)"],
+      ["left", "left", "translate(-100px, 0px)"],
     ] as const;
     for (const [button, direction, peak] of cases) {
       const before = animateCalls.length;
@@ -759,10 +763,11 @@ describe("gallery control sync (#86, panel #91)", () => {
     expect(cardShownConfig(spin)?.direction).toBe("right");
 
     const bounceCases = [
-      ["down", "bottom", "translate(0px, 12px)"],
-      ["right", "right", "translate(12px, 0px)"],
-      ["left", "left", "translate(-12px, 0px)"],
-      ["up", "top", "translate(0px, -12px)"],
+      // Peak travel is the applied distance default, 100 px (#134).
+      ["down", "bottom", "translate(0px, 100px)"],
+      ["right", "right", "translate(100px, 0px)"],
+      ["left", "left", "translate(-100px, 0px)"],
+      ["up", "top", "translate(0px, -100px)"],
     ] as const;
     for (const [button, direction, peak] of bounceCases) {
       const before = animateCalls.length;
@@ -910,9 +915,9 @@ describe("single shared panel (issue #91)", () => {
     host.innerHTML = renderPanel();
     const panel = host.firstElementChild as Element;
     // Four six-stop sliders (#97): index ranges (min 0, max 5,
-    // step 1) resting at duration 500 ms, distance 25 px, gap
-    // 80 ms, delay 0. The exact ladders are pinned in the #97
-    // describe below.
+    // step 1) starting at the applied defaults (#134) duration
+    // 4000 ms, distance 100 px, gap 320 ms, delay 0. The exact
+    // ladders are pinned in the #97 describe below.
     const sliders = Array.from(
       panel.querySelectorAll('input[type="range"]'),
     ) as HTMLInputElement[];
@@ -929,13 +934,13 @@ describe("single shared panel (issue #91)", () => {
       panel.querySelector(
         `[data-panel-control="${key}"]`,
       ) as HTMLInputElement;
-    expect(byKey("duration").value).toBe("1");
-    expect(byKey("distance").value).toBe("1");
-    expect(byKey("gap").value).toBe("2");
+    expect(byKey("duration").value).toBe("4");
+    expect(byKey("distance").value).toBe("4");
+    expect(byKey("gap").value).toBe("4");
     expect(byKey("delay").value).toBe("0");
-    expect(panel.querySelector('[data-panel-value="duration"]')?.textContent).toBe("500 ms");
-    expect(panel.querySelector('[data-panel-value="distance"]')?.textContent).toBe("25 px");
-    expect(panel.querySelector('[data-panel-value="gap"]')?.textContent).toBe("80 ms");
+    expect(panel.querySelector('[data-panel-value="duration"]')?.textContent).toBe("4000 ms");
+    expect(panel.querySelector('[data-panel-value="distance"]')?.textContent).toBe("100 px");
+    expect(panel.querySelector('[data-panel-value="gap"]')?.textContent).toBe("320 ms");
     expect(panel.querySelector('[data-panel-value="delay"]')?.textContent).toBe("0 ms");
     // Easing: the seven built-ins in segmented-block order (#98),
     // cross-checked against the library's locked set (§7).
@@ -1049,7 +1054,7 @@ describe("single shared panel (issue #91)", () => {
     );
   });
 
-  it("at rest no push button is pressed, the bar reads Defaults, and Play is visible", () => {
+  it("at rest no push button is pressed, the bar reads the applied duration default, and Play is visible (#134)", () => {
     mountGallery();
     const panel = document.querySelector("[data-gallery-panel]") as Element;
     for (const button of Array.from(
@@ -1061,7 +1066,7 @@ describe("single shared panel (issue #91)", () => {
     }
     expect(
       document.querySelector("[data-bar-readout]")?.textContent,
-    ).toBe("Defaults");
+    ).toBe("4000 ms");
     for (const button of Array.from(
       document.querySelectorAll("[data-panel-play]"),
     ) as HTMLButtonElement[]) {
@@ -1137,7 +1142,7 @@ describe("single shared panel (issue #91)", () => {
     for (const button of plays) expect(button.hidden).toBe(false);
     expect(
       document.querySelector("[data-bar-readout]")?.textContent,
-    ).toBe("Defaults");
+    ).toBe("4000 ms");
     // Loop off cancels the running loops: the tiles return to rest.
     expect(
       animateCalls.slice(before).every((c) => c.anim.calls.includes("cancel")),
@@ -1154,7 +1159,7 @@ describe("single shared panel (issue #91)", () => {
     // The bound is exact, not just "not infinite": a loop preset
     // (float) is bounded to a single iteration, while a finite preset
     // count (pulse's 2) is the preset's shape, not repetition, and
-    // survives — the gallery shows each preset at its defaults (§3.2).
+    // survives — the gallery shows each preset with panel defaults applied (§3.2, #134).
     const offFlush = animateCalls.slice(afterOff);
     const pulseCard = document.querySelector(
       '.gallery-card[data-preset="pulse"]',
@@ -1400,7 +1405,7 @@ describe("single shared panel (issue #91)", () => {
     expect(fade.querySelector("h3")?.textContent).toBe("Directional fade");
     expect(left.getAttribute("aria-pressed")).toBe("true");
     expect(up.getAttribute("aria-pressed")).toBe("false");
-    expect(cardShownConfig(fade)?.distance).toBe(24);
+    expect(cardShownConfig(fade)?.distance).toBe(100);
     expect(validate(cardShownConfig(fade)).valid).toBe(true);
     expect(cardShownConfig(wipe)?.direction).toBe("left");
     // Slide-out's map has no up/down — but Up is still live in the
@@ -1429,7 +1434,7 @@ describe("single shared panel (issue #91)", () => {
     expect(cardShownConfig(wipe)?.direction).toBe("bottom");
     expect(cardShownConfig(wipe)).toEqual({
       preset: "wipe-in",
-      duration: 600,
+      duration: 4000,
       easing: "smooth",
       direction: "bottom",
     });
@@ -1564,7 +1569,7 @@ describe("single shared panel (issue #91)", () => {
   it("the bar readout follows the shared state: duration, easing, then Looping", () => {
     mountGallery();
     const readout = document.querySelector("[data-bar-readout]") as Element;
-    expect(readout.textContent).toBe("Defaults");
+    expect(readout.textContent).toBe("4000 ms");
     setPanelSlider("duration", "2000");
     expect(readout.textContent).toBe("2000 ms");
     panelButton('[data-panel-easing="linear"]').click();
@@ -1801,7 +1806,7 @@ describe("gallery copy honesty (issue #119)", () => {
     );
   });
 
-  it("mode flip swaps 600/400 defaults when panel duration unset; neutral and draw-in untouched", () => {
+  it("mode flip keeps the applied panel duration 4000 on every tile (#134)", () => {
     mountGallery();
     const byPreset = (name: string) =>
       document.querySelector(
@@ -1814,18 +1819,14 @@ describe("gallery copy honesty (issue #119)", () => {
       for (const card of allCards()) {
         const natural = card.dataset.natural ?? "none";
         const shown = cardShownConfig(card);
+        // The panel duration is always set (#134 applied default),
+        // so no flip swaps it — neutral, draw-in, and directional
+        // tiles alike stay at 4000 (#119's panel-set rule).
+        expect(shown?.duration).toBe(4000);
+        expect(shown?.duration).toBe(initial.get(card));
         if (natural !== "in" && natural !== "out") {
-          // Neutral: mode ignored, duration never swapped — even
-          // assemble, whose 600 ms could masquerade as an enter
-          // default.
           expect(shown?.mode).toBeUndefined();
-          expect(shown?.duration).toBe(initial.get(card));
-        } else if (card.dataset.preset === "draw-in") {
-          // Own non-standard default survives both flips.
-          expect(shown?.duration).toBe(1200);
-          expect(shown?.mode).toBe(mode === natural ? undefined : mode);
         } else {
-          expect(shown?.duration).toBe(mode === "out" ? 400 : 600);
           expect(shown?.mode).toBe(mode === natural ? undefined : mode);
         }
       }
@@ -1834,11 +1835,11 @@ describe("gallery copy honesty (issue #119)", () => {
     panelButton('[data-panel-mode="out"]').click();
     vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
     expectMatrix("out");
-    // Code == run: the flipped fade actually runs at 400 ms.
+    // Code == run: the flipped fade actually runs at 4000 ms.
     const fadeRun = animateCalls
       .slice(before)
       .find((c) => c.target === sampleElement(byPreset("fade")));
-    expect(fadeRun?.options.duration).toBe(400);
+    expect(fadeRun?.options.duration).toBe(4000);
     // Idempotent: Exit again changes nothing.
     panelButton('[data-panel-mode="out"]').click();
     vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
@@ -1881,10 +1882,10 @@ describe("six-stop sliders (issue #97)", () => {
     gap: [0, 40, 80, 160, 320, 400],
     delay: [0, 125, 250, 500, 1000, 2000],
   } as const;
-  const EXPECTED_REST = {
-    duration: "500 ms",
-    distance: "25 px",
-    gap: "80 ms",
+  const EXPECTED_DEFAULT = {
+    duration: "4000 ms",
+    distance: "100 px",
+    gap: "320 ms",
     delay: "0 ms",
   } as const;
 
@@ -1900,12 +1901,17 @@ describe("six-stop sliders (issue #97)", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  it("pins the exact stop ladders, resting indexes, tick labels, and readouts", () => {
+  it("pins the exact stop ladders, default indexes, tick labels, and readouts", () => {
     expect(PANEL_SLIDER_STOPS).toEqual(EXPECTED_STOPS);
-    expect(PANEL_SLIDER_REST_INDEX).toEqual({
-      duration: 1,
-      distance: 1,
-      gap: 2,
+    expect(PANEL_DEFAULTS).toEqual({
+      duration: 4000,
+      distance: 100,
+      gap: 320,
+    });
+    expect(PANEL_SLIDER_DEFAULT_INDEX).toEqual({
+      duration: 4,
+      distance: 4,
+      gap: 4,
       delay: 0,
     });
     const host = document.createElement("div");
@@ -1917,18 +1923,18 @@ describe("six-stop sliders (issue #97)", () => {
       expect([input.min, input.max, input.step]).toEqual(["0", "5", "1"]);
       expect(input.value).toBe(
         String(
-          PANEL_SLIDER_REST_INDEX[
-            key as keyof typeof PANEL_SLIDER_REST_INDEX
+          PANEL_SLIDER_DEFAULT_INDEX[
+            key as keyof typeof PANEL_SLIDER_DEFAULT_INDEX
           ],
         ),
       );
       expect(input.dataset.panelStops).toBe(stops.join(","));
       expect(input.getAttribute("aria-valuetext")).toBe(
-        EXPECTED_REST[key as keyof typeof EXPECTED_REST],
+        EXPECTED_DEFAULT[key as keyof typeof EXPECTED_DEFAULT],
       );
       expect(
         host.querySelector(`[data-panel-value="${key}"]`)?.textContent,
-      ).toBe(EXPECTED_REST[key as keyof typeof EXPECTED_REST]);
+      ).toBe(EXPECTED_DEFAULT[key as keyof typeof EXPECTED_DEFAULT]);
       const ticks = Array.from(
         input
           .closest(".control-slider")
@@ -1990,26 +1996,27 @@ describe("six-stop sliders (issue #97)", () => {
       // real key presses in Chromium acceptance).
       expect([input.min, input.max, input.step]).toEqual(["0", "5", "1"]);
     }
-    // One step right from the resting duration index selects the
-    // next stop, 1000 ms.
+    // One step right from the default duration index selects the
+    // next stop, 8000 ms.
     const duration = slider("duration");
     setStopIndex("duration", Number(duration.value) + 1);
-    expect(duration.value).toBe("2");
+    expect(duration.value).toBe("5");
     expect(
       document.querySelector('[data-panel-value="duration"]')?.textContent,
-    ).toBe("1000 ms");
+    ).toBe("8000 ms");
   });
 
-  it("Ken Burns keeps its 5000 ms at-rest override until the duration slider first moves", () => {
+  it("Ken Burns starts at the applied panel duration, scale override kept (#134)", () => {
     mountGallery();
     const kenBurns = document.querySelector(
       '.gallery-card[data-preset="ken-burns"]',
     ) as HTMLElement;
-    expect(slider("duration").value).toBe("1");
+    expect(slider("duration").value).toBe("4");
     expect(
       document.querySelector('[data-panel-value="duration"]')?.textContent,
-    ).toBe("500 ms");
-    expect(cardShownConfig(kenBurns)?.duration).toBe(5000);
+    ).toBe("4000 ms");
+    expect(cardShownConfig(kenBurns)?.duration).toBe(4000);
+    expect(cardShownConfig(kenBurns)?.scale).toBe(1.3);
     setStopIndex("duration", 2);
     expect(cardShownConfig(kenBurns)?.duration).toBe(1000);
   });
@@ -2033,6 +2040,161 @@ describe("six-stop sliders (issue #97)", () => {
     );
     expect(demoSpec).toContain("never seconds");
     expect(demoSpec).toContain("Tick labels under each slider");
+  });
+});
+
+// --- Gallery defaults + violet bottom bar (issue #134) --------------------
+//
+// Duration 4000 ms, distance 100 px, stagger gap 320 ms are APPLIED
+// on load — shared state, slider positions, readouts, and shown
+// configs agree before any control moves. The mobile bottom bar
+// carries the accent token (the sample square's light violet) with
+// accent-ink foreground.
+
+describe("gallery defaults + violet bottom bar (issue #134)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function slider(key: string): HTMLInputElement {
+    return document.querySelector(
+      `[data-panel-control="${key}"]`,
+    ) as HTMLInputElement;
+  }
+
+  function setStop(key: string, value: string): void {
+    const input = slider(key);
+    const stops = (input.dataset.panelStops ?? "").split(",");
+    input.value = String(stops.indexOf(value));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  it("applies duration/distance/gap on load: state, sliders, readout, shown configs", () => {
+    mountGallery();
+    const cards = Array.from(
+      document.querySelectorAll(".gallery-card"),
+    ) as HTMLElement[];
+    expect(cards).toHaveLength(22);
+    // Duration on every tile; distance on exactly the 7 that use it;
+    // gap only on assemble. Delay/easing/mode stay unset.
+    expect(
+      cards.filter((c) => cardShownConfig(c)?.duration === 4000),
+    ).toHaveLength(22);
+    expect(
+      cards.filter((c) => cardShownConfig(c)?.distance === 100),
+    ).toHaveLength(7);
+    expect(
+      cards.filter((c) => c.dataset.usesDistance === "true"),
+    ).toHaveLength(7);
+    for (const card of cards) {
+      const config = cardShownConfig(card);
+      if (card.dataset.usesDistance !== "true") {
+        expect(config?.distance).toBeUndefined();
+      }
+      if (card.dataset.preset === "assemble") {
+        expect(config?.gap).toBe(320);
+      } else {
+        expect(config?.gap).toBeUndefined();
+      }
+      expect(config?.delay).toBeUndefined();
+      expect(config?.mode).toBeUndefined();
+      expect(validate(config).valid).toBe(true);
+    }
+    // Sliders and readouts agree with the applied values.
+    expect(slider("duration").value).toBe("4");
+    expect(slider("distance").value).toBe("4");
+    expect(slider("gap").value).toBe("4");
+    expect(slider("delay").value).toBe("0");
+    expect(
+      document.querySelector('[data-panel-value="duration"]')?.textContent,
+    ).toBe("4000 ms");
+    expect(
+      document.querySelector('[data-panel-value="distance"]')?.textContent,
+    ).toBe("100 px");
+    expect(
+      document.querySelector('[data-panel-value="gap"]')?.textContent,
+    ).toBe("320 ms");
+    expect(document.querySelector("[data-bar-readout]")?.textContent).toBe(
+      "4000 ms",
+    );
+  });
+
+  it("Play runs the applied defaults: 4000 ms everywhere, assemble children at 0/320/640", () => {
+    mountGallery();
+    const before = animateCalls.length;
+    (
+      document.querySelector("[data-panel-play]") as HTMLButtonElement
+    ).click();
+    vi.advanceTimersByTime(21 * PLAY_CASCADE_MS);
+    const runs = animateCalls.slice(before);
+    expect(runs).toHaveLength(GALLERY_RUN_CALLS);
+    expect(runs.every((c) => c.options.duration === 4000)).toBe(true);
+    const assemble = document.querySelector(
+      '.gallery-card[data-preset="assemble"]',
+    ) as HTMLElement;
+    const children = Array.from(
+      assemble.querySelectorAll(".assemble-sample span"),
+    );
+    expect(children).toHaveLength(3);
+    expect(
+      children.map(
+        (child) => runs.find((c) => c.target === child)?.options.delay,
+      ),
+    ).toEqual([0, 320, 640]);
+  });
+
+  it("returning a slider to its default keeps the key — it is the state", () => {
+    mountGallery();
+    setStop("duration", "2000");
+    setStop("distance", "25");
+    setStop("gap", "80");
+    setStop("duration", "4000");
+    setStop("distance", "100");
+    setStop("gap", "320");
+    const fadeUp = document.querySelector(
+      '.gallery-card[data-preset="fade-up"]',
+    ) as HTMLElement;
+    const assemble = document.querySelector(
+      '.gallery-card[data-preset="assemble"]',
+    ) as HTMLElement;
+    expect(cardShownConfig(fadeUp)?.duration).toBe(4000);
+    expect(cardShownConfig(fadeUp)?.distance).toBe(100);
+    expect(cardShownConfig(assemble)?.gap).toBe(320);
+    expect(document.querySelector("[data-bar-readout]")?.textContent).toBe(
+      "4000 ms",
+    );
+  });
+
+  it("bottom bar uses the sample-square accent token with accent-ink foreground; desktop hides it", () => {
+    const css = readFileSync(
+      join(process.cwd(), "demo", "src", "styles.css"),
+      "utf8",
+    );
+    // Same token as the sample square — computed equality in both
+    // themes is verified in Chromium (jsdom does not resolve vars).
+    expect(css).toContain(
+      ".gallery-card .sample-square { width: 64px; height: 64px; background: var(--dm-accent); border-radius: 8px; }",
+    );
+    expect(css).toContain("background: var(--dm-accent); color: var(--dm-accent-ink);");
+    expect(css).toContain(
+      ".gallery-bar .bar-readout { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--dm-accent-ink);",
+    );
+    expect(css).toContain(
+      ".gallery-bar button { min-height: 44px; background: transparent; color: var(--dm-accent-ink); border-color: var(--dm-accent-ink); }",
+    );
+    expect(css).toContain(
+      ".gallery-sheet, .gallery-scrim, .gallery-bar, .gallery-bar.is-visible { display: none; }",
+    );
+    const demoSpec = readFileSync(
+      join(process.cwd(), "docs", "demo", "spec.md"),
+      "utf8",
+    );
+    expect(demoSpec).toContain("defaults are applied on load (#134)");
+    expect(demoSpec).toContain("same light violet as the sample square");
   });
 });
 
@@ -2920,21 +3082,23 @@ describe("ken-burns demo (issue #73)", () => {
     expect(demoSpec).toContain("sit on the `<img>`, not the `<figure>`");
   });
 
-  it("the gallery card starts at the demo override, not the preset default", () => {
+  it("the gallery card starts at the panel duration with the scale override (#134)", () => {
     const kb = PRESETS.find((p) => p.name === "ken-burns");
     // No `iterations` in the shown config (#91 — Loop owns
     // repetition): the preset still carries it in presets.json, the
     // gallery just does not surface it.
     expect(cardConfig(kb)).toEqual({
       preset: "ken-burns",
-      duration: 5000,
+      duration: 4000,
       easing: "ease-in-out",
       direction: "alternate",
       scale: 1.3,
     });
-    // No other card is touched by the override.
+    // No other card is touched by the override; every card carries
+    // the applied panel defaults where they apply (#134).
     const fadeUp = PRESETS.find((p) => p.name === "fade-up");
-    expect(cardConfig(fadeUp).duration).toBe(600);
+    expect(cardConfig(fadeUp).duration).toBe(4000);
+    expect(cardConfig(fadeUp).distance).toBe(100);
     expect("scale" in (cardConfig(fadeUp) as Record<string, unknown>)).toBe(
       false,
     );
@@ -3321,7 +3485,7 @@ describe("panel options (issue #94)", () => {
     });
     expect(fadeUp.keyframes.at(-1)).toMatchObject({
       opacity: 0,
-      transform: "translate(0px, 24px)",
+      transform: "translate(0px, 100px)",
     });
   });
 
@@ -3333,7 +3497,7 @@ describe("panel options (issue #94)", () => {
       opacity: 0,
       // fade-left enters from the right, moving left — the direction
       // names the motion, not the origin (src/presets/fade-left.ts).
-      transform: "translate(24px, 0px)",
+      transform: "translate(100px, 0px)",
     });
     expect(fade.keyframes.at(-1)).toMatchObject({
       opacity: 1,
@@ -3348,8 +3512,9 @@ describe("panel options (issue #94)", () => {
     expect(flush.slice(0, -3).every((c) => c.options.delay === 500)).toBe(
       true,
     );
+    // Applied gap default 320 (#134) stacks on the 500 ms delay.
     expect(flush.slice(-3).map((c) => c.options.delay)).toEqual([
-      500, 580, 660,
+      500, 820, 1140,
     ]);
   });
 

@@ -18,8 +18,10 @@
 //     marquee (duplicated text strip), draw-in (an SVG path) and
 //     assemble (a container of three small squares);
 //   - the shown config: `{ preset, ...defaults }` minus `iterations`
-//     (Loop owns repetition, #91) from the record — exactly what a
-//     Loop-off run plays, so the card never lies about its config;
+//     (Loop owns repetition, #91), with the panel defaults applied
+//     (#134: duration 4000 ms on every tile, distance 100 px and
+//     stagger gap 320 ms where they apply) — exactly what a Loop-off
+//     run plays, so the card never lies about its config;
 //   - the config collapsed by default (#99): a one-line preview (the
 //     compact JSON, ellipsis-truncated by CSS) with the full `<pre>`
 //     hidden behind a per-tile Show/Hide code toggle;
@@ -93,6 +95,16 @@ export const CARD_OVERRIDES = {
   "ken-burns": { duration: 5000, scale: 1.3 },
 };
 
+/** Panel defaults applied on load (#134): duration, distance, and
+ *  stagger gap start set — in the shared state, the slider
+ *  positions, the readouts, and every shown config they govern.
+ *  Delay, easing, Mode, Direction, and Loop start unset/off. */
+export const PANEL_DEFAULTS = {
+  duration: 4000,
+  distance: 100,
+  gap: 320,
+};
+
 /** A record's defaults with the demo overrides applied (same merge
  *  as `cardConfig`, for the controls that read defaults directly). */
 export function effectiveDefaults(record) {
@@ -110,6 +122,12 @@ export function effectiveDefaults(record) {
 export function cardConfig(record) {
   const shown = { preset: record.name, ...effectiveDefaults(record) };
   delete shown.iterations;
+  // Panel defaults are applied on load (#134), not merely resting
+  // slider positions: the shown config carries them wherever the
+  // control applies, exactly as a slider move would write them.
+  shown.duration = PANEL_DEFAULTS.duration;
+  if (usesDistance(record)) shown.distance = PANEL_DEFAULTS.distance;
+  if (record.defaults.gap !== undefined) shown.gap = PANEL_DEFAULTS.gap;
   return shown;
 }
 
@@ -318,7 +336,7 @@ export function groupCardFor(name) {
   return null;
 }
 
-/** "500 ms" / "25 px" — the slider stop readout. Duration, gap, and
+/** "4000 ms" / "100 px" — the slider stop readout. Duration, gap, and
  *  delay always read in milliseconds (#97), never seconds. */
 export function formatControlValue(key, value) {
   return key === "distance" ? `${value} px` : `${value} ms`;
@@ -334,15 +352,13 @@ export const PANEL_SLIDER_STOPS = {
   delay: [0, 125, 250, 500, 1000, 2000],
 };
 
-/** Where each slider rests before it first moves (#97): duration
- *  500 ms and distance 25 px are the nearest stops to the former
- *  600 ms / 24 px starts; gap 80 ms and delay 0 are stops already.
- *  Resting is not applied — tiles keep their at-rest defaults until
- *  a slider moves. */
-export const PANEL_SLIDER_REST_INDEX = {
-  duration: 1,
-  distance: 1,
-  gap: 2,
+/** Where each slider starts (#97, #134): the index of its applied
+ *  default stop — duration 4000 ms, distance 100 px, gap 320 ms —
+ *  and delay at 0, unset. */
+export const PANEL_SLIDER_DEFAULT_INDEX = {
+  duration: 4,
+  distance: 4,
+  gap: 4,
   delay: 0,
 };
 
@@ -356,15 +372,15 @@ export const PANEL_SLIDER_REST_INDEX = {
 export function renderPanelSlider(key, { label }) {
   const id = `panel-${key}`;
   const stops = PANEL_SLIDER_STOPS[key];
-  const restIndex = PANEL_SLIDER_REST_INDEX[key];
-  const restValue = stops[restIndex];
+  const defaultIndex = PANEL_SLIDER_DEFAULT_INDEX[key];
+  const defaultValue = stops[defaultIndex];
   const ticks = stops.map((stop) => `<span>${stop}</span>`).join("");
   return (
     `<div class="control-slider">` +
     `<div class="control-row">` +
     `<label for="${id}">${escapeHtml(label)}</label>` +
-    `<input type="range" id="${id}" data-panel-control="${key}" data-panel-stops="${stops.join(",")}" min="0" max="5" step="1" value="${restIndex}" aria-label="${escapeHtml(label)}" aria-valuetext="${escapeHtml(formatControlValue(key, restValue))}">` +
-    `<output for="${id}" data-panel-value="${key}">${escapeHtml(formatControlValue(key, restValue))}</output>` +
+    `<input type="range" id="${id}" data-panel-control="${key}" data-panel-stops="${stops.join(",")}" min="0" max="5" step="1" value="${defaultIndex}" aria-label="${escapeHtml(label)}" aria-valuetext="${escapeHtml(formatControlValue(key, defaultValue))}">` +
+    `<output for="${id}" data-panel-value="${key}">${escapeHtml(formatControlValue(key, defaultValue))}</output>` +
     `</div>` +
     `<div class="control-ticks" aria-hidden="true">${ticks}</div>` +
     `</div>`
@@ -373,11 +389,11 @@ export function renderPanelSlider(key, { label }) {
 
 /** The single shared control panel (demo spec §3.2, §6.1, #91): the
  *  §6.1 inventory from #60, moved unchanged from the per-card panels
- *  into one panel rendered once. At rest the shared state is empty —
- *  no push-button group shows a pressed button; the sliders sit at
- *  their resting stops (duration 500 ms, distance 25 px, gap 80 ms,
- *  delay 0, #97), which are the values a move writes, not values
- *  already applied to the tiles. Play is visible only while Loop is off (the
+ *  into one panel rendered once. The panel defaults are applied on
+ *  load (#134): the sliders start at duration 4000 ms, distance
+ *  100 px, gap 320 ms (delay 0, unset), and the shown configs carry
+ *  those values where they apply; no push-button group shows a
+ *  pressed button. Play is visible only while Loop is off (the
  *  runtime hides it); Loop and Play disable while reduced motion is in
  *  force (§6.5). */
 export function renderPanel() {
@@ -504,7 +520,7 @@ export function renderGallery(presets) {
     `</div>\n` +
     `<div class="gallery-bar" data-gallery-bar>\n` +
     `<button type="button" data-bar-controls aria-expanded="false" aria-controls="gallery-sheet">Controls</button>\n` +
-    `<span class="bar-readout" data-bar-readout>Defaults</span>\n` +
+    `<span class="bar-readout" data-bar-readout>4000 ms</span>\n` +
     `<button type="button" class="panel-play" data-panel-play>Play</button>\n` +
     `</div>`
   );
