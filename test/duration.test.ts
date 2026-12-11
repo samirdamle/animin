@@ -2,7 +2,7 @@
 // Duration is computed, never an input: serial = Σ step durations +
 // Σ stagger offsets, parallel = max(step durations + offsets).
 import { describe, expect, it } from "vitest";
-import { totalDuration } from "../src/validate";
+import { totalDuration } from "../src/timing";
 
 describe("totalDuration: single animations", () => {
   it("uses the preset default for its natural mode", () => {

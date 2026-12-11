@@ -12,7 +12,7 @@ import {
   totalDuration,
 } from "../demo/src/timing";
 import * as timingModule from "../demo/src/timing";
-import { totalDuration as libraryTotalDuration } from "../src/validate";
+import { totalDuration as libraryTotalDuration } from "../src/timing";
 import { EXPLAINER60_TIMELINE } from "../demo/src/scenes/explainer60";
 import type { AnimationConfig, SequenceConfig } from "../src/types";
 

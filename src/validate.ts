@@ -1,10 +1,13 @@
-// Config validation (spec §3, §3.4, §9.3).
+// Config validation (spec §3, §3.4).
 //
 // `validate()` is pure and never throws: it collects every error it can
-// find, each naming the field and the fix (spec §3.4). `totalDuration()`
-// computes a sequence's total duration (spec §3.3 Rule L) — the timing
-// math the compiler (step 3) and the Timeline (step 5) both need, so it
-// lives here, next to the rules it implements.
+// find, each naming the field and the fix (spec §3.4).
+//
+// Timing math lives in `src/timing.ts` (issue #138): `totalDuration()`,
+// `defaultDuration()`, `parseTime()` and the Rule L cursor moved there,
+// so the validator, the compiler, playback and the scanner all read
+// one implementation. This file imports `parseTime` back for the time
+// value check only.
 //
 // Field paths follow the spec's example (§3.4): top-level fields are
 // bare ("duration", "preset"), nested fields are JSON paths
@@ -31,6 +34,7 @@
 // - `totalDuration()` assumes a valid config; on unparseable timing it
 //   falls back to defaults rather than throwing.
 import { AniminError, closestMatch } from "./errors";
+import { parseTime } from "./timing";
 import {
   BUILTIN_EASING_NAMES,
   CUBIC_BEZIER_RE,
@@ -79,7 +83,6 @@ const EDGES2 = ["left", "right"];
 const RANGE01 = "a number, 0–1";
 const INSET_EX = '"inset(0 0 100% 0)"';
 const ANGLE_RE = /^-?\d+(?:\.\d+)?(?:deg|rad|grad|turn)$/;
-const TIME_RE = /^(\d+(?:\.\d+)?)(ms|s)$/;
 const LENGTH_RE = /^-?\d+(?:\.\d+)?(px|%|em|rem|vw|vh|vmin|vmax|ch|ex|cm|mm|in|pt|pc|q|lh|rlh)$/;
 
 type Rec = Record<string, unknown>;
@@ -156,20 +159,6 @@ function checkUnknownFields(
       suggestion ? `Did you mean "${suggestion}"?` : `Remove "${key}".`,
     );
   }
-}
-
-/**
- * Parse a time value to ms; null when unparsable (Rule B). Exported for
- * the compiler (spec §4.3): timing resolution must be the same function
- * the validator uses, not a copy.
- */
-export function parseTime(v: unknown): number | null {
-  if (isNum(v)) return v;
-  if (isStr(v)) {
-    const m = TIME_RE.exec(v.trim());
-    if (m) return m[2] === "s" ? Number(m[1]) * 1000 : Number(m[1]);
-  }
-  return null;
 }
 
 const isTime = (v: unknown): boolean => {
@@ -711,79 +700,6 @@ export function validate(config: unknown): ValidationResult {
     fail(errors, "config", null, "a valid config", "Fix the config.");
   }
   return { valid: errors.length === 0, errors };
-}
-
-/**
- * Default duration in ms for one animation (Rule M + spec §8 defaults).
- * Exported for the compiler (spec §4.3): timing resolution must be the
- * same function the validator's total-duration math uses, not a copy.
- */
-export function defaultDuration(cfg: Rec, fallback?: number): number {
-  const presetName = isStr(cfg.preset) ? cfg.preset : null;
-  const meta = presetName !== null ? PRESET_META[presetName] : undefined;
-  // A preset registered at runtime has no table row: its definition's
-  // declared duration is the default (step 9) — the generic 600/400
-  // mode default only applies when nothing is declared. Built-ins
-  // always have a row, so Rule M is untouched for them.
-  if (meta === undefined) return fallback ?? (cfg.mode === "out" ? 400 : 600);
-  if (meta[0] === null) return meta[1];
-  const effective = cfg.mode === "out" || cfg.mode === "in" ? cfg.mode : meta[0];
-  if (effective === meta[0]) return meta[1];
-  return effective === "in" ? 600 : 400;
-}
-
-/** Duration of one animation in ms: duration × iterations + delay. */
-function animationMs(cfg: Rec): number {
-  const d = parseTime(cfg.duration);
-  const duration = d !== null && d >= 0 && d <= TIME_MAX ? d : defaultDuration(cfg);
-  const iterations =
-    cfg.iterations === "infinite"
-      ? Number.POSITIVE_INFINITY
-      : isNum(cfg.iterations)
-        ? cfg.iterations
-        : 1;
-  const delay = parseTime(cfg.delay) ?? 0;
-  return duration * iterations + delay;
-}
-
-/** Total duration of a sequence in ms (spec §3.3 Rule L, §5.1). */
-function sequenceMs(seq: Rec): number {
-  const steps = Array.isArray(seq.steps) ? seq.steps : [];
-  if (steps.length === 0) return 0;
-  const stagger = isRecord(seq.stagger) ? seq.stagger : null;
-  const gap = stagger !== null ? (parseTime(stagger.gap) ?? 80) : 0;
-  const serial = seq.mode !== "parallel";
-  let cursor = 0;
-  let total = 0;
-  steps.forEach((step, i) => {
-    if (!isRecord(step) || !isRecord(step.config)) return;
-    const stepDur =
-      "steps" in step.config ? sequenceMs(step.config) : animationMs(step.config);
-    const offset = stagger !== null ? i * gap : 0;
-    const at = "at" in step ? (parseTime(step.at) ?? 0) : null;
-    let start: number;
-    if (serial) {
-      start = (at !== null ? Math.max(cursor, at) : cursor) + offset;
-      cursor = Math.max(cursor, start + stepDur);
-    } else {
-      start = (at ?? 0) + offset;
-    }
-    total = Math.max(total, start + stepDur);
-  });
-  return total;
-}
-
-/**
- * Total duration of a config in ms (spec §3.3 Rule L). Serial: Σ step
- * durations + Σ stagger offsets; parallel: max(step durations + offsets).
- * A step's duration is duration × iterations + delay; `at` is an absolute
- * start offset (serial steps never start before the previous step
- * finishes). "infinite" iterations give Infinity. Assumes a valid config.
- */
-export function totalDuration(config: AnimationConfig | SequenceConfig): number {
-  if (!isRecord(config)) return 0;
-  if ("steps" in config) return sequenceMs(config);
-  return animationMs(config);
 }
 
 export type { AnimationConfig, PrimitiveConfig, SequenceConfig };

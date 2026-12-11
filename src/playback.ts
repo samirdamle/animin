@@ -37,7 +37,8 @@ import type {
   Step,
   TriggerConfig,
 } from "./types";
-import { parseTime, totalDuration, validate } from "./validate";
+import { parseTime, staggerOffset, totalDuration } from "./timing";
+import { validate } from "./validate";
 
 /** The one custom object in the API (spec §9.2). */
 export interface Timeline {
@@ -162,19 +163,6 @@ function interruptOther(
   else cur.anim.cancel();
   cleanups.get(cur.anim)?.();
   active.delete(el);
-}
-
-/**
- * Stagger offset (in gap units) for element `i` of `n` (§5.2): `first` is
- * document order; `last` reverses it; `center` starts from the middle
- * element(s) outward (offsets 0, 1, 1, 2, 2, …); `edges` starts from the
- * outermost inward.
- */
-function staggerOff(i: number, n: number, from: string): number {
-  if (from === "last") return n - 1 - i;
-  if (from === "center") return Math.floor(Math.abs(i - (n - 1) / 2));
-  if (from === "edges") return Math.min(i, n - 1 - i);
-  return i;
 }
 
 let warnedNoWaapi = false;
@@ -520,7 +508,7 @@ function assembleOn(
   const gap = parseTime(config.gap) ?? 80;
   const childCfg = assembleChildConfig(config);
   const recs = children.map((child, i) =>
-    makeAnim(child, childCfg, null, i * gap, true),
+    makeAnim(child, childCfg, null, staggerOffset(i, gap), true),
   );
   // Click/event re-fires restart from the `from` state (§6); the other
   // triggers resume from the current position — same rule as `animin()`.
@@ -742,7 +730,7 @@ function scheduleAssemble(
       continue;
     }
     children.forEach((child, i) => {
-      out.push(makeAnim(child, childCfg, owner, start + i * gap, true));
+      out.push(makeAnim(child, childCfg, owner, start + staggerOffset(i, gap), true));
     });
     const containerEnd = start + (children.length - 1) * gap + childMs;
     if (containerEnd > stepEnd) stepEnd = containerEnd;
@@ -783,9 +771,9 @@ function scheduleSteps(
     const stepDur = totalDuration(step.config);
     let start: number;
     if (serial) {
-      start = (at !== null ? Math.max(cursor, base + at) : cursor) + i * gap;
+      start = (at !== null ? Math.max(cursor, base + at) : cursor) + staggerOffset(i, gap);
     } else {
-      start = base + (at ?? 0) + i * gap;
+      start = base + (at ?? 0) + staggerOffset(i, gap);
     }
     let stepEnd: number;
     if ("steps" in step.config) {
@@ -820,7 +808,7 @@ function scheduleSteps(
       let span = 0;
       els.forEach((el, j) => {
         const off =
-          stagger !== undefined ? staggerOff(j, els.length, from) * gap : 0;
+          stagger !== undefined ? staggerOffset(j, gap, from, els.length) : 0;
         if (off > span) span = off;
         out.push(
           makeAnim(el, cfg, owner, start + off, true),
