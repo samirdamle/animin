@@ -49,7 +49,7 @@ import type {
   TiltValue,
   TranslateValue,
 } from "./types";
-import { defaultDuration, parseTime } from "./validate";
+import { defaultDuration, degraded, parseTime } from "./timing";
 
 /** Resolved timing for one animation (spec §4.3). */
 export interface CompiledTiming {
@@ -579,8 +579,8 @@ export function clearCompileCache(): void {
 /**
  * Compile a validated config to a `CompiledAnimation` (spec §4.3).
  * Assumes the config passed `validate()` — the compiler trusts valid
- * input and resolves timing with the same functions the validator uses
- * (`defaultDuration`, `parseTime`), so the two can never disagree.
+ * input and resolves timing with the same functions the timing module
+ * uses (`defaultDuration`, `parseTime`), so the two can never disagree.
  * Presets resolve through `resolvePreset` (step 9's registry contract);
  * without a resolver, any preset throws `ANIMIN_UNKNOWN_PRESET`.
  */
@@ -619,9 +619,30 @@ export function compile(
 
   let prims = effects.map((p) => primStops(p, inverted));
 
+  // Reduced motion (§12): the timing half of the degradation comes
+  // from the timing module — `degraded()` caps/forces the duration,
+  // iterations, direction and fill exactly as §12 prescribes, so the
+  // compiler and the demo's degraded totals can never disagree. The
+  // keyframe half (instant: [identity, end] stops; auto/opacity:
+  // opacity primitives only) stays here: it needs the stops, which
+  // the timing module never sees. A runtime preset's declared
+  // duration is pre-filled so `degraded()` resolves the same bare
+  // duration the timing below would (`defaultDuration`'s fallback).
+  const rm = config.reducedMotion ?? "auto";
+  const degrading =
+    rm !== "off" && (forceReducedMotion || prefersReducedMotion());
+  const eff: AnimationConfig = degrading
+    ? (degraded(
+        presetDuration !== undefined && config.duration === undefined
+          ? { ...config, duration: presetDuration }
+          : config,
+        rm,
+      ) as AnimationConfig)
+    : config;
+
   const timing: CompiledTiming = {
-    duration: parseTime(config.duration) ?? defaultDuration(config, presetDuration),
-    delay: parseTime(config.delay) ?? 0,
+    duration: parseTime(eff.duration) ?? defaultDuration(eff, presetDuration),
+    delay: parseTime(eff.delay) ?? 0,
     easing: resolveEasing(
       config.easing ?? presetEasing ?? DEFAULT_EASING,
     ),
@@ -630,26 +651,19 @@ export function compile(
     // direction — a preset edge (`left` on slide-out) belongs to the
     // preset parameter, which the registry already resolved, so it must
     // never leak into the playback direction.
-    iterations: config.iterations ?? presetIterations ?? 1,
+    iterations: eff.iterations ?? presetIterations ?? 1,
     direction:
-      typeof config.direction === "string" &&
-      (config.direction === "normal" ||
-        config.direction === "reverse" ||
-        config.direction === "alternate" ||
-        config.direction === "alternate-reverse")
-        ? config.direction
+      typeof eff.direction === "string" &&
+      (eff.direction === "normal" ||
+        eff.direction === "reverse" ||
+        eff.direction === "alternate" ||
+        eff.direction === "alternate-reverse")
+        ? eff.direction
         : (presetDirection ?? "normal"),
-    fill: config.fill ?? "both",
+    fill: eff.fill ?? "both",
   };
 
-  // Reduced motion (§12): the compiler — not each preset — applies
-  // the degradation, so a custom effect and a built-in preset degrade
-  // identically. The preference is read per compile, i.e. per
-  // animation run (§9.4): a mid-session OS toggle applies to the next
-  // `animin()` / `sequence()` call. `off` ignores the preference
-  // entirely (discouraged — only for motion that *is* the content).
-  const rm = config.reducedMotion ?? "auto";
-  if (rm !== "off" && (forceReducedMotion || prefersReducedMotion())) {
+  if (degrading) {
     if (rm === "instant") {
       // Jump to the end state: [identity @ 0, end @ 1], duration 0.
       // The identity stop keeps a trigger-gated animation in its
@@ -665,10 +679,6 @@ export function compile(
           { offset: 1, value: valueAt(p.stops, 1) },
         ],
       }));
-      timing.duration = 0;
-      timing.iterations = 1;
-      timing.direction = "normal";
-      if (timing.fill === "none") timing.fill = "forwards";
     } else {
       // `auto` / `opacity`: only opacity survives, ≤ 200 ms, once.
       // A loop renders its end state statically (one capped pass,
@@ -676,8 +686,6 @@ export function compile(
       // opacity primitive degrades to no keyframes at all — its end
       // state is its natural state.
       prims = prims.filter((p) => p.name === "opacity");
-      timing.duration = Math.min(timing.duration, 200);
-      timing.iterations = 1;
     }
   }
 

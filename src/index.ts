@@ -49,7 +49,8 @@ export type { Timeline } from "./playback";
 export { coverflow } from "./coverflow";
 export type { CoverflowHandle, CoverflowOptions } from "./coverflow";
 export { scan } from "./scan";
-export { totalDuration, validate } from "./validate";
+export { totalDuration } from "./timing";
+export { validate } from "./validate";
 export type {
   AniminErrorCode,
   AniminErrorFields,
