@@ -69,11 +69,7 @@ import {
   EXPLAINER60_CHAPTERS,
   EXPLAINER60_TIMELINE,
 } from "../demo/src/scenes/explainer60";
-import {
-  degradedTotalDuration,
-  formatTime,
-  wirePlayer,
-} from "../demo/src/player";
+import { formatTime, wirePlayer } from "../demo/src/player";
 
 const PRESETS = (
   JSON.parse(readFileSync(join(process.cwd(), "presets.json"), "utf8")) as {
@@ -2474,19 +2470,9 @@ describe("explainer player math", () => {
     ]);
   });
 
-  it("degraded totals mirror the compiler's §12 rules", () => {
-    // instant: every duration 0, delays survive — the closing badge
-    // delay (5,500 ms) is the only duration left, and it starts at
-    // 52,000 (the chapter-5 `at`, since every earlier step is 0 ms),
-    // so the total is 57,500 ms.
-    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "instant")).toBe(57500);
-    // auto: every duration capped at 200 ms, iterations forced to 1.
-    // The float step (3,000 ms x 4) degrades to a single 200 ms pass.
-    // Chapter 5 is four 200 ms steps + the badge (200 ms + 5,500 ms
-    // delay) from 52,000, so the total is 58,500 ms.
-    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, "auto")).toBe(58500);
-    expect(degradedTotalDuration(EXPLAINER60_TIMELINE, null)).toBe(60000);
-  });
+  // Degraded totals live in test/demo-timing.test.ts now: the
+  // composition totalDuration(degraded(timeline, mode)) pins the
+  // same 57,500 / 58,500 / 60,000 ms through the timing module.
 
   it("formatTime renders mm:ss", () => {
     expect(formatTime(0)).toBe("0:00");

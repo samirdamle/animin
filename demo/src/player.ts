@@ -9,19 +9,18 @@
 // Degraded progress (PR #35 note): `totalDuration` does NOT reflect
 // reduced-motion degradation — the validator is pure and never reads
 // matchMedia — so the player computes the degraded total at runtime
-// with degradedTotalDuration(), mirroring Rule L exactly: per step,
-// "instant" is 0 + delay and "auto"/"opacity" is min(duration, 200)
-// with iterations forced to 1 (the compiler's §12 rules, verbatim).
-// The delay survives in both modes — the compiler never touches it.
+// as `totalDuration(degraded(config, mode))` (demo/src/timing.ts,
+// the single source for demo timing rules): per step, "instant" is
+// 0 + delay and "auto"/"opacity" is min(duration, 200) with
+// iterations forced to 1 (the compiler's §12 rules, verbatim). The
+// delay survives in both modes — the compiler never touches it.
 
 import {
   sequence,
-  totalDuration,
-  type AnimationConfig,
-  type SequenceConfig,
   type Step,
   type Timeline,
 } from "@samirdamle/animin";
+import { degraded, totalDuration } from "./timing";
 import { effectiveDegradation, showConfig } from "./chrome";
 import { applyMotionToSteps } from "./scenes/helpers";
 import {
@@ -42,69 +41,6 @@ export function parseTimeMs(value: unknown): number | null {
   return null;
 }
 
-/**
- * One animation step's degraded duration in ms. Every explainer step
- * carries an explicit duration (pinned by test/demo.test.ts); a step
- * without one, or with infinite iterations, throws rather than
- * guessing — the degraded total must be exact, not approximate.
- */
-export function degradedStepMs(
-  config: AnimationConfig,
-  mode: "instant" | "auto",
-): number {
-  const duration = parseTimeMs(config.duration);
-  if (duration === null) {
-    throw new Error(
-      "degradedTotalDuration: step has no explicit duration — the degraded total cannot be computed exactly",
-    );
-  }
-  if (config.iterations === "infinite") {
-    throw new Error(
-      "degradedTotalDuration: infinite iterations cannot degrade to a finite total — bound the step",
-    );
-  }
-  const delay = parseTimeMs(config.delay) ?? 0;
-  if (mode === "instant") return delay;
-  return Math.min(duration, 200) + delay;
-}
-
-/**
- * A sequence's total under reduced motion, mirroring Rule L exactly
- * (serial cursor with `at`, parallel max, sequence-level stagger,
- * nested sequences). `mode` is the degradation in force, or null for
- * the undegraded total (which is just totalDuration()).
- */
-export function degradedTotalDuration(
-  config: AnimationConfig | SequenceConfig,
-  mode: "instant" | "auto" | null,
-): number {
-  if (mode === null) return totalDuration(config);
-  if (!("steps" in config)) return degradedStepMs(config, mode);
-  const seq = config as SequenceConfig;
-  const gap =
-    seq.stagger !== undefined ? (parseTimeMs(seq.stagger.gap) ?? 80) : 0;
-  const serial = seq.mode !== "parallel";
-  let cursor = 0;
-  let total = 0;
-  seq.steps.forEach((step: Step, i: number) => {
-    const stepDur =
-      "steps" in step.config
-        ? degradedTotalDuration(step.config as SequenceConfig, mode)
-        : degradedStepMs(step.config as AnimationConfig, mode);
-    const offset = seq.stagger !== undefined ? i * gap : 0;
-    const at = step.at !== undefined ? (parseTimeMs(step.at) ?? 0) : null;
-    let start: number;
-    if (serial) {
-      start = (at !== null ? Math.max(cursor, at) : cursor) + offset;
-      cursor = Math.max(cursor, start + stepDur);
-    } else {
-      start = (at ?? 0) + offset;
-    }
-    total = Math.max(total, start + stepDur);
-  });
-  return total;
-}
-
 /** mm:ss for the readout. */
 export function formatTime(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -113,10 +49,10 @@ export function formatTime(ms: number): string {
 
 /** The effective total right now: degraded when degradation is in force. */
 export function effectiveTotal(): number {
-  return degradedTotalDuration(
-    EXPLAINER60_TIMELINE,
-    effectiveDegradation(),
-  );
+  const mode = effectiveDegradation();
+  return mode === null
+    ? totalDuration(EXPLAINER60_TIMELINE)
+    : totalDuration(degraded(EXPLAINER60_TIMELINE, mode));
 }
 
 // Resting state (demo spec §4.5, §6.3): the build finishes the

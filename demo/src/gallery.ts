@@ -74,6 +74,7 @@ import {
 // preset modules into the graph, and each self-registers on import.
 import { PRESETS } from "@samirdamle/animin/presets";
 import { isDebug, isReducedMotion, motionConfig } from "./chrome";
+import { degraded, staggerOffset, totalDuration } from "./timing";
 
 /** The gallery card count (demo spec §3.2, #68, #110): 26 presets − 3 folded
  *  fade directions − 1 folded wipe-out = 22 cards. test/demo.test.ts
@@ -457,9 +458,14 @@ type ExpectedTiming = {
 /** What the config asks the live run to be, per the spec's timing
  *  rules (§4.3, §12): preset defaults under config values, assemble
  *  children staggered by `gap`, reduced-motion `instant` collapsing
- *  to a 0 ms end-state run. Derived from the config and the preset
- *  catalogue only — never from the compiler's output, so the verify
- *  lines are an independent check, not a tautology. */
+ *  to a 0 ms end-state run. The timing derivation reads through the
+ *  demo timing module (demo/src/timing.ts) — duration via
+ *  `totalDuration`, the assemble stagger via `staggerOffset`, the
+ *  instant collapse via `degraded` — so the verify lines check the
+ *  live run against the same rules the player uses, not a second copy
+ *  of them. Derived from the config and the preset catalogue only —
+ *  never from the compiler's output, so the verify lines are an
+ *  independent check, not a tautology. */
 function expectedTiming(
   config: AnimationConfig,
   index: number,
@@ -470,29 +476,32 @@ function expectedTiming(
   const assemble = config.preset === "assemble" && !config.effects;
   const gap = parseMs(config.gap) ?? parseMs(defaults.gap) ?? 80;
   const easingName = String(config.easing ?? defaults.easing ?? "smooth");
+  // The instant collapse is the timing module's `degraded`: duration
+  // 0, iterations 1, direction normal, a `none` fill becomes
+  // `forwards`. Non-instant configs pass through untouched. The cast
+  // is safe: degrading an AnimationConfig returns an AnimationConfig.
+  const effective = instant
+    ? (degraded(config, "instant") as AnimationConfig)
+    : config;
   const direction =
-    typeof config.direction === "string" &&
-    TIMING_DIRECTIONS.has(config.direction)
-      ? config.direction
+    typeof effective.direction === "string" &&
+    TIMING_DIRECTIONS.has(effective.direction)
+      ? effective.direction
       : typeof defaults.direction === "string" &&
           TIMING_DIRECTIONS.has(defaults.direction)
         ? defaults.direction
         : "normal";
-  const fill = String(config.fill ?? "both");
+  const fill = String(effective.fill ?? "both");
   return {
-    duration: instant
-      ? 0
-      : (parseMs(config.duration) ?? parseMs(defaults.duration) ?? 600),
-    delay: (parseMs(config.delay) ?? 0) + (assemble ? index * gap : 0),
+    duration: totalDuration({ ...effective, delay: 0, iterations: 1 }),
+    delay: (parseMs(effective.delay) ?? 0) + (assemble ? staggerOffset(index, gap) : 0),
     easingName,
     easing: resolveEasing(easingName),
-    iterations: instant
-      ? 1
-      : ((config.iterations ?? defaults.iterations ?? 1) as
-          | number
-          | "infinite"),
-    direction: instant ? "normal" : direction,
-    fill: instant && fill === "none" ? "forwards" : fill,
+    iterations: (effective.iterations ?? defaults.iterations ?? 1) as
+      | number
+      | "infinite",
+    direction,
+    fill,
   };
 }
 
