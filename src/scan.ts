@@ -50,7 +50,8 @@ import type {
   Step,
   TriggerConfig,
 } from "./types";
-import { parseTime, validate } from "./validate";
+import { parseTime, staggerOffset } from "./timing";
+import { validate } from "./validate";
 
 /** Marker for an element `scan()` already wired (§10.2). */
 const WIRED = "data-animin-wired";
@@ -730,14 +731,6 @@ function wireCss(
   });
 }
 
-/** Stagger offset in gap units (§5.2), mirroring playback's math. */
-function staggerOffset(i: number, n: number, from: string): number {
-  if (from === "last") return n - 1 - i;
-  if (from === "center") return Math.floor(Math.abs(i - (n - 1) / 2));
-  if (from === "edges") return Math.min(i, n - 1 - i);
-  return i;
-}
-
 interface Item {
   el: Element;
   config: AnimationConfig;
@@ -892,7 +885,7 @@ export function scan(root?: Element | Document): void {
         : (parseTime(group[0].stagger.gap) ?? 0);
     const from = group[0].stagger?.from ?? "first";
     group.forEach((item, i) => {
-      wire(item, gapMs === 0 ? 0 : staggerOffset(i, n, from) * gapMs);
+      wire(item, gapMs === 0 ? 0 : staggerOffset(i, gapMs, from, n));
     });
   }
 }
