@@ -1,15 +1,18 @@
 // Animin — target-effect module (architecture review 2026-12-11,
-// candidate 2; issue #143, WAAPI + CSS half). The single source for
-// what happens to a target element: SVG transform-box / origin
-// normalisation (§11), tilt centre origin (#108), page-turn hinge
-// origin (#110), Rule N explicit-origin precedence (§3.1), runtime
-// dash-length measurement (§11), and idempotent inline-style restore.
+// candidate 2; #143 WAAPI + CSS half, #144 coverflow freeze). The
+// single source for what happens to a target element: SVG
+// transform-box / origin normalisation (§11), tilt centre origin
+// (#108), page-turn hinge origin (#110), Rule N explicit-origin
+// precedence (§3.1), runtime dash-length measurement (§11), the
+// coverflow freeze's inline transform/opacity (§9.6), and
+// idempotent inline-style restore.
 //
-// The interface is `applyTargetEffect(target, compiled)`, returning
-// `{ keyframes, restore }`: the keyframes with any `"length"`
-// dashoffset resolved to the measured length, and an idempotent
-// `restore()` that puts back exactly the inline styles the module
-// touched. `hasPerspectiveTransform` and `resolveOrigins` are also
+// The interface is `applyTargetEffect(target, compiled, frozen?)`,
+// returning `{ keyframes, restore }`: the keyframes with any
+// `"length"` dashoffset resolved to the measured length, and an
+// idempotent `restore()` that puts back exactly the inline styles
+// the module touched. `hasPerspectiveTransform` and
+// `resolveOrigins` are also
 // exported: they are the shared primitives the interface — and the
 // internal consumers — are built on, not a second target surface.
 // `classRule` (scan, step 10) has no element, so it cannot call
@@ -55,7 +58,9 @@ export function hasPerspectiveTransform(
  * tilt), `svgOrigin` the SVG-scoped origin (centre whenever the
  * animation transforms, tilt or not).
  */
-export function resolveOrigins(c: CompiledAnimation): {
+export function resolveOrigins(
+  c: Pick<CompiledAnimation, "keyframes" | "origin">,
+): {
   origin?: string;
   svgOrigin?: string;
 } {
@@ -78,24 +83,44 @@ export function resolveOrigins(c: CompiledAnimation): {
  *   `getTotalLength()`; `stroke-dasharray` is set to the same
  *   length and every `"length"` keyframe value is replaced with
  *   it. A non-geometry target is the §11 error, not a silent zero.
+ * - With `frozen` (the coverflow freeze, §9.6, #144): the frozen
+ *   keyframe's `transform` / `opacity` are written inline so the
+ *   element holds its sampled position after its animation is
+ *   cancelled, under the same origin decision as a run. The
+ *   caller keeps `restore()` and calls it when the freeze ends
+ *   (coverflow: on the next call), putting the author's inline
+ *   transform/opacity back.
  * - `restore()` puts back the pre-run inline values of exactly
- *   `transform-box`, `transform-origin`, and `stroke-dasharray` —
- *   the only properties this module writes. Calling it twice is
- *   the same as calling it once, and it is safe on a detached
+ *   the properties this module wrote: `transform-box`,
+ *   `transform-origin`, `stroke-dasharray`, and — only when
+ *   `frozen` was given — `transform` and `opacity`. Without
+ *   `frozen` it never touches transform/opacity, so a host's own
+ *   mid-run inline changes are not clobbered. Calling it twice
+ *   is the same as calling it once, and it is safe on a detached
  *   element: it only writes the snapshot back.
  */
 export function applyTargetEffect(
   el: Element,
-  compiled: CompiledAnimation,
+  compiled: Pick<CompiledAnimation, "keyframes" | "origin">,
+  frozen?: Keyframe,
 ): { keyframes: Keyframe[]; restore: () => void } {
   const style = (el as HTMLElement).style;
-  const prevBox = style.getPropertyValue("transform-box");
-  const prevOrigin = style.getPropertyValue("transform-origin");
-  const prevDash = style.getPropertyValue("stroke-dasharray");
+  // Exactly the properties this call may write — transform/opacity
+  // only for a freeze, so a plain run's restore cannot clobber a
+  // host's own mid-run inline changes to them.
+  const props =
+    frozen === undefined
+      ? ["transform-box", "transform-origin", "stroke-dasharray"]
+      : [
+          "transform-box",
+          "transform-origin",
+          "stroke-dasharray",
+          "transform",
+          "opacity",
+        ];
+  const prev = props.map((p) => style.getPropertyValue(p));
   const restore = (): void => {
-    style.setProperty("transform-box", prevBox);
-    style.setProperty("transform-origin", prevOrigin);
-    style.setProperty("stroke-dasharray", prevDash);
+    props.forEach((p, i) => style.setProperty(p, prev[i]));
   };
 
   const svg = el.namespaceURI === SVG_NS;
@@ -105,6 +130,14 @@ export function applyTargetEffect(
     style.setProperty("transform-origin", svgOrigin);
   } else if (origin !== undefined) {
     style.setProperty("transform-origin", origin);
+  }
+
+  if (frozen !== undefined) {
+    for (const k of ["transform", "opacity"] as const) {
+      if (frozen[k] !== undefined) {
+        style.setProperty(k, String(frozen[k]));
+      }
+    }
   }
 
   let keyframes = compiled.keyframes;

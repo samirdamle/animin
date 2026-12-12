@@ -140,10 +140,11 @@ function interruptFor(
   if (cur === undefined || (cur.owner !== null && cur.owner === owner)) return;
   const { anim } = cur;
   if (anim.playState !== "running" && anim.playState !== "paused") return;
-  if (cfg.interrupt === "finish") anim.finish();
-  else anim.cancel();
-  cleanups.get(anim)?.();
-  active.delete(el);
+  if (cfg.interrupt === "finish") {
+    anim.finish();
+    cleanups.get(anim)?.();
+    active.delete(el);
+  } else cancelAnim(el, anim);
 }
 
 /**
@@ -161,10 +162,30 @@ function interruptOther(
   if (cur === undefined || cur.anim === except) return;
   if (cur.anim.playState !== "running" && cur.anim.playState !== "paused")
     return;
-  if (cfg.interrupt === "finish") cur.anim.finish();
-  else cur.anim.cancel();
-  cleanups.get(cur.anim)?.();
-  active.delete(el);
+  if (cfg.interrupt === "finish") {
+    cur.anim.finish();
+    cleanups.get(cur.anim)?.();
+    active.delete(el);
+  } else cancelAnim(el, cur.anim);
+}
+
+/**
+ * Cancel one animation and run its inline-style cleanup
+ * synchronously — the same cancel-then-cleanup the interrupt paths
+ * do, exposed for coverflow (§9.6, #144): its freeze snapshots the
+ * cards' inline styles through the target-effect module, so the
+ * old run's restore must land before the snapshot, not in the
+ * async `cancel` event after it. A finished animation is left
+ * finished (its handle stays truthful) but its cleanup still runs,
+ * so the origin it set inline returns to the author's. Internal
+ * only — not part of the public API.
+ */
+export function cancelAnim(el: Element, anim: Animation): void {
+  if (anim.playState === "running" || anim.playState === "paused") {
+    anim.cancel();
+  }
+  cleanups.get(anim)?.();
+  if (active.get(el)?.anim === anim) active.delete(el);
 }
 
 let warnedNoWaapi = false;
