@@ -15,11 +15,13 @@
 //
 // What this step does NOT do: triggers (step 6), playback and
 // `sequence()` (step 5), SVG `transform-origin` handling (§11 — that
-// needs the target element, which the compiler never sees; step 5
-// applies it), and `scan()` (step 10). `stroke-dashoffset` with
+// needs the target element, which the compiler never sees; the
+// target-effect module, `src/target.ts` (#143), applies it), and
+// `scan()` (step 10). `stroke-dashoffset` with
 // `from: "length"` compiles through as the string `"length"`: the
-// runtime length is measured at play time (step 5, §11), so the
-// declarative path can never express it — draw-in is WAAPI-only (§4.3).
+// runtime length is measured at play time (target-effect module,
+// §11), so the declarative path can never express it — draw-in is
+// WAAPI-only (§4.3).
 //
 // Presets resolve through the injected `resolvePreset` (the registry,
 // step 9 — `src/registry.ts`, with the 26 definitions in

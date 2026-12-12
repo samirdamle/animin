@@ -11,18 +11,19 @@
 //
 // What this step does NOT do: `scan()` / the declarative surface
 // (step 10). Reduced motion (§12, step 8) is honoured here: the
-// compiler degrades per the §12 table (see `src/compile.ts`). SVG `transform-origin` /
-// `fill-box` handling (§11) lives here because it needs the target
-// element, which the compiler never sees — and so does `assemble`
-// (§11), which expands over the target's children, which only
-// playback sees. Presets resolve through the registry (step 9):
+// compiler degrades per the §12 table (see `src/compile.ts`). SVG
+// `transform-origin` / `fill-box` handling (§11) lives in the
+// target-effect module (`src/target.ts`, #143) because it needs the
+// target element, which the compiler never sees — and so does
+// `assemble` (§11), which expands over the target's children, which
+// only playback sees. Presets resolve through the registry (step 9):
 // `makeAnim` passes its `resolvePreset` into the compiler, and
 // `assemble` expands through the `fade-up` preset by name, not an
 // inlined copy of its definition.
 
 import { AniminError } from "./errors";
 import { compile } from "./compile";
-import { PRIMITIVES, primitiveByWaapi } from "./primitives";
+import { primitiveByWaapi } from "./primitives";
 import { resolvePreset } from "./registry";
 import {
   mergeEventOverrides,
@@ -38,6 +39,7 @@ import type {
   TriggerConfig,
 } from "./types";
 import { parseTime, staggerOffset, totalDuration } from "./timing";
+import { applyTargetEffect, hasPerspectiveTransform } from "./target";
 import { validate } from "./validate";
 
 /** The one custom object in the API (spec §9.2). */
@@ -256,13 +258,7 @@ function makeAnim(
   // SVG tilt degradation (#108): tilt is HTML-first. On SVG targets
   // the 3D transform is dropped and only opacity animates, with one
   // warning per page load — never invented SVG 3D semantics.
-  if (
-    svg &&
-    keyframes.some(
-      (kf) =>
-        typeof kf.transform === "string" && kf.transform.includes("perspective("),
-    )
-  ) {
+  if (svg && hasPerspectiveTransform(keyframes)) {
     if (!warnedSvgTilt) {
       warnedSvgTilt = true;
       console.warn(
@@ -277,71 +273,17 @@ function makeAnim(
     });
   }
 
-  // Inline-style snapshot: cancel() restores the pre-animation state
-  // (§5.3) — variables persist as harmless inert state, everything else
-  // goes back. Captured before anything is written.
-  const prevBox = style.getPropertyValue("transform-box");
-  const prevOrigin = style.getPropertyValue("transform-origin");
-  const prevDash = style.getPropertyValue("stroke-dasharray");
-  const restore = () => {
-    style.setProperty("transform-box", prevBox);
-    style.setProperty("transform-origin", prevOrigin);
-    style.setProperty("stroke-dasharray", prevDash);
-  };
+  // Target effect (§11, #143): the SVG origin normalisation, tilt
+  // centre origin, dash-length measurement, and the idempotent
+  // inline-style restore all live in `src/target.ts` — the compiler
+  // never sees the target, so this is where they belong. The
+  // snapshot is captured inside, before anything is written.
+  const effect = applyTargetEffect(el, { ...compiled, keyframes });
+  keyframes = effect.keyframes;
+  const restore = effect.restore;
 
   for (const [k, v] of Object.entries(compiled.variables)) {
     style.setProperty(k, v);
-  }
-
-  // SVG transform origin (§11): an uncorrected `scale` on a `<path>`
-  // scales it away from the canvas corner. The compiler sets nothing
-  // here — it never sees the target. An explicit `origin` (§3.1 Rule N)
-  // wins over the centre default on SVG (fill-box still applies, so a
-  // percentage origin resolves against the shape, not the viewport),
-  // and is the only origin an HTML target gets — its defaults are
-  // already sane. Without a transform primitive the origin is inert,
-  // so an explicit origin on a non-transform animation is set and
-  // restored like any other inline style.
-  const origin = compiled.origin;
-  const hasTilt = keyframes.some(
-    (kf) =>
-      typeof kf.transform === "string" && kf.transform.includes("perspective("),
-  );
-  if (svg && keyframes.some((kf) => "transform" in kf)) {
-    style.setProperty("transform-box", "fill-box");
-    style.setProperty("transform-origin", origin ?? "center");
-  } else if (origin !== undefined || hasTilt) {
-    // Tilt rotates around the centre by default (#108); Rule N wins.
-    style.setProperty("transform-origin", origin ?? "center");
-  }
-
-  // Draw-in length (§11): `stroke-dashoffset: "length"` is measured at
-  // play time via `getTotalLength()`; the dasharray is set to the same
-  // length so the offset animates `length → 0`. A non-geometry target
-  // cannot be measured — the §11 error, not a silent zero. The key is
-  // the WAAPI property name (`strokeDashoffset`), not the CSS one:
-  // compiled keyframes carry WAAPI names.
-  const dashKey = PRIMITIVES["stroke-dashoffset"].waapi;
-  const kf0 = keyframes as unknown as Array<Record<string, unknown>>;
-  if (kf0.some((kf) => kf[dashKey] === "length")) {
-    const measure = (el as unknown as { getTotalLength?: unknown })
-      .getTotalLength;
-    if (typeof measure !== "function") {
-      throw new AniminError({
-        code: "ANIMIN_UNSUPPORTED",
-        field: "target",
-        received: (el as Element).tagName,
-        expected: "an SVG geometry element (path, circle, rect, …)",
-        fix: "draw-in needs a path, circle, rect, or other SVG geometry element. Apply it to the shape itself, or use assemble on the group.",
-      });
-    }
-    const length = (measure as () => number).call(el);
-    style.setProperty("stroke-dasharray", String(length));
-    keyframes = keyframes.map((kf) =>
-      (kf as unknown as Record<string, unknown>)[dashKey] === "length"
-        ? { ...kf, [dashKey]: length }
-        : kf,
-    );
   }
 
   const timing = compiled.timing;
