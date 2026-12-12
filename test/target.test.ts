@@ -337,6 +337,110 @@ describe("applyTargetEffect — restore idempotence", () => {
   });
 });
 
+describe("applyTargetEffect — frozen keyframe (#144 coverflow freeze)", () => {
+  const frozenTilt = {
+    transform:
+      "perspective(1000px) translate3d(-55px, 0px, -70px) rotateX(0deg) rotateY(22.5deg) scale(0.94)",
+    opacity: 0.86,
+  };
+
+  it("writes the frozen transform/opacity and the tilt centre origin", () => {
+    const el = html(`<div></div>`);
+    const { restore } = applyTargetEffect(
+      el,
+      { keyframes: [frozenTilt] },
+      frozenTilt,
+    );
+    expect(styleOf(el).getPropertyValue("transform")).toBe(
+      frozenTilt.transform,
+    );
+    expect(styleOf(el).getPropertyValue("opacity")).toBe("0.86");
+    expect(styleOf(el).getPropertyValue("transform-origin")).toBe("center");
+    restore();
+    expect(styleOf(el).getPropertyValue("transform")).toBe("");
+    expect(styleOf(el).getPropertyValue("opacity")).toBe("");
+    expect(styleOf(el).getPropertyValue("transform-origin")).toBe("");
+  });
+
+  it("restore returns the author's inline transform/opacity/origin, twice is once", () => {
+    const el = html(`<div></div>`);
+    styleOf(el).setProperty("transform", "translateX(5px)");
+    styleOf(el).setProperty("opacity", "0.5");
+    styleOf(el).setProperty("transform-origin", "0 0");
+    const { restore } = applyTargetEffect(
+      el,
+      { keyframes: [frozenTilt] },
+      frozenTilt,
+    );
+    restore();
+    restore();
+    expect(styleOf(el).getPropertyValue("transform")).toBe(
+      "translateX(5px)",
+    );
+    expect(styleOf(el).getPropertyValue("opacity")).toBe("0.5");
+    expect(styleOf(el).getPropertyValue("transform-origin")).toBe("0 0");
+  });
+
+  it("flat frozen keyframe (no perspective): no origin decided or set", () => {
+    const el = html(`<div></div>`);
+    const frozen = { transform: "translate(110px, 0px) scale(0.88)", opacity: 0.72 };
+    const { restore } = applyTargetEffect(
+      el,
+      { keyframes: [frozen] },
+      frozen,
+    );
+    expect(styleOf(el).getPropertyValue("transform")).toBe(frozen.transform);
+    expect(styleOf(el).getPropertyValue("opacity")).toBe("0.72");
+    expect(styleOf(el).getPropertyValue("transform-origin")).toBe("");
+    restore();
+    expect(styleOf(el).getPropertyValue("transform")).toBe("");
+    expect(styleOf(el).getPropertyValue("opacity")).toBe("");
+  });
+
+  it("explicit origin in the compiled decision beats the tilt centre when frozen", () => {
+    const el = html(`<div></div>`);
+    applyTargetEffect(
+      el,
+      { keyframes: [frozenTilt], origin: "left center" },
+      frozenTilt,
+    );
+    expect(styleOf(el).getPropertyValue("transform-origin")).toBe(
+      "left center",
+    );
+  });
+
+  it("frozen restore is safe after the element is removed", () => {
+    const el = html(`<div></div>`);
+    const { restore } = applyTargetEffect(
+      el,
+      { keyframes: [frozenTilt] },
+      frozenTilt,
+    );
+    el.remove();
+    expect(() => restore()).not.toThrow();
+    expect(styleOf(el).getPropertyValue("transform")).toBe("");
+    expect(styleOf(el).getPropertyValue("opacity")).toBe("");
+  });
+
+  it("without a frozen keyframe, restore never touches transform/opacity", () => {
+    const el = html(`<div></div>`);
+    styleOf(el).setProperty("transform", "translateX(5px)");
+    const { restore } = applyTargetEffect(
+      el,
+      compile(tiltCfg, resolvePreset),
+    );
+    // The host changes its own inline styles mid-run; restore must
+    // not clobber them back to the pre-run snapshot.
+    styleOf(el).setProperty("transform", "translateX(9px)");
+    styleOf(el).setProperty("opacity", "0.25");
+    restore();
+    expect(styleOf(el).getPropertyValue("transform")).toBe(
+      "translateX(9px)",
+    );
+    expect(styleOf(el).getPropertyValue("opacity")).toBe("0.25");
+  });
+});
+
 describe("WAAPI / CSS cross-path equivalence (#118, #143)", () => {
   it("page-turn hinge agrees: animin() inline, scan() class rule, scan() inline", () => {
     const js = html(`<div></div>`);
