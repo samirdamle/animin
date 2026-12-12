@@ -8,7 +8,7 @@
 //
 // Every preset module self-registers on import, so importing a preset
 // is what makes `animin()` resolve it by name. Importing the whole
-// entry registers all 26; importing one registers one.
+// entry registers all 27; importing one registers one.
 //
 // `PRESETS` is the catalogue in §8 order (enter, exit, emphasis, loop,
 // SVG) — the demo gallery and `presets.json` read it, never a second
@@ -21,6 +21,7 @@ import { fadeRight } from "./fade-right";
 import { zoomIn } from "./zoom-in";
 import { blurIn } from "./blur-in";
 import { wipeIn } from "./wipe-in";
+import { gradientFade } from "./gradient-fade";
 import { pageTurn } from "./page-turn";
 import { fadeOut } from "./fade-out";
 import { riseOut } from "./rise-out";
@@ -54,6 +55,7 @@ export {
   fadeRight,
   fadeUp,
   float,
+  gradientFade,
   heartbeat,
   kenBurns,
   marquee,
@@ -80,6 +82,7 @@ export const PRESETS: PresetDefinition[] = [
   zoomIn,
   blurIn,
   wipeIn,
+  gradientFade,
   pageTurn,
   fadeOut,
   riseOut,

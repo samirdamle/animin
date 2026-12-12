@@ -2,7 +2,7 @@
 //
 // Pure renderer: `renderGallery(presets)` turns the presets.json records
 // into the gallery markup the build script injects at {{GALLERY}}.
-// 22 cards for 26 records (#68, #110): the four fade directions share one
+// 23 cards for 27 records (#68, #110, #146): the four fade directions share one
 // Directional fade card and wipe-in/out share one Wipe card, so the rendered card
 // count is the grouped count (`cardRecords(presets).length`), asserted
 // by the build script and by test/demo.test.ts.
@@ -222,6 +222,13 @@ export const DIRECTION_GROUPS = [
  * Up/Down are ignored (slide-out precedent).
  */
 export const DIRECTION_KEYS = {
+  // Gradient-fade (#146): Direction names travel; panel Down is
+  // `bottom` (front top → bottom), the preset default.
+  "gradient-fade": {
+    kind: "key",
+    map: { up: "top", down: "bottom", left: "left", right: "right" },
+    initial: "down",
+  },
   "slide-out": {
     kind: "key",
     map: { up: null, down: null, left: "left", right: "right" },
@@ -490,8 +497,8 @@ export function renderCard(record) {
 }
 
 /**
- * Render the whole gallery from the presets.json records — 22 cards
- * for 26 records (#68, #110, see `cardRecords`). Throws on a missing, empty,
+ * Render the whole gallery from the presets.json records — 23 cards
+ * for 27 records (#68, #110, #146, see `cardRecords`). Throws on a missing, empty,
  * or malformed list — never an empty grid. Returns the gallery layout
  * (panel slot + tiles grid) plus the mobile chrome (#91): the bottom
  * sheet (which holds the panel below 1100 px — the runtime moves the

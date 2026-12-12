@@ -254,6 +254,33 @@
       ]
     },
     {
+      "name": "gradient-fade",
+      "family": "enter",
+      "description": "Reveal with a soft travelling gradient fade.",
+      "natural": "in",
+      "defaults": {
+        "duration": 600,
+        "easing": "smooth",
+        "direction": "bottom",
+        "softness": 0.35
+      },
+      "effects": [
+        {
+          "name": "mask",
+          "from": {
+            "direction": "direction",
+            "softness": "softness",
+            "at": 0
+          },
+          "to": {
+            "direction": "direction",
+            "softness": "softness",
+            "at": 1
+          }
+        }
+      ]
+    },
+    {
       "name": "page-turn",
       "family": "enter",
       "description": "Turn like a page, hinged at the left or right edge.",

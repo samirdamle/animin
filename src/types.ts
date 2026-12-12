@@ -8,7 +8,7 @@ import type { PresetFamily } from "./preset-meta";
 /** A CSS length: a number is pixels; a string is any CSS length. */
 export type Length = number | string;
 
-/** The eight primitives (spec §4; `tilt` added for 3D perspective, #108). */
+/** The nine primitives (spec §4; `tilt` #108, `mask` #146). */
 export type PrimitiveName =
   | "opacity"
   | "translate"
@@ -17,9 +17,10 @@ export type PrimitiveName =
   | "filter"
   | "clip-path"
   | "stroke-dashoffset"
-  | "tilt";
+  | "tilt"
+  | "mask";
 
-/** The 26 presets (spec §8). `(string & {})` keeps autocomplete for
+/** The 27 presets (spec §8). `(string & {})` keeps autocomplete for
  *  the known names while still accepting registered custom names. */
 export type PresetName =
   | "fade"
@@ -30,6 +31,7 @@ export type PresetName =
   | "zoom-in"
   | "blur-in"
   | "wipe-in"
+  | "gradient-fade"
   | "page-turn"
   | "fade-out"
   | "rise-out"
@@ -99,6 +101,22 @@ export interface ClipPathValue {
   direction?: "top" | "bottom" | "left" | "right";
 }
 
+/**
+ * Mask value (spec §4.1, #146): a soft travelling fade front.
+ * `direction` names travel (`"bottom"` = front moves top → bottom,
+ * revealing behind it; default `"bottom"`), `softness` 0–1 is the
+ * feather width as a fraction of the element (default 0.35), `at`
+ * 0–1 is the front's progress (default 1, fully revealed), and
+ * `hide` removes behind the front instead of revealing (the Exit
+ * form, Rule M).
+ */
+export interface MaskValue {
+  direction?: "top" | "bottom" | "left" | "right";
+  softness?: number;
+  at?: number;
+  hide?: boolean;
+}
+
 export type PrimitiveValue =
   | number
   | string
@@ -106,7 +124,8 @@ export type PrimitiveValue =
   | ScaleValue
   | FilterValue
   | ClipPathValue
-  | TiltValue;
+  | TiltValue
+  | MaskValue;
 
 export interface KeyframeEntry {
   value: PrimitiveValue;

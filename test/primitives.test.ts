@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe("the table", () => {
-  it("holds all eight primitives, in spec §4.1 order", () => {
+  it("holds all nine primitives, in spec §4.1 order", () => {
     expect(Object.keys(PRIMITIVES)).toEqual([
       "opacity",
       "translate",
@@ -27,6 +27,7 @@ describe("the table", () => {
       "clip-path",
       "stroke-dashoffset",
       "tilt",
+      "mask",
     ]);
   });
 
@@ -40,6 +41,7 @@ describe("the table", () => {
       ["clip-path", "clip-path", "clipPath"],
       ["stroke-dashoffset", "stroke-dashoffset", "strokeDashoffset"],
       ["tilt", "transform", "transform"],
+      ["mask", "mask-image", "maskImage"],
     ]).toEqual(
       (Object.keys(PRIMITIVES) as PrimitiveName[]).map((n) => [
         n,
