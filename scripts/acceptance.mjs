@@ -373,7 +373,7 @@ const leafSteps = walkSteps(timeline.steps, []);
 // 8 — the assemble gap, stated honestly: assemble is NOT a sequence
 // step (compile() refuses it). This check asserts the explainer does
 // not use it, and documents that the takeaways use the explicit
-// parallel fade-up stagger instead (the expansion assembleOn applies).
+// parallel directional fade stagger instead (the expansion assembleOn applies).
 {
   const usesAssemble = leafSteps.some((s) => s.config?.preset === "assemble");
   let assembleRefused = false;
@@ -391,7 +391,7 @@ const leafSteps = walkSteps(timeline.steps, []);
     !usesAssemble && assembleRefused,
     usesAssemble
       ? "timeline uses assemble as a step — would throw at play time"
-      : "takeaways use the explicit parallel fade-up stagger (gap 80); compile() still refuses assemble as a step, as documented in docs/acceptance-test.md",
+      : "takeaways use the explicit parallel directional fade stagger (gap 80); compile() still refuses assemble as a step, as documented in docs/acceptance-test.md",
   );
 }
 

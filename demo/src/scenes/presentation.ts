@@ -6,7 +6,7 @@
 // replays the previous screen's entrance (cancel + replay).
 //
 // Wipe-in deviation (flagged in the PR body): the spec's JSON lists the
-// `wipe-in` on `#deck-s3` as the LAST step of screen 3, but the prose
+// `wipe` on `#deck-s3` as the LAST step of screen 3, but the prose
 // calls it "the screen transition itself (the closing screen wipes in
 // over screen 2)" — a transition happens at the START of the screen's
 // arrival. As the last step it would sweep over content that already
@@ -36,11 +36,11 @@ export const DECK_TIMELINES: {
       },
       {
         target: "#deck-s1 .headline",
-        config: { preset: "fade-up", duration: 600 },
+        config: { preset: "fade", direction: "top", duration: 600 },
       },
       {
         target: "#deck-s1 .subcopy",
-        config: { preset: "fade-up", duration: 600, delay: 120 },
+        config: { preset: "fade", direction: "top", duration: 600, delay: 120 },
       },
     ],
   },
@@ -52,7 +52,7 @@ export const DECK_TIMELINES: {
         config: staggerSteps(
           "#deck-s2 .panel",
           3,
-          { preset: "fade-up", duration: 600 },
+          { preset: "fade", direction: "top", duration: 600 },
           150,
         ),
       },
@@ -65,11 +65,11 @@ export const DECK_TIMELINES: {
       // The transition first — see the module header.
       {
         target: "#deck-s3",
-        config: { preset: "wipe-in", duration: 500 },
+        config: { preset: "wipe", duration: 500 },
       },
       {
         target: "#deck-s3 .bignum",
-        config: { preset: "zoom-in", duration: 600 },
+        config: { preset: "zoom", duration: 600 },
       },
       {
         target: "#deck-s3 .bignum",
@@ -77,11 +77,11 @@ export const DECK_TIMELINES: {
       },
       {
         target: "#deck-s3 .headline",
-        config: { preset: "fade-up", duration: 600 },
+        config: { preset: "fade", direction: "top", duration: 600 },
       },
       {
         target: "#deck-s3 .subcopy",
-        config: { preset: "fade-up", duration: 600, delay: 120 },
+        config: { preset: "fade", direction: "top", duration: 600, delay: 120 },
       },
     ],
   },

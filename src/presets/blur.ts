@@ -1,6 +1,6 @@
-// blur-in — enter preset (spec §8.1). Sharpens from blur while fading in.
+// blur — enter preset (spec §8.1). Sharpens from blur while fading in.
 //
-// Two beats (#69), the same fix as zoom-in: the fade completes in the
+// Two beats (#69), the same fix as zoom: the fade completes in the
 // first half while the blur holds, then the blur sharpens in the second
 // half while the element is fully visible. Measured on the old
 // single-clock version, only ~2 px of the 8 px blur range remained by
@@ -10,8 +10,8 @@
 import { registerPreset } from "../registry";
 import type { PresetDefinition } from "../types";
 
-export const blurIn: PresetDefinition = {
-  name: "blur-in",
+export const blur: PresetDefinition = {
+  name: "blur",
   family: "enter",
   description: "Fade in, then sharpen from blur while fully visible.",
   effects: [
@@ -37,4 +37,4 @@ export const blurIn: PresetDefinition = {
 
 // Self-registration (spec §15): importing this module registers the
 // preset in the core registry, so `animin()` can resolve it by name.
-registerPreset("blur-in", blurIn);
+registerPreset("blur", blur);

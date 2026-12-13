@@ -12,11 +12,11 @@ import {
 import { AniminError } from "../src/index";
 import type { AnimationConfig, PresetDefinition } from "../src/index";
 
-// A fade-up-shaped definition, as step 9 will author it: the translate
+// A directional-fade-shaped definition, as step 9 will author it: the translate
 // `y` is the bare param name "distance", substituted by the compiler
 // from the config override or the definition default.
 const FADE_UP_DEF: PresetDefinition = {
-  name: "fade-up",
+  name: "fade",
   effects: [
     { name: "opacity", from: 0, to: 1 },
     { name: "translate", from: { x: 0, y: "distance" }, to: { x: 0, y: 0 } },
@@ -30,12 +30,12 @@ const SPIN_DEF: PresetDefinition = {
   defaults: { duration: 2000, easing: "linear" },
 };
 
-// A zoom-in-shaped definition: two beats — the fade completes in the
+// A zoom-shaped definition: two beats — the fade completes in the
 // first half while the scale holds, then the scale grows in the
 // second half (§8.1, #69). The multi-beat shape is what the
 // per-keyframe easing tests (§4.3, #94) pin.
 const ZOOM_IN_DEF: PresetDefinition = {
-  name: "zoom-in",
+  name: "zoom",
   effects: [
     { name: "opacity", keyframes: [0, 1, 1] },
     { name: "scale", keyframes: [0.8, 0.8, 1] },
@@ -44,11 +44,11 @@ const ZOOM_IN_DEF: PresetDefinition = {
 };
 
 const resolvePreset = (name: string): PresetDefinition | undefined =>
-  name === "fade-up"
+  name === "fade"
     ? FADE_UP_DEF
     : name === "spin"
       ? SPIN_DEF
-      : name === "zoom-in"
+      : name === "zoom"
         ? ZOOM_IN_DEF
         : undefined;
 
@@ -68,9 +68,9 @@ describe("fnv1aHex", () => {
 
 describe("determinism and dedup", () => {
   it("same config → same name, same keyframes, same object (cache)", () => {
-    const cfg: AnimationConfig = { preset: "fade-up" };
+    const cfg: AnimationConfig = { preset: "fade", direction: "top" };
     const a = compile(cfg, resolvePreset);
-    const b = compile({ preset: "fade-up" }, resolvePreset);
+    const b = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(a.name).toBe(b.name);
     expect(a.keyframes).toEqual(b.keyframes);
     expect(a.timing).toEqual(b.timing);
@@ -94,7 +94,7 @@ describe("determinism and dedup", () => {
   });
 
   it("different configs get different names and cache entries", () => {
-    const a = compile({ preset: "fade-up" }, resolvePreset);
+    const a = compile({ preset: "fade", direction: "top" }, resolvePreset);
     const b = compile({ preset: "spin" }, resolvePreset);
     expect(a.name).not.toBe(b.name);
     expect(__compileCache.size).toBe(2);
@@ -102,19 +102,19 @@ describe("determinism and dedup", () => {
 
   it("does not mutate the input config", () => {
     const cfg = Object.freeze({
-      preset: "fade-up",
+      preset: "fade", direction: "top",
       effects: undefined,
     }) as AnimationConfig;
     expect(() => compile(cfg, resolvePreset)).not.toThrow();
   });
 
   it("carries an explicit origin through, and names configs apart by it", () => {
-    const base = { preset: "fade-up" } as AnimationConfig;
+    const base = { preset: "fade", direction: "top" } as AnimationConfig;
     const plain = compile(base, resolvePreset);
     expect(plain.origin).toBeUndefined();
-    const a = compile({ preset: "fade-up", origin: "50% 100%" }, resolvePreset);
-    const b = compile({ preset: "fade-up", origin: "50% 100%" }, resolvePreset);
-    const c = compile({ preset: "fade-up", origin: "left top" }, resolvePreset);
+    const a = compile({ preset: "fade", direction: "top", origin: "50% 100%" }, resolvePreset);
+    const b = compile({ preset: "fade", direction: "top", origin: "50% 100%" }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "top", origin: "left top" }, resolvePreset);
     expect(a.origin).toBe("50% 100%");
     // Same origin → same cached object; a different origin is a
     // different compiled animation (the keyframe text alone cannot
@@ -128,9 +128,9 @@ describe("determinism and dedup", () => {
   });
 });
 
-describe("fade-up compilation", () => {
+describe("directional fade compilation", () => {
   it("compiles the shared keyframe representation + timing + variables", () => {
-    const c = compile({ preset: "fade-up" }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(c.name).toMatch(/^an-[0-9a-f]{6}$/);
     expect(c.keyframes).toEqual([
       {
@@ -164,7 +164,7 @@ describe("fade-up compilation", () => {
   });
 
   it("applies a preset-parameter override (distance)", () => {
-    const c = compile({ preset: "fade-up", distance: 32 }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "top", distance: 32 }, resolvePreset);
     expect(c.keyframes[0]).toEqual({
       offset: 0,
       opacity: 0,
@@ -187,7 +187,7 @@ describe("fade-up compilation", () => {
 
 describe("mode inversion (Rule M)", () => {
   it("mode: out swaps from ↔ to and follows the out duration default", () => {
-    const c = compile({ preset: "fade-up", mode: "out" }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "top", mode: "out" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -201,8 +201,8 @@ describe("mode inversion (Rule M)", () => {
   });
 
   it("mode: in on an enter preset is the natural direction", () => {
-    const natural = compile({ preset: "fade-up" }, resolvePreset);
-    const inMode = compile({ preset: "fade-up", mode: "in" }, resolvePreset);
+    const natural = compile({ preset: "fade", direction: "top" }, resolvePreset);
+    const inMode = compile({ preset: "fade", direction: "top", mode: "in" }, resolvePreset);
     expect(inMode.name).toBe(natural.name);
     expect(inMode.keyframes).toEqual(natural.keyframes);
   });
@@ -485,7 +485,7 @@ describe("errors", () => {
   it("throws ANIMIN_UNKNOWN_PRESET with a did-you-mean fix", () => {
     let caught: unknown;
     try {
-      compile({ preset: "fade-upp" }, resolvePreset);
+      compile({ preset: "fadee" }, resolvePreset);
     } catch (e) {
       caught = e;
     }
@@ -493,7 +493,7 @@ describe("errors", () => {
     const err = caught as AniminError;
     expect(err.code).toBe("ANIMIN_UNKNOWN_PRESET");
     expect(err.field).toBe("preset");
-    expect(err.fix).toContain('Did you mean "fade-up"?');
+    expect(err.fix).toContain('Did you mean "fade"?');
   });
 
   it("throws ANIMIN_INVALID_CONFIG when neither preset nor effects is present", () => {
@@ -510,7 +510,7 @@ describe("errors", () => {
   it("effects win over preset (Rule A)", () => {
     const c = compile(
       {
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         effects: [{ name: "opacity", from: 0, to: 1 }],
       },
       resolvePreset,
@@ -524,7 +524,7 @@ describe("errors", () => {
 
 describe("WAAPI-vs-declarative equivalence", () => {
   it("one shared representation: the CSS text renders the same keyframes", () => {
-    const c = compile({ preset: "fade-up" }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(c.cssText.startsWith(`@keyframes ${c.name}{`)).toBe(true);
     // Every literal in the keyframes appears in the rule (the from-stop
     // values appear inside var() fallbacks — same motion, same data).
@@ -536,7 +536,7 @@ describe("WAAPI-vs-declarative equivalence", () => {
     }
     // Same config, both spellings of the same fields → identical rule.
     const again = compile(
-      { preset: "fade-up", duration: 600, easing: "smooth" },
+      { preset: "fade", direction: "top", duration: 600, easing: "smooth" },
       resolvePreset,
     );
     expect(again.cssText).toBe(c.cssText);
@@ -596,7 +596,7 @@ describe("cache collisions", () => {
 
 describe("per-keyframe easing (§4.3, #94)", () => {
   it("attaches the resolved easing to every keyframe but the last", () => {
-    const c = compile({ preset: "zoom-in" }, resolvePreset);
+    const c = compile({ preset: "zoom" }, resolvePreset);
     expect(c.keyframes).toHaveLength(3);
     expect(c.keyframes[0].easing).toBe(SMOOTH);
     expect(c.keyframes[1].easing).toBe(SMOOTH);
@@ -608,7 +608,7 @@ describe("per-keyframe easing (§4.3, #94)", () => {
   });
 
   it("a single-segment animation carries the easing on its only segment", () => {
-    const c = compile({ preset: "fade-up" }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(c.keyframes[0].easing).toBe(SMOOTH);
     expect(c.keyframes[1].easing).toBeUndefined();
   });
@@ -624,7 +624,7 @@ describe("per-keyframe easing (§4.3, #94)", () => {
   });
 
   it("cssText carries one timing function per segment, with the --an-easing retune knob", () => {
-    const c = compile({ preset: "zoom-in" }, resolvePreset);
+    const c = compile({ preset: "zoom" }, resolvePreset);
     const fns = c.cssText.split("animation-timing-function").length - 1;
     expect(fns).toBe(2);
     expect(c.cssText).toContain(

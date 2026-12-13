@@ -11,8 +11,8 @@
 import { animin } from "@samirdamle/animin";
 import { motionConfig } from "./chrome";
 
-export const DETERMINISM_CONFIG = { preset: "fade-up", duration: 600 } as const;
-export const REDUCED_MOTION_CONFIG = { preset: "fade-up", duration: 600 } as const;
+export const DETERMINISM_CONFIG = { preset: "fade", direction: "top", duration: 600 } as const;
+export const REDUCED_MOTION_CONFIG = { preset: "fade", direction: "top", duration: 600 } as const;
 
 export function wireProof(root: ParentNode = document): void {
   const detReplay = root.querySelector<HTMLButtonElement>("#det-replay");

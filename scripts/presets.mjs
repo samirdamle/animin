@@ -116,7 +116,7 @@ const text = `${JSON.stringify(out, null, 2)}\n`;
 // compiler, so the doc can never disagree with what ships.
 //
 // `assemble` has no single keyframe set — it is a composition that
-// `animin()` expands at play time to a parallel fade-up stagger over
+// `animin()` expands at play time to a parallel directional fade stagger over
 // the container's children (§11), and `compile()` refuses it. The doc
 // says so instead of inventing a keyframe form for it.
 const DEMO_URL = "https://samirdamle.github.io/animin/";
@@ -153,12 +153,12 @@ function presetDocSection(record) {
     compiledBlock = [
       `No single keyframe set: \`compile()\` refuses this preset (\`${error.code ?? error.message}\`).`,
       "",
-      "It is a composition, not one animation: `animin()` expands it at play time — for `assemble`, a parallel `fade-up` stagger (gap 80) over the container's element children (§11). It cannot be a `sequence()` step (flagged gap — see the README).",
+      "It is a composition, not one animation: `animin()` expands it at play time — for `assemble`, a parallel `directional fade` stagger (gap 80) over the container's element children (§11). It cannot be a `sequence()` step (flagged gap — see the README).",
     ].join("\n");
   }
-  // Grouped presets (#68) are shown on another card: fade-down/left/
-  // right on the Fade card (Direction selects them), wipe-out on the
-  // Wipe card (Mode Exit — the card's base is wipe-in at the default
+  // Grouped presets (#68) are shown on another card: directional fade/left/
+  // right on the Fade card (Direction selects them), wipe Exit on the
+  // Wipe card (Mode Exit — the card's base is wipe at the default
   // bottom edge). The line names the card and the control that reaches
   // the preset, so the doc never points at a card that does not exist.
   const grouped = groupCardFor(record.name);
@@ -197,7 +197,7 @@ const docText = [
   'import { animin } from "@samirdamle/animin";',
   'import "@samirdamle/animin/presets";',
   "",
-  'animin(".hero-title", { preset: "fade-up" });',
+  'animin(".hero-title", { preset: "fade", direction: "top" });',
   "```",
   "",
   ...FAMILIES.flatMap((family) => [

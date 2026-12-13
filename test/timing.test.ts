@@ -47,8 +47,8 @@ describe("timing module interface", () => {
 
 describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
   it("uses the preset default for its natural mode", () => {
-    expect(totalDuration({ preset: "fade-up" })).toBe(600);
-    expect(totalDuration({ preset: "fade-out" })).toBe(400);
+    expect(totalDuration({ preset: "fade", direction: "top" })).toBe(600);
+    expect(totalDuration({ preset: "fade", mode: "out" })).toBe(400);
     expect(totalDuration({ preset: "pulse" })).toBe(500);
     expect(totalDuration({ preset: "heartbeat" })).toBe(700);
     expect(totalDuration({ preset: "spin" })).toBe(2000);
@@ -59,8 +59,8 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
   });
 
   it("uses the mode's default when the mode flips the preset (Rule M)", () => {
-    expect(totalDuration({ preset: "fade-up", mode: "out" })).toBe(400);
-    expect(totalDuration({ preset: "fade-out", mode: "in" })).toBe(600);
+    expect(totalDuration({ preset: "fade", direction: "top", mode: "out" })).toBe(400);
+    expect(totalDuration({ preset: "fade" })).toBe(600);
     expect(totalDuration({ preset: "draw-in", mode: "out" })).toBe(400);
   });
 
@@ -87,7 +87,7 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
       totalDuration({
         steps: [
           { config: { preset: "assemble" } },
-          { config: { preset: "fade-up" } },
+          { config: { preset: "fade", direction: "top" } },
         ],
       }),
     ).toBe(1200);
@@ -95,12 +95,12 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
 
   it("applies explicit duration, delay, and iterations", () => {
     expect(
-      totalDuration({ preset: "fade-up", duration: 800, delay: 100 }),
+      totalDuration({ preset: "fade", direction: "top", duration: 800, delay: 100 }),
     ).toBe(900);
-    expect(totalDuration({ preset: "fade-up", iterations: 2 })).toBe(1200);
+    expect(totalDuration({ preset: "fade", direction: "top", iterations: 2 })).toBe(1200);
     expect(
       totalDuration({
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         duration: 200,
         delay: 50,
         iterations: 3,
@@ -112,19 +112,19 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
   });
 
   it("parses ms/s duration strings, and falls back on unparseable ones", () => {
-    expect(totalDuration({ preset: "fade-up", duration: "800ms" })).toBe(800);
-    expect(totalDuration({ preset: "fade-up", duration: "1.5s" })).toBe(1500);
-    expect(totalDuration({ preset: "fade-up", duration: "8000" })).toBe(600);
-    expect(totalDuration({ preset: "fade-up", duration: 70000 })).toBe(600);
-    expect(totalDuration({ preset: "fade-up", duration: -100 })).toBe(600);
+    expect(totalDuration({ preset: "fade", direction: "top", duration: "800ms" })).toBe(800);
+    expect(totalDuration({ preset: "fade", direction: "top", duration: "1.5s" })).toBe(1500);
+    expect(totalDuration({ preset: "fade", direction: "top", duration: "8000" })).toBe(600);
+    expect(totalDuration({ preset: "fade", direction: "top", duration: 70000 })).toBe(600);
+    expect(totalDuration({ preset: "fade", direction: "top", duration: -100 })).toBe(600);
   });
 
   it("sums serial steps, clamps `at` to the cursor, honours gaps", () => {
     expect(
       totalDuration({
         steps: [
-          { config: { preset: "fade-up" } },
-          { config: { preset: "fade-out" } },
+          { config: { preset: "fade", direction: "top" } },
+          { config: { preset: "fade", mode: "out" } },
         ],
       }),
     ).toBe(1000);
@@ -132,8 +132,8 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
       totalDuration({
         stagger: { gap: 80 },
         steps: [
-          { config: { preset: "fade-up" } },
-          { config: { preset: "fade-out" } },
+          { config: { preset: "fade", direction: "top" } },
+          { config: { preset: "fade", mode: "out" } },
         ],
       }),
     ).toBe(1080);
@@ -141,16 +141,16 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
     expect(
       totalDuration({
         steps: [
-          { config: { preset: "fade-up" } },
-          { config: { preset: "fade-up" }, at: 100 },
+          { config: { preset: "fade", direction: "top" } },
+          { config: { preset: "fade", direction: "top" }, at: 100 },
         ],
       }),
     ).toBe(1200);
     expect(
       totalDuration({
         steps: [
-          { config: { preset: "fade-up" } },
-          { config: { preset: "fade-up" }, at: 5000 },
+          { config: { preset: "fade", direction: "top" } },
+          { config: { preset: "fade", direction: "top" }, at: 5000 },
         ],
       }),
     ).toBe(5600);
@@ -160,8 +160,8 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
     expect(
       totalDuration({
         steps: [
-          { config: { preset: "fade-up" } },
-          { config: { preset: "fade-up" }, at: -100 },
+          { config: { preset: "fade", direction: "top" } },
+          { config: { preset: "fade", direction: "top" }, at: -100 },
         ],
       }),
     ).toBe(1200);
@@ -171,8 +171,8 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
     expect(
       totalDuration({
         steps: [
-          { config: { preset: "fade-up" } },
-          { config: { preset: "fade-up" }, at: "-100ms" },
+          { config: { preset: "fade", direction: "top" } },
+          { config: { preset: "fade", direction: "top" }, at: "-100ms" },
         ],
       }),
     ).toBe(1200);
@@ -183,7 +183,7 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
       totalDuration({
         mode: "parallel",
         steps: [
-          { config: { preset: "fade-up" } },
+          { config: { preset: "fade", direction: "top" } },
           { config: { preset: "float" } },
         ],
       }),
@@ -193,8 +193,8 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
         mode: "parallel",
         stagger: { gap: 80 },
         steps: [
-          { config: { preset: "fade-up" } },
-          { config: { preset: "fade-up" }, at: 500 },
+          { config: { preset: "fade", direction: "top" } },
+          { config: { preset: "fade", direction: "top" }, at: 500 },
         ],
       }),
     ).toBe(1180);
@@ -208,12 +208,12 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
             config: {
               mode: "parallel",
               steps: [
-                { config: { preset: "fade-up" } },
-                { config: { preset: "fade-up" } },
+                { config: { preset: "fade", direction: "top" } },
+                { config: { preset: "fade", direction: "top" } },
               ],
             },
           },
-          { config: { preset: "fade-up" } },
+          { config: { preset: "fade", direction: "top" } },
         ],
       }),
     ).toBe(1200);
@@ -228,8 +228,8 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
 
 describe("scheduledTotal", () => {
   const steps: Step[] = [
-    { config: { preset: "fade-up" } },
-    { config: { preset: "fade-out" } },
+    { config: { preset: "fade", direction: "top" } },
+    { config: { preset: "fade", mode: "out" } },
   ];
 
   it("is the serial cursor: sum plus stagger", () => {
@@ -244,8 +244,8 @@ describe("scheduledTotal", () => {
 
   it("honours `at` in both modes", () => {
     const withAt: Step[] = [
-      { config: { preset: "fade-up" } },
-      { config: { preset: "fade-up" }, at: 5000 },
+      { config: { preset: "fade", direction: "top" } },
+      { config: { preset: "fade", direction: "top" }, at: 5000 },
     ];
     expect(scheduledTotal(withAt)).toBe(5600);
     expect(scheduledTotal(withAt, "parallel")).toBe(5600);
@@ -259,8 +259,8 @@ describe("scheduledTotal", () => {
             mode: "parallel",
             stagger: { gap: 80 },
             steps: [
-              { config: { preset: "fade-up" } },
-              { config: { preset: "fade-up" } },
+              { config: { preset: "fade", direction: "top" } },
+              { config: { preset: "fade", direction: "top" } },
             ],
           },
         },
@@ -277,7 +277,7 @@ describe("scheduledTotal", () => {
       mode: "parallel",
       stagger: { gap: 80 },
       steps: [
-        { config: { preset: "fade-up" }, at: 100 },
+        { config: { preset: "fade", direction: "top" }, at: 100 },
         { config: { preset: "float" } },
       ],
     };
@@ -324,7 +324,7 @@ describe("staggerOffset", () => {
 describe("degraded", () => {
   it("instant: duration 0, delay survives, iterations forced to 1", () => {
     const out = degraded(
-      { preset: "fade-up", duration: 600, delay: 100, iterations: 4 },
+      { preset: "fade", direction: "top", duration: 600, delay: 100, iterations: 4 },
       "instant",
     ) as AnimationConfig;
     expect(out.duration).toBe(0);
@@ -334,13 +334,13 @@ describe("degraded", () => {
 
   it("instant: direction forced normal, none fill becomes forwards", () => {
     const out = degraded(
-      { preset: "fade-up", direction: "reverse", fill: "none" } as AnimationConfig,
+      { preset: "fade", direction: "top", direction: "reverse", fill: "none" } as AnimationConfig,
       "instant",
     ) as AnimationConfig;
     expect(out.direction).toBe("normal");
     expect(out.fill).toBe("forwards");
     const kept = degraded(
-      { preset: "fade-up", fill: "backwards" } as AnimationConfig,
+      { preset: "fade", direction: "top", fill: "backwards" } as AnimationConfig,
       "instant",
     ) as AnimationConfig;
     expect(kept.fill).toBe("backwards");
@@ -356,7 +356,7 @@ describe("degraded", () => {
       expect(out.iterations).toBe(1);
     }
     const small = degraded(
-      { preset: "fade-up", duration: 100 },
+      { preset: "fade", direction: "top", duration: 100 },
       "auto",
     ) as AnimationConfig;
     expect(small.duration).toBe(100);
@@ -378,7 +378,7 @@ describe("degraded", () => {
       mode: "serial",
       stagger: { gap: 80 },
       steps: [
-        { config: { preset: "fade-up", duration: 600 }, at: 0 },
+        { config: { preset: "fade", direction: "top", duration: 600 }, at: 0 },
         { config: { preset: "float", duration: 3000, iterations: 4 } },
       ],
     };
@@ -397,7 +397,7 @@ describe("degraded", () => {
         {
           config: {
             mode: "parallel",
-            steps: [{ config: { preset: "fade-up", duration: 600 } }],
+            steps: [{ config: { preset: "fade", direction: "top", duration: 600 } }],
           },
         },
       ],
@@ -408,12 +408,12 @@ describe("degraded", () => {
   });
 
   it("does not mutate its input", () => {
-    const cfg = { preset: "fade-up", duration: 600, iterations: 4 };
+    const cfg = { preset: "fade", direction: "top", duration: 600, iterations: 4 };
     degraded(cfg, "auto");
     expect(cfg.duration).toBe(600);
     expect(cfg.iterations).toBe(4);
     const seq: SequenceConfig = {
-      steps: [{ config: { preset: "fade-up", duration: 600 } }],
+      steps: [{ config: { preset: "fade", direction: "top", duration: 600 } }],
     };
     degraded(seq, "instant");
     expect((seq.steps[0]?.config as AnimationConfig).duration).toBe(600);
@@ -441,12 +441,12 @@ describe("compile() agrees with degraded()", () => {
 
   it("auto: compiled timing equals degraded timing, opacity only", () => {
     const compiled = compile(
-      { preset: "fade-up", duration: 600, iterations: 4 },
+      { preset: "fade", direction: "top", duration: 600, iterations: 4 },
       resolvePreset,
       true,
     );
     const deg = degraded(
-      { preset: "fade-up", duration: 600, iterations: 4 },
+      { preset: "fade", direction: "top", duration: 600, iterations: 4 },
       "auto",
     ) as AnimationConfig;
     expect(compiled.timing.duration).toBe(deg.duration);
@@ -457,7 +457,7 @@ describe("compile() agrees with degraded()", () => {
   it("instant: compiled timing equals degraded timing", () => {
     const compiled = compile(
       {
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         direction: "reverse",
         fill: "none",
         reducedMotion: "instant",
@@ -467,7 +467,7 @@ describe("compile() agrees with degraded()", () => {
     );
     const deg = degraded(
       {
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         direction: "reverse",
         fill: "none",
         reducedMotion: "instant",
@@ -500,7 +500,7 @@ describe("compile() agrees with degraded()", () => {
 
   it("off is untouched: no degradation without the preference", () => {
     const compiled = compile(
-      { preset: "fade-up", duration: 600, reducedMotion: "off" },
+      { preset: "fade", direction: "top", duration: 600, reducedMotion: "off" },
       resolvePreset,
       true,
     );
@@ -510,23 +510,23 @@ describe("compile() agrees with degraded()", () => {
 
 describe("library totalDuration agrees with the demo module", () => {
   const configs: (AnimationConfig | SequenceConfig)[] = [
-    { preset: "fade-up" },
-    { preset: "fade-out", mode: "in" },
+    { preset: "fade", direction: "top" },
+    { preset: "fade" },
     { preset: "pulse", mode: "out" },
     { preset: "assemble" },
     { preset: "float", iterations: 4 },
-    { preset: "fade-up", duration: "1.5s", delay: "100ms" },
+    { preset: "fade", direction: "top", duration: "1.5s", delay: "100ms" },
     {
       steps: [
-        { config: { preset: "fade-up" } },
-        { config: { preset: "fade-out" }, at: 5000 },
+        { config: { preset: "fade", direction: "top" } },
+        { config: { preset: "fade", mode: "out" }, at: 5000 },
       ],
     },
     {
       mode: "parallel",
       stagger: { gap: 80 },
       steps: [
-        { config: { preset: "fade-up" } },
+        { config: { preset: "fade", direction: "top" } },
         { config: { preset: "float" } },
       ],
     },
@@ -534,7 +534,7 @@ describe("library totalDuration agrees with the demo module", () => {
       stagger: { gap: 80 },
       steps: [
         { config: { preset: "assemble" } },
-        { config: { preset: "fade-up" } },
+        { config: { preset: "fade", direction: "top" } },
       ],
     },
   ];
@@ -552,8 +552,8 @@ describe("library totalDuration agrees with the demo module", () => {
 
   it("scheduledTotal and staggerOffset agree with the demo", () => {
     const steps: Step[] = [
-      { config: { preset: "fade-up" } },
-      { config: { preset: "fade-out" }, at: 5000 },
+      { config: { preset: "fade", direction: "top" } },
+      { config: { preset: "fade", mode: "out" }, at: 5000 },
     ];
     expect(scheduledTotal(steps, "serial", 80)).toBe(
       demoScheduledTotal(steps, "serial", 80),

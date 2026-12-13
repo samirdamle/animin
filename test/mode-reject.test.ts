@@ -35,7 +35,7 @@ describe("mode reject on direction-neutral presets (#120)", () => {
       "pulse", "shake", "bounce", "wiggle", "heartbeat",
       "float", "spin", "marquee", "ken-burns", "assemble",
     ]);
-    expect(DIRECTIONAL).toHaveLength(17);
+    expect(DIRECTIONAL).toHaveLength(7);
   });
 
   it("JS config: every neutral preset × mode rejects with field/expected/fix", () => {
@@ -150,14 +150,14 @@ describe("mode reject on direction-neutral presets (#120)", () => {
       }
     }
     // One bad term poisons the whole declaration — never half a sequence.
-    const mixed = parseSequenceString("(fade-up + pulse out) | fade-out");
+    const mixed = parseSequenceString("(fade dir:u + pulse out) | fade out");
     expect(mixed.config).toBeUndefined();
     expect(mixed.error).toContain("direction-neutral");
   });
 
   it("string surface: directional ent/out still parse", () => {
-    expect(parseSequenceString("fade-up out").error).toBeUndefined();
-    expect(parseSequenceString("fade-out ent").error).toBeUndefined();
+    expect(parseSequenceString("fade dir:u out").error).toBeUndefined();
+    expect(parseSequenceString("fade ent").error).toBeUndefined();
   });
 
   it("class surface: .an-<neutral> has no mode input and still wires", () => {

@@ -89,8 +89,8 @@ argument: one small vocabulary, many jobs.
 
 A realistic product hero: eyebrow, display headline, subcopy,
 two CTAs, and a featured card / image. The headline arrives
-word-by-word (staggered `fade-up`), the featured card settles in
-with `zoom-in`, the image breathes with `ken-burns`, and a small
+word-by-word (staggered `directional fade`), the featured card settles in
+with `zoom`, the image breathes with `ken-burns`, and a small
 badge pulses once (`pulse`, not looping — restraint). A replay
 button and a "view config" toggle show the exact timeline JSON.
 **Capability shown:** staggered entrances, hero composition,
@@ -100,7 +100,7 @@ image treatment, restraint.
 
 A three-screen mini-deck (Walkdown-style stepwise reveal, built
 with Animin, not Walkdown — the point is the motion, not the
-player): bullet panels arrive one by one (`fade-up` + stagger),
+player): bullet panels arrive one by one (`directional fade` + stagger),
 a key number emphasizes (`pulse` + `heartbeat` on the reveal),
 the closing screen wipes in. Keyboard/click to advance.
 **Capability shown:** sequences, stagger, stepwise reveal,
@@ -110,7 +110,7 @@ emphasis on cue.
 
 An SVG diagram that draws itself (`draw-in` on paths) and
 assembles (`assemble` on groups), with captions revealing in step
-(`fade-up`, timed to the build). The example: a tiny version of
+(`directional fade`, timed to the build). The example: a tiny version of
 the Confusion Matrix or a "how Animin works" diagram (config →
 compiler → browser). Play/pause/scrub via the timeline.
 **Capability shown:** SVG handling (the hardest part, and the
@@ -131,7 +131,7 @@ reveals, image treatments, pacing.
 
 A row of realistic controls: buttons (hover lift + press),
 cards (hover rise + shadow), a toggle, a toast notification
-(entering with `fade-down`, exiting with `rise-out`), a loading
+(entering with `directional fade`, exiting with `fade Exit direction top`), a loading
 state. Each is a two-line config. **Capability shown:** hover /
 focus / click triggers, interruption (`interrupt: "finish"` vs
 `"cancel"`), small durations, reduced-motion behaviour.

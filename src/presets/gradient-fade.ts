@@ -1,7 +1,7 @@
 // gradient-fade — enter preset (spec §8.1, #146). A stationary
 // element revealed by a soft mask front travelling in `direction`
 // (default `bottom`: top → bottom). No translation, no whole-element
-// opacity — the gradient counterpart of wipe-in. `direction` and
+// opacity — the gradient counterpart of wipe. `direction` and
 // `softness` substitute into the mask stops (compiler, §4.3); Exit
 // (Rule M) removes behind a front travelling the same direction.
 import { registerPreset } from "../registry";

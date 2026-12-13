@@ -8,27 +8,18 @@
 //
 // Every preset module self-registers on import, so importing a preset
 // is what makes `animin()` resolve it by name. Importing the whole
-// entry registers all 27; importing one registers one.
+// entry registers all 17; importing one registers one.
 //
-// `PRESETS` is the catalogue in §8 order (enter, exit, emphasis, loop,
-// SVG) — the demo gallery and `presets.json` read it, never a second
-// hand-maintained list.
+// `PRESETS` is the catalogue in §8 order (enter/exit cores, emphasis,
+// loop, SVG) — the demo gallery and `presets.json` read it, never a
+// second hand-maintained list. 17 core presets since #150: Enter/Exit
+// is `mode`, direction is a parameter, not part of the name.
 import { fade } from "./fade";
-import { fadeUp } from "./fade-up";
-import { fadeDown } from "./fade-down";
-import { fadeLeft } from "./fade-left";
-import { fadeRight } from "./fade-right";
-import { zoomIn } from "./zoom-in";
-import { blurIn } from "./blur-in";
-import { wipeIn } from "./wipe-in";
+import { zoom } from "./zoom";
+import { blur } from "./blur";
+import { wipe } from "./wipe";
 import { gradientFade } from "./gradient-fade";
 import { pageTurn } from "./page-turn";
-import { fadeOut } from "./fade-out";
-import { riseOut } from "./rise-out";
-import { slideOut } from "./slide-out";
-import { zoomOut } from "./zoom-out";
-import { blurOut } from "./blur-out";
-import { wipeOut } from "./wipe-out";
 import { pulse } from "./pulse";
 import { shake } from "./shake";
 import { bounce } from "./bounce";
@@ -44,16 +35,10 @@ import type { PresetDefinition } from "../types";
 
 export {
   assemble,
-  blurIn,
-  blurOut,
+  blur,
   bounce,
   drawIn,
   fade,
-  fadeDown,
-  fadeLeft,
-  fadeOut,
-  fadeRight,
-  fadeUp,
   float,
   gradientFade,
   heartbeat,
@@ -61,35 +46,21 @@ export {
   marquee,
   pageTurn,
   pulse,
-  riseOut,
   shake,
-  slideOut,
   spin,
   wiggle,
-  wipeIn,
-  wipeOut,
-  zoomIn,
-  zoomOut,
+  wipe,
+  zoom,
 };
 
 /** The §8 catalogue in order — one list, read by the gallery and the generator. */
 export const PRESETS: PresetDefinition[] = [
   fade,
-  fadeUp,
-  fadeDown,
-  fadeLeft,
-  fadeRight,
-  zoomIn,
-  blurIn,
-  wipeIn,
+  zoom,
+  blur,
+  wipe,
   gradientFade,
   pageTurn,
-  fadeOut,
-  riseOut,
-  slideOut,
-  zoomOut,
-  blurOut,
-  wipeOut,
   pulse,
   shake,
   bounce,

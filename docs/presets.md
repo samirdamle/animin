@@ -9,14 +9,14 @@ Every preset works in both directions via `mode: 'in' | 'out'` (§3.1 Rule M) �
 import { animin } from "@samirdamle/animin";
 import "@samirdamle/animin/presets";
 
-animin(".hero-title", { preset: "fade-up" });
+animin(".hero-title", { preset: "fade", direction: "top" });
 ```
 
 ## Enter
 
 ### `fade`
 
-Fade opacity in.
+Fade opacity, optionally travelling in a direction.
 
 Natural direction: `in` — `{ preset: "fade", mode: "out" }` inverts it at compile time (Rule M).
 
@@ -57,213 +57,17 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade"`.
 
-### `fade-up`
-
-Fade in while rising from below.
-
-Natural direction: `in` — `{ preset: "fade-up", mode: "out" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "fade-up",
-  "duration": 600,
-  "easing": "smooth",
-  "distance": 24
-}
-```
-
-Compiled keyframes (`an-39d1b9`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 0,
-    "transform": "translate(0px, 24px)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 1,
-    "transform": "translate(0px, 0px)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 600ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-x: 0px;
-  --an-y: 24px;
-  --an-distance: 24px;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-up"`.
-
-### `fade-down`
-
-Fade in while descending from above.
-
-Natural direction: `in` — `{ preset: "fade-down", mode: "out" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "fade-down",
-  "duration": 600,
-  "easing": "smooth",
-  "distance": 24
-}
-```
-
-Compiled keyframes (`an-64484f`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 0,
-    "transform": "translate(0px, -24px)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 1,
-    "transform": "translate(0px, 0px)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 600ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-x: 0px;
-  --an-y: -24px;
-  --an-distance: 24px;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-up"` (Direction: Down).
-
-### `fade-left`
-
-Fade in while moving left (enters from the right).
-
-Natural direction: `in` — `{ preset: "fade-left", mode: "out" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "fade-left",
-  "duration": 600,
-  "easing": "smooth",
-  "distance": 24
-}
-```
-
-Compiled keyframes (`an-b29e33`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 0,
-    "transform": "translate(24px, 0px)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 1,
-    "transform": "translate(0px, 0px)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 600ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-x: 24px;
-  --an-y: 0px;
-  --an-distance: 24px;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-up"` (Direction: Left).
-
-### `fade-right`
-
-Fade in while moving right (enters from the left).
-
-Natural direction: `in` — `{ preset: "fade-right", mode: "out" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "fade-right",
-  "duration": 600,
-  "easing": "smooth",
-  "distance": 24
-}
-```
-
-Compiled keyframes (`an-1b5cb9`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 0,
-    "transform": "translate(-24px, 0px)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 1,
-    "transform": "translate(0px, 0px)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 600ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-x: -24px;
-  --an-y: 0px;
-  --an-distance: 24px;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-up"` (Direction: Right).
-
-### `zoom-in`
+### `zoom`
 
 Fade in, then grow from the scale endpoint while fully visible.
 
-Natural direction: `in` — `{ preset: "zoom-in", mode: "out" }` inverts it at compile time (Rule M).
+Natural direction: `in` — `{ preset: "zoom", mode: "out" }` inverts it at compile time (Rule M).
 
 Config (as the demo gallery card runs it):
 
 ```json
 {
-  "preset": "zoom-in",
+  "preset": "zoom",
   "duration": 600,
   "easing": "smooth",
   "scale": 0.8
@@ -304,19 +108,19 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-scale: 0.8;
 ```
 
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="zoom-in"`.
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="zoom"`.
 
-### `blur-in`
+### `blur`
 
 Fade in, then sharpen from blur while fully visible.
 
-Natural direction: `in` — `{ preset: "blur-in", mode: "out" }` inverts it at compile time (Rule M).
+Natural direction: `in` — `{ preset: "blur", mode: "out" }` inverts it at compile time (Rule M).
 
 Config (as the demo gallery card runs it):
 
 ```json
 {
-  "preset": "blur-in",
+  "preset": "blur",
   "duration": 600,
   "easing": "smooth",
   "blur": 8
@@ -357,19 +161,19 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-blur: 8px;
 ```
 
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="blur-in"`.
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="blur"`.
 
-### `wipe-in`
+### `wipe`
 
 Reveal with a clip-path wipe.
 
-Natural direction: `in` — `{ preset: "wipe-in", mode: "out" }` inverts it at compile time (Rule M).
+Natural direction: `in` — `{ preset: "wipe", mode: "out" }` inverts it at compile time (Rule M).
 
 Config (as the demo gallery card runs it):
 
 ```json
 {
-  "preset": "wipe-in",
+  "preset": "wipe",
   "duration": 600,
   "easing": "smooth",
   "direction": "bottom"
@@ -402,7 +206,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-clip: inset(0 0 100% 0);
 ```
 
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wipe-in"`.
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wipe"`.
 
 ### `gradient-fade`
 
@@ -521,299 +325,6 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="page-turn"`.
 
 ## Exit
-
-### `fade-out`
-
-Fade opacity out.
-
-Natural direction: `out` — `{ preset: "fade-out", mode: "in" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "fade-out",
-  "duration": 400,
-  "easing": "smooth"
-}
-```
-
-Compiled keyframes (`an-b0d059`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 1,
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 0
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 400ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade-out"`.
-
-### `rise-out`
-
-Fade out while rising.
-
-Natural direction: `out` — `{ preset: "rise-out", mode: "in" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "rise-out",
-  "duration": 400,
-  "easing": "smooth",
-  "distance": 24
-}
-```
-
-Compiled keyframes (`an-10cf66`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 1,
-    "transform": "translate(0px, 0px)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 0,
-    "transform": "translate(0px, -24px)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 400ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-x: 0px;
-  --an-y: 0px;
-  --an-distance: 24px;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="rise-out"`.
-
-### `slide-out`
-
-Fade out while sliding sideways.
-
-Natural direction: `out` — `{ preset: "slide-out", mode: "in" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "slide-out",
-  "duration": 400,
-  "easing": "smooth",
-  "direction": "left",
-  "distance": 64
-}
-```
-
-Compiled keyframes (`an-bd6707`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 1,
-    "transform": "translate(0px, 0px)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 0,
-    "transform": "translate(-64px, 0px)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 400ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-x: 0px;
-  --an-y: 0px;
-  --an-distance: 64px;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="slide-out"`.
-
-### `zoom-out`
-
-Shrink to the scale endpoint, then fade out.
-
-Natural direction: `out` — `{ preset: "zoom-out", mode: "in" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "zoom-out",
-  "duration": 400,
-  "easing": "smooth",
-  "scale": 0.8
-}
-```
-
-Compiled keyframes (`an-d6a27a`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 1,
-    "transform": "scale(1)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 0.5,
-    "opacity": 1,
-    "transform": "scale(0.8)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 0,
-    "transform": "scale(0.8)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 400ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-scale: 1;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="zoom-out"`.
-
-### `blur-out`
-
-Blur while fully visible, then fade out.
-
-Natural direction: `out` — `{ preset: "blur-out", mode: "in" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "blur-out",
-  "duration": 400,
-  "easing": "smooth",
-  "blur": 8
-}
-```
-
-Compiled keyframes (`an-f6a908`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "opacity": 1,
-    "filter": "blur(0px) brightness(1)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 0.5,
-    "opacity": 1,
-    "filter": "blur(8px) brightness(1)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "opacity": 0,
-    "filter": "blur(8px) brightness(1)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 400ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-blur: 0px;
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="blur-out"`.
-
-### `wipe-out`
-
-Hide with a clip-path wipe.
-
-Natural direction: `out` — `{ preset: "wipe-out", mode: "in" }` inverts it at compile time (Rule M).
-
-Config (as the demo gallery card runs it):
-
-```json
-{
-  "preset": "wipe-out",
-  "duration": 400,
-  "easing": "smooth",
-  "direction": "bottom"
-}
-```
-
-Compiled keyframes (`an-739ae0`, `400 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
-
-```json
-[
-  {
-    "offset": 0,
-    "clipPath": "inset(0)",
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
-  },
-  {
-    "offset": 1,
-    "clipPath": "inset(0 0 100% 0)"
-  }
-]
-```
-
-CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
-
-```css
-  --an-duration: 400ms;
-  --an-delay: 0ms;
-  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
-  --an-clip: inset(0);
-```
-
-Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wipe-in"` (Mode: Exit).
 
 ## Emphasis
 
@@ -1346,7 +857,7 @@ Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animi
 
 ### `assemble`
 
-Stagger fade-up over a container's children.
+Stagger directional fade over a container's children.
 
 `mode` is rejected — this preset is direction-neutral (#120).
 
@@ -1364,6 +875,6 @@ Config (as the demo gallery card runs it):
 
 No single keyframe set: `compile()` refuses this preset (`ANIMIN_UNSUPPORTED`).
 
-It is a composition, not one animation: `animin()` expands it at play time — for `assemble`, a parallel `fade-up` stagger (gap 80) over the container's element children (§11). It cannot be a `sequence()` step (flagged gap — see the README).
+It is a composition, not one animation: `animin()` expands it at play time — for `assemble`, a parallel `directional fade` stagger (gap 80) over the container's element children (§11). It cannot be a `sequence()` step (flagged gap — see the README).
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="assemble"`.

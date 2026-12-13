@@ -1,11 +1,11 @@
-// wipe-in — enter preset (spec §8.1). Reveals upward by default;
+// wipe — enter preset (spec §8.1). Reveals upward by default;
 // `direction` selects the edge (the registry resolves it, §9.3 — the
 // from/to below carry the default edge, `bottom`).
 import { registerPreset } from "../registry";
 import type { PresetDefinition } from "../types";
 
-export const wipeIn: PresetDefinition = {
-  name: "wipe-in",
+export const wipe: PresetDefinition = {
+  name: "wipe",
   family: "enter",
   description: "Reveal with a clip-path wipe.",
   effects: [
@@ -16,4 +16,4 @@ export const wipeIn: PresetDefinition = {
 
 // Self-registration (spec §15): importing this module registers the
 // preset in the core registry, so `animin()` can resolve it by name.
-registerPreset("wipe-in", wipeIn);
+registerPreset("wipe", wipe);

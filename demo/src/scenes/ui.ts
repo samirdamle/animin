@@ -1,9 +1,9 @@
 // Scene F — UI micro-interactions (demo spec §4.6).
 //
 // Precise at 200 ms, not only at 600 ms. The button lift and card rise
-// use explicit translate-only effects, NOT the fade-up preset — a
+// use explicit translate-only effects, NOT the directional fade preset — a
 // hover-triggered animation is created paused at time 0 with fill
-// "both", so the button would show fade-up's from-state (opacity 0) at
+// "both", so the button would show directional fade's from-state (opacity 0) at
 // rest — invisible until hovered. The spec §4.6 now spells the
 // translate-only config (amended to match this implementation). The
 // prose locks the MOTION (translate y −2, 200 ms, smooth, reverses on
@@ -47,8 +47,8 @@ export const UI_CONFIGS: {
     duration: 100,
     trigger: { type: "manual" },
   },
-  toastEnter: { preset: "fade-down", duration: 400 },
-  toastExit: { preset: "rise-out", mode: "out", duration: 400 },
+  toastEnter: { preset: "fade", direction: "bottom", duration: 400 },
+  toastExit: { preset: "fade", mode: "out", direction: "top", duration: 400 },
   spinner: {
     preset: "spin",
     duration: 1000,
@@ -108,7 +108,7 @@ export function wireUi(root: ParentNode = document): void {
     });
   }
 
-  // Toast: enters with fade-down, exits with rise-out after 3 s or on
+  // Toast: enters with directional fade, exits with fade Exit direction top after 3 s or on
   // dismiss. The interrupt toggle picks what a second trigger does to
   // a showing toast: cancel it, or finish it first.
   const toast = root.querySelector<HTMLElement>("#ui-toast");

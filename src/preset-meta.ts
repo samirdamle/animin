@@ -47,15 +47,12 @@ export type PresetMeta = readonly [
 ];
 
 export const PRESET_META: Record<string, PresetMeta> = {
-  // Enter (duration 600, easing smooth)
-  fade: ["in", 600, {}],
-  "fade-up": ["in", 600, { distance: "len" }],
-  "fade-down": ["in", 600, { distance: "len" }],
-  "fade-left": ["in", 600, { distance: "len" }],
-  "fade-right": ["in", 600, { distance: "len" }],
-  "zoom-in": ["in", 600, { scale: "pos" }],
-  "blur-in": ["in", 600, { blur: "nnl" }],
-  "wipe-in": ["in", 600, { direction: "e4" }],
+  // Enter/exit cores (natural `in`, 600; Rule M `out` is 400) — #150:
+  // name is the motion shape, Mode is Enter/Exit, direction is travel.
+  fade: ["in", 600, { direction: "e4", distance: "len" }],
+  zoom: ["in", 600, { scale: "pos" }],
+  blur: ["in", 600, { blur: "nnl" }],
+  wipe: ["in", 600, { direction: "e4" }],
   // Gradient-fade (#146): stationary travelling mask front.
   "gradient-fade": ["in", 600, { direction: "e4", softness: "r01" }],
   // Page-turn (#110): natural `in` (600); Rule M `out` is 400.
@@ -64,13 +61,6 @@ export const PRESET_META: Record<string, PresetMeta> = {
     600,
     { direction: "e2", angle: "ang", perspective: "per", depth: "dep" },
   ],
-  // Exit (duration 400, easing smooth)
-  "fade-out": ["out", 400, {}],
-  "rise-out": ["out", 400, { distance: "len" }],
-  "slide-out": ["out", 400, { direction: "e2", distance: "len" }],
-  "zoom-out": ["out", 400, { scale: "pos" }],
-  "blur-out": ["out", 400, { blur: "nnl" }],
-  "wipe-out": ["out", 400, { direction: "e4" }],
   // Emphasis (duration 500, easing smooth)
   pulse: [null, 500, {}],
   shake: [null, 500, { direction: "e4", distance: "len" }],
@@ -88,6 +78,28 @@ export const PRESET_META: Record<string, PresetMeta> = {
   // its real duration is computed by the scheduler once the children are
   // known, so the 600 here is the one-child floor used by totalDuration().
   assemble: [null, 600, { gap: "time", distance: "len" }],
+};
+
+/**
+ * Removed in the 27 → 17 consolidation (#150): exact replacement
+ * config for each deleted name, named in unknown-preset errors.
+ * No aliases — this table is the migration path.
+ */
+export const REMOVED_PRESETS: Record<string, string> = {
+  "fade-up": 'preset: "fade", direction: "top"',
+  "fade-down": 'preset: "fade", direction: "bottom"',
+  "fade-left": 'preset: "fade", direction: "left"',
+  "fade-right": 'preset: "fade", direction: "right"',
+  "fade-out": 'preset: "fade", mode: "out"',
+  "rise-out": 'preset: "fade", mode: "out", direction: "top"',
+  "slide-out":
+    'preset: "fade", mode: "out", direction: "left", distance: 64',
+  "zoom-in": 'preset: "zoom"',
+  "zoom-out": 'preset: "zoom", mode: "out"',
+  "blur-in": 'preset: "blur"',
+  "blur-out": 'preset: "blur", mode: "out"',
+  "wipe-in": 'preset: "wipe"',
+  "wipe-out": 'preset: "wipe", mode: "out"',
 };
 
 export const PRESET_NAMES = Object.keys(PRESET_META);
