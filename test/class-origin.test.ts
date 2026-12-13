@@ -8,7 +8,7 @@
 // stylesheet text (jsdom pins wiring, not paint — Chromium verifies
 // the computed origin separately): the class rule carries the
 // compiled origin, transform presets carry an SVG-scoped fill-box
-// rule, and an audit over all 26 presets proves no other `.an-*`
+// rule, and an audit over all 27 presets proves no other `.an-*`
 // class drops an origin.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -203,12 +203,12 @@ describe("SVG origin on the class path (§11, #118)", () => {
 });
 
 describe("audit: every .an-* class origin (#118)", () => {
-  it("all 24 stylesheet presets carry exactly the origin they compile to", () => {
+  it("all 25 stylesheet presets carry exactly the origin they compile to", () => {
     // draw-in / assemble go through animin() (§10.3), not a class rule.
     const classPresets = PRESET_NAMES.filter(
       (n) => n !== "draw-in" && n !== "assemble",
     );
-    expect(classPresets).toHaveLength(24);
+    expect(classPresets).toHaveLength(25);
     for (const name of classPresets) {
       resetDom();
       html(`<div class="an-${name}"></div>`);

@@ -23,13 +23,17 @@
 // Re-calling with a new `active` animates from the cards' current
 // positions: the in-flight run is sampled (progress × easing over the
 // stored from/to states) before it is cancelled, so a mid-flight
-// change of mind never snaps back to a stale target.
+// change of mind never snaps back to a stale target. `cancel()`
+// freezes the sampled positions through the target-effect module
+// (`src/target.ts`, #144) — it owns the inline transform/opacity
+// writes, the origin decision, and the restore the next call runs.
 
 import { AniminError } from "./errors";
 import { isEasingValue, isKnownEasing, resolveEasing } from "./easings";
 import { prefersReducedMotion } from "./compile";
-import { animin } from "./playback";
+import { animin, cancelAnim } from "./playback";
 import { renderTiltTransform } from "./primitives";
+import { applyTargetEffect } from "./target";
 import type { AnimationConfig, EasingName } from "./types";
 
 /** Options for `coverflow()` (spec §9.6). Only `active` is required. */
@@ -89,8 +93,17 @@ interface CardState {
 
 interface Run {
   anims: Animation[];
+  /** The cards the run animated, parallel to `anims`/`from`/`to`. */
+  cards: HTMLElement[];
   from: CardState[];
   to: CardState[];
+  /**
+   * Freeze restores from the target-effect module (#144) — one per
+   * card on a frozen run, empty on a running/finished one. The
+   * next call runs them before starting, so the author's inline
+   * styles the freeze replaced come back.
+   */
+  restores: Array<() => void>;
   duration: number;
   /** Easing function for sampling the in-flight position. */
   ease: (p: number) => number;
@@ -382,12 +395,12 @@ export function coverflow(
 
   // Cancel the in-flight run before starting the new one — sampled
   // above, so the new run starts from the current positions.
+  // cancelAnim also runs the old run's inline-style cleanup
+  // synchronously (#144), and a frozen run's restores put the
+  // author's inline styles back before the new run snapshots them.
   if (prev !== undefined) {
-    for (const anim of prev.anims) {
-      if (anim.playState === "running" || anim.playState === "paused") {
-        anim.cancel();
-      }
-    }
+    prev.anims.forEach((anim, i) => cancelAnim(prev.cards[i], anim));
+    for (const restore of prev.restores) restore();
   }
 
   const anims = cards.map((card, i) => {
@@ -415,8 +428,10 @@ export function coverflow(
 
   const run: Run = {
     anims,
+    cards,
     from,
     to,
+    restores: [],
     duration,
     ease: easingFn(o.easing),
     perspective: o.perspective,
@@ -435,27 +450,34 @@ export function coverflow(
       // cancel must not snap cards back to their natural stack.
       if (runs.get(container) !== run) return;
       const frozen = sampleCurrent(run, cards.length);
-      for (const anim of anims) {
-        if (anim.playState === "running" || anim.playState === "paused") {
-          anim.cancel();
-        }
-      }
-      cards.forEach((card, i) => {
+      // Synchronous cleanup first (#144): the old run's origin
+      // restore must land before the freeze snapshots inline styles.
+      anims.forEach((anim, i) => cancelAnim(cards[i], anim));
+      // The freeze itself is the target-effect module's (#144): it
+      // decides the origin (tilt centre, or none when flat) and
+      // writes the frozen transform/opacity inline; its restores
+      // run on the next call. Coverflow only samples the state.
+      const restores = cards.map((card, i) => {
         const s = frozen[i];
-        card.style.transform = flat
-          ? `translate(${s.x}px, 0px) scale(${s.scale})`
-          : renderTiltTransform(
-              { y: s.y, perspective: o.perspective, depth: s.depth },
-              { x: s.x, y: 0 },
-              undefined,
-              s.scale,
-            );
-        card.style.opacity = String(s.opacity);
+        const kf: Keyframe = {
+          transform: flat
+            ? `translate(${s.x}px, 0px) scale(${s.scale})`
+            : renderTiltTransform(
+                { y: s.y, perspective: o.perspective, depth: s.depth },
+                { x: s.x, y: 0 },
+                undefined,
+                s.scale,
+              ),
+          opacity: s.opacity,
+        };
+        return applyTargetEffect(card, { keyframes: [kf] }, kf).restore;
       });
       runs.set(container, {
         anims: [],
+        cards,
         from: frozen,
         to: frozen,
+        restores,
         duration: 0,
         ease: (p) => p,
         perspective: o.perspective,

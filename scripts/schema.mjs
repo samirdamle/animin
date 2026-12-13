@@ -20,7 +20,7 @@
 //   too. The sketch says so itself ("the full generated file adds the
 //   SequenceConfig ... definitions").
 // - Preset parameters (Rule E: `distance`, `scale`, `blur`, `gap`,
-//   `angle`, `perspective`, `depth`) are
+//   `angle`, `perspective`, `depth`, `softness`) are
 //   emitted as properties of AnimationConfig (PRESET_PARAM_SCHEMAS),
 //   and the `direction` enum also carries the preset edge values
 //   (top/bottom/left/right). JSON Schema cannot express "distance is
@@ -47,6 +47,8 @@ const CONSTRAINTS = {
   "TiltValue.y": { minimum: -180, maximum: 180 },
   "TiltValue.perspective": { exclusiveMinimum: 0 },
   "TiltValue.depth": { minimum: -2000, maximum: 2000 },
+  "MaskValue.softness": { minimum: 0, maximum: 1 },
+  "MaskValue.at": { minimum: 0, maximum: 1 },
 };
 
 // Rule E preset parameters (spec §3.1) as schema properties.
@@ -58,6 +60,7 @@ const PRESET_PARAM_SCHEMAS = {
   angle: { type: "number", minimum: -180, maximum: 180 },
   perspective: { type: "number", exclusiveMinimum: 0 },
   depth: { type: "number", minimum: -2000, maximum: 2000 },
+  softness: { type: "number", minimum: 0, maximum: 1 },
 };
 // `direction` is both the timing field and the wipe/slide-out preset
 // parameter (resolved by value at runtime, spec §8); the schema enum

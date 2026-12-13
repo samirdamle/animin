@@ -76,7 +76,7 @@ const TRIGGER_PARAMS: Record<string, string[]> = {
   manual: [],
 };
 const PRIMITIVE_NAMES = [
-  "opacity", "translate", "scale", "rotate", "filter", "clip-path", "stroke-dashoffset", "tilt",
+  "opacity", "translate", "scale", "rotate", "filter", "clip-path", "stroke-dashoffset", "tilt", "mask",
 ];
 const EDGES4 = ["top", "bottom", "left", "right"];
 const EDGES2 = ["left", "right"];
@@ -251,6 +251,9 @@ const VALUE_CHECK: Record<string, [(v: unknown) => boolean, string, string]> = {
   ang: [(v) => isNum(v) && v >= -180 && v <= 180, "a number of degrees, -180–180", "-45"],
   per: [(v) => isNum(v) && v > 0, "a number of px > 0", "1000"],
   dep: [(v) => isNum(v) && v >= -2000 && v <= 2000, "a number of px, -2000–2000", "-140"],
+  // Gradient-fade softness / mask fields (#146).
+  r01: [(v) => isNum(v) && v >= 0 && v <= 1, RANGE01, "0.35"],
+  bool: [isBool, "a boolean", "true"],
 };
 
 /** Trigger parameter specs: [predicate, expected, fix] per parameter. */
@@ -354,6 +357,14 @@ function checkPrimitiveValue(
       return;
     }
     checkObjKeys(v, path, errors, [["x", "pos"], ["y", "pos"]]);
+    return;
+  }
+  if (name === "mask") {
+    if (!isRecord(v)) {
+      fail(errors, path, v, "a mask object", `Use ${leaf(path)}: { direction: "bottom", softness: 0.35, at: 0 }.`);
+      return;
+    }
+    checkObjKeys(v, path, errors, [["direction", "e4"], ["softness", "r01"], ["at", "r01"], ["hide", "bool"]]);
     return;
   }
   if (name === "tilt") {

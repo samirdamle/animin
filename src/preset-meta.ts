@@ -26,6 +26,7 @@
 //   ang — degrees, -180–180 (page-turn angle, #110)
 //   per — perspective px > 0 (page-turn, #110)
 //   dep — depth px, -2000–2000 (page-turn, #110)
+//   r01 — a finite number, 0–1 (gradient-fade softness, #146)
 export type PresetFamily = "enter" | "exit" | "emphasis" | "loop" | "svg";
 export type PresetParamKind =
   | "len"
@@ -36,7 +37,8 @@ export type PresetParamKind =
   | "e2"
   | "ang"
   | "per"
-  | "dep";
+  | "dep"
+  | "r01";
 
 export type PresetMeta = readonly [
   natural: "in" | "out" | null,
@@ -54,6 +56,8 @@ export const PRESET_META: Record<string, PresetMeta> = {
   "zoom-in": ["in", 600, { scale: "pos" }],
   "blur-in": ["in", 600, { blur: "nnl" }],
   "wipe-in": ["in", 600, { direction: "e4" }],
+  // Gradient-fade (#146): stationary travelling mask front.
+  "gradient-fade": ["in", 600, { direction: "e4", softness: "r01" }],
   // Page-turn (#110): natural `in` (600); Rule M `out` is 400.
   "page-turn": [
     "in",

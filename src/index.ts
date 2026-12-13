@@ -60,6 +60,7 @@ export type {
   FilterValue,
   KeyframeEntry,
   Length,
+  MaskValue,
   PresetDefinition,
   PresetName,
   PrimitiveConfig,

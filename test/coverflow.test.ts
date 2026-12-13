@@ -352,6 +352,127 @@ describe("coverflow re-call and handle", () => {
   });
 });
 
+describe("coverflow freeze through the target module (#144)", () => {
+  it("cancel after finish freezes every card; hidden cards stay hidden/inert", () => {
+    const el = stage(9);
+    const handle = coverflow(el, { active: 4 });
+    for (const anim of handle.animations) anim.finish();
+    handle.cancel();
+    const cards = cardsOf(el);
+    // Centre flat, visible, tabbable.
+    expect(cards[4].style.transform).toBe(
+      "perspective(1000px) translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) scale(1)",
+    );
+    expect(cards[4].style.opacity).toBe("1");
+    expect(cards[4].getAttribute("aria-hidden")).toBeNull();
+    expect(cards[4].getAttribute("tabindex")).toBeNull();
+    // Hidden cards: frozen at opacity 0, still inert after cancel.
+    for (const i of [0, 8]) {
+      expect(cards[i].style.opacity).toBe("0");
+      expect(cards[i].style.pointerEvents).toBe("none");
+      expect(cards[i].getAttribute("aria-hidden")).toBe("true");
+      expect(cards[i].getAttribute("tabindex")).toBe("-1");
+    }
+    expect(cards[0].style.transform).toBe(
+      "perspective(1000px) translate3d(-440px, 0px, -560px) rotateX(0deg) rotateY(45deg) scale(0.599695)",
+    );
+    // The module decided the tilt centre origin for the freeze.
+    expect(cards[0].style.transformOrigin).toBe("center");
+    expect(cards[4].style.transformOrigin).toBe("center");
+  });
+
+  it("double cancel is idempotent — the freeze does not move", () => {
+    const el = stage(3);
+    const handle = coverflow(el, { active: 1, duration: 600, easing: "linear" });
+    for (const call of animateCalls) call.anim.currentTime = 300;
+    handle.cancel();
+    const frozen = cardsOf(el).map((c) => [c.style.transform, c.style.opacity]);
+    handle.cancel();
+    handle.cancel();
+    expect(cardsOf(el).map((c) => [c.style.transform, c.style.opacity])).toEqual(
+      frozen,
+    );
+  });
+
+  it("re-call restores the author's inline styles the freeze replaced", () => {
+    const el = stage(3);
+    const cards = cardsOf(el);
+    cards[0].style.transform = "translateX(5px)";
+    cards[0].style.opacity = "0.5";
+    cards[0].style.transformOrigin = "0 0";
+    const handle = coverflow(el, { active: 1, duration: 600, easing: "linear" });
+    for (const call of animateCalls) call.anim.currentTime = 300;
+    handle.cancel();
+    expect(cards[0].style.transform).toContain("translate3d(-55px");
+    expect(cards[0].style.transformOrigin).toBe("center");
+    // Flat re-call: no tilt, so no origin is decided — the inline
+    // styles underneath must be the author's again, not the freeze.
+    coverflow(el, { active: 2, reducedMotion: "instant" });
+    expect(cards[0].style.transform).toBe("translateX(5px)");
+    expect(cards[0].style.opacity).toBe("0.5");
+    expect(cards[0].style.transformOrigin).toBe("0 0");
+  });
+
+  it("re-call mid-flight, then cancel: freeze samples the new run, not the old", () => {
+    const el = stage(3);
+    const first = coverflow(el, { active: 1, duration: 600, easing: "linear" });
+    for (const call of animateCalls) call.anim.currentTime = 300;
+    first.cancel();
+    const second = coverflow(el, { active: 2, duration: 600, easing: "linear" });
+    // Half-way through the second run card 0 is halfway between the
+    // freeze (x −55) and its offset −2 target (x −220): x −137.5.
+    for (const call of animateCalls.slice(3)) call.anim.currentTime = 300;
+    second.cancel();
+    expect(cardsOf(el)[0].style.transform).toContain("translate3d(-137.5px");
+    for (const anim of second.animations) expect(anim.playState).toBe("idle");
+    // The stale first handle still cannot touch the freeze.
+    const frozen = cardsOf(el)[0].style.transform;
+    first.cancel();
+    expect(cardsOf(el)[0].style.transform).toBe(frozen);
+  });
+
+  it("flat (reduced-motion) freeze writes no origin and restores on re-call", () => {
+    const el = stage(3);
+    const handle = coverflow(el, { active: 1, reducedMotion: "instant" });
+    handle.cancel();
+    const cards = cardsOf(el);
+    // 0.55 × 200 in float is 110.00000000000001 — the freeze writes
+    // the sampled state verbatim, as it always has.
+    expect(cards[2].style.transform).toContain("scale(0.88)");
+    expect(
+      Number(cards[2].style.transform.match(/translate\((-?[\d.]+)px/)![1]),
+    ).toBeCloseTo(110, 10);
+    expect(cards[2].style.opacity).toBe("0.72");
+    expect(cards[2].style.transformOrigin).toBe("");
+    coverflow(el, { active: 2, reducedMotion: "instant" });
+    expect(cards[2].style.transform).toBe("");
+    expect(cards[2].style.opacity).toBe("");
+  });
+
+  it("cancel is safe after the cards are removed from the document", () => {
+    const el = stage(3);
+    const handle = coverflow(el, { active: 1, duration: 600, easing: "linear" });
+    for (const call of animateCalls) call.anim.currentTime = 300;
+    const cards = cardsOf(el);
+    el.remove();
+    expect(() => handle.cancel()).not.toThrow();
+    expect(cards[0].style.transform).toContain("translate3d(-55px");
+    expect(() => coverflow(el, { active: 2 })).not.toThrow();
+  });
+
+  it("empty container: cancel twice, still one warning, no animations", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const handle = coverflow(el, { active: 0 });
+    handle.cancel();
+    handle.cancel();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(animateCalls).toHaveLength(0);
+    await expect(handle.finished).resolves.toBeUndefined();
+  });
+});
+
 describe("coverflow reduced motion", () => {
   it("OS preference: flat static layout, no rotation/depth, centre emphasised", () => {
     setReducedMotion(true);

@@ -51,6 +51,11 @@ import type {
   TriggerConfig,
 } from "./types";
 import { parseTime, staggerOffset } from "./timing";
+import {
+  applyTargetEffect,
+  hasPerspectiveTransform,
+  resolveOrigins,
+} from "./target";
 import { validate } from "./validate";
 
 /** Marker for an element `scan()` already wired (§10.2). */
@@ -278,8 +283,8 @@ export function parseSequenceString(value: string): SequenceStringParse {
       }
       const key = tok.slice(0, colon);
       const raw = tok.slice(colon + 1);
-      if (!["dur", "del", "eas", "dir", "dist", "ang", "per", "dep"].includes(key)) {
-        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist", "ang", "per", "dep"]);
+      if (!["dur", "del", "eas", "dir", "dist", "ang", "per", "dep", "soft"].includes(key)) {
+        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist", "ang", "per", "dep", "soft"]);
         fail(
           `unknown option "${tok}"${hint ? ` — did you mean "${hint}:"?` : ""}`,
         );
@@ -323,6 +328,16 @@ export function parseSequenceString(value: string): SequenceStringParse {
           fail(`"${tok}" does not apply to preset "${name}"`);
         }
         cfg.direction = edge as AnimationConfig["direction"];
+      } else if (key === "soft") {
+        // Gradient-fade softness (#146): a bare 0–1 number; the
+        // range check rides validate() at the end, so an
+        // out-of-range value fails the whole string.
+        const m = /^(-?\d+(?:\.\d+)?)$/.exec(raw);
+        if (!m) fail(`bad softness "${tok}" — use e.g. "soft:0.35"`);
+        if (PRESET_META[name][2].softness === undefined) {
+          fail(`"${tok}" does not apply to preset "${name}"`);
+        }
+        cfg.softness = Number((m as RegExpExecArray)[1]);
       } else if (key === "dist") {
         const m = /^(-?\d+(?:\.\d+)?)(px)?$/.exec(raw);
         if (!m) fail(`bad distance "${tok}" — use e.g. "dist:24" or "dist:48px"`);
@@ -528,12 +543,10 @@ const iter = (t: CompiledAnimation["timing"]): string =>
 function classRule(selector: string, c: CompiledAnimation): string {
   const t = c.timing;
   const hasTransform = c.keyframes.some((kf) => "transform" in kf);
-  const hasTilt = c.keyframes.some(
-    (kf) =>
-      typeof kf.transform === "string" &&
-      kf.transform.includes("perspective("),
-  );
-  const origin = c.origin ?? (hasTilt ? "center" : undefined);
+  // Origin rides the rule too (#118, #143): the decided origins come
+  // from the target-effect module, so the class spelling hinges where
+  // the JS/attribute spellings do, with no inline style to lean on.
+  const { origin, svgOrigin } = resolveOrigins(c);
   const main =
     `${selector}{animation-name:${c.name};` +
     `animation-duration:var(--an-duration,${t.duration}ms);` +
@@ -547,7 +560,7 @@ function classRule(selector: string, c: CompiledAnimation): string {
   return (
     main +
     `svg ${selector},svg${selector}{transform-box:fill-box;` +
-    `transform-origin:${c.origin ?? "center"}}`
+    `transform-origin:${svgOrigin}}`
   );
 }
 
@@ -676,33 +689,17 @@ function wireCss(
   if (delayOverride !== undefined) {
     style.setProperty("--an-delay", `${delayOverride}ms`);
   }
-  const prevBox = style.getPropertyValue("transform-box");
-  const prevOrigin = style.getPropertyValue("transform-origin");
-  const svg = el.namespaceURI === "http://www.w3.org/2000/svg";
-  const hasTransform = compiled.keyframes.some((kf) => "transform" in kf);
-  const applyOrigin = (): void => {
-    if (svg && hasTransform) {
-      style.setProperty("transform-box", "fill-box");
-      style.setProperty("transform-origin", compiled.origin ?? "center");
-    } else if (
-      compiled.origin !== undefined ||
-      compiled.keyframes.some(
-        (kf) =>
-          typeof kf.transform === "string" &&
-          kf.transform.includes("perspective("),
-      )
-    ) {
-      // Tilt centre origin (#108), same rule as playback.
-      style.setProperty("transform-origin", compiled.origin ?? "center");
-    }
-  };
-  const restoreOrigin = (): void => {
-    style.setProperty("transform-box", prevBox);
-    style.setProperty("transform-origin", prevOrigin);
-  };
+  // Target effect (§11, #143): the SVG origin, tilt centre origin,
+  // and dash handling live in `src/target.ts`. Applied at add time
+  // — not at wire time — so a trigger-gated element keeps its own
+  // origin until the animation actually fires; restored on remove.
+  // The returned keyframes are ignored here: the CSS path plays the
+  // generated stylesheet, and a length dashoffset routes to WAAPI
+  // in `wire()` before this is ever reached.
+  let restoreTarget: () => void = () => {};
   const cls = compiled.name;
   const add = (): void => {
-    applyOrigin();
+    restoreTarget = applyTargetEffect(el, compiled).restore;
     el.classList.add(cls);
   };
   const restart = (): void => {
@@ -714,7 +711,7 @@ function wireCss(
   };
   const remove = (): void => {
     el.classList.remove(cls);
-    restoreOrigin();
+    restoreTarget();
   };
   const t = config.trigger ?? { type: "load" };
   if (t.type === "load") {
@@ -761,11 +758,7 @@ function wire(item: Item, staggerMs: number): void {
       );
       const svgTilt =
         el.namespaceURI === "http://www.w3.org/2000/svg" &&
-        compiled.keyframes.some(
-          (kf) =>
-            typeof kf.transform === "string" &&
-            kf.transform.includes("perspective("),
-        );
+        hasPerspectiveTransform(compiled.keyframes);
       if (dashLength || svgTilt) animin(el, cfg);
       else
         wireCss(
@@ -804,7 +797,7 @@ export function scan(root?: Element | Document): void {
   const scope: Element | Document =
     node?.nodeType === 1 ? (node as Element) : doc;
 
-  // Preset classes (§10.3): one query for all 26 names; each distinct
+  // Preset classes (§10.3): one query for all 27 names; each distinct
   // preset compiles once with defaults and its class rule is injected.
   // `draw-in` / `assemble` cannot live in a stylesheet — they go
   // through `animin()`, as §10.3 requires for draw-in.
