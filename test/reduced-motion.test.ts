@@ -9,7 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { animin, sequence } from "../src/index";
-// Side-effect import: the assemble tests expand through the `fade-up`
+// Side-effect import: the assemble tests expand through the `directional fade`
 // preset, so the built-ins must be registered in this worker before
 // they run (step 9 — core alone resolves no preset names).
 import "../src/presets/index";

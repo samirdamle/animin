@@ -24,7 +24,7 @@
 //   emitted as properties of AnimationConfig (PRESET_PARAM_SCHEMAS),
 //   and the `direction` enum also carries the preset edge values
 //   (top/bottom/left/right). JSON Schema cannot express "distance is
-//   only allowed for fade-up" without per-preset if/then; the schema is
+//   only allowed for directional fade" without per-preset if/then; the schema is
 //   therefore a necessary-but-not-sufficient check, and `validate()` is
 //   authoritative for which parameter belongs to which preset.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -62,7 +62,7 @@ const PRESET_PARAM_SCHEMAS = {
   depth: { type: "number", minimum: -2000, maximum: 2000 },
   softness: { type: "number", minimum: 0, maximum: 1 },
 };
-// `direction` is both the timing field and the wipe/slide-out preset
+// `direction` is both the timing field and the wipe/fade Exit direction left distance 64 preset
 // parameter (resolved by value at runtime, spec §8); the schema enum
 // carries both value sets.
 const DIRECTION_EDGE_VALUES = ["top", "bottom", "left", "right"];

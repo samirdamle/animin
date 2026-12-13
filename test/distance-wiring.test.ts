@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// #121: `distance` wired to slide-out / float / shake / bounce /
+// #121/#150: `distance` wired to directional fade / float / shake / bounce /
 // assemble (defaults = the old fixed travel, unspecified compiled
 // name/keyframes/cssText byte-identical). Ken-burns pan and marquee
 // travel stay fixed/structural — distance rejects there.
@@ -18,9 +18,8 @@ import { parseAttributes, parseSequenceString } from "../src/scan";
 import "../src/presets/index";
 import { animateCalls, installWaapi, resetWaapi } from "./waapi";
 
-const WIRED = ["slide-out", "float", "shake", "bounce", "assemble"] as const;
+const WIRED = ["float", "shake", "bounce", "assemble"] as const;
 const DEFAULTS: Record<string, number> = {
-  "slide-out": 64,
   float: 10,
   shake: 8,
   bounce: 12,
@@ -54,10 +53,7 @@ describe("distance wiring (#121)", () => {
   it("the distance-param set is exactly the travel presets", () => {
     expect(
       PRESET_NAMES.filter((n) => PRESET_META[n][2].distance !== undefined),
-    ).toEqual([
-      "fade-up", "fade-down", "fade-left", "fade-right",
-      "rise-out", "slide-out", "shake", "bounce", "float", "assemble",
-    ]);
+    ).toEqual(["fade", "shake", "bounce", "float", "assemble"]);
     for (const preset of WIRED) {
       expect(validate({ preset, distance: 10 }).valid, preset).toBe(true);
     }
@@ -65,10 +61,6 @@ describe("distance wiring (#121)", () => {
 
   it("unspecified is byte-identical (name + cssText captured pre-#121)", () => {
     const pins: Record<string, [string, string]> = {
-      "slide-out": [
-        "an-bd6707",
-        "@keyframes an-bd6707{0%{opacity:1;transform:translate(var(--an-x, 0px), var(--an-y, 0px));animation-timing-function:var(--an-easing,cubic-bezier(0.22, 1, 0.36, 1))}100%{opacity:0;transform:translate(-64px, 0px)}}",
-      ],
       float: [
         "an-9d4e99",
         "@keyframes an-9d4e99{0%{transform:translate(var(--an-x, 0px), var(--an-y, 0px));animation-timing-function:var(--an-easing,cubic-bezier(0.42, 0, 0.58, 1))}100%{transform:translate(0px, -10px)}}",
@@ -94,28 +86,28 @@ describe("distance wiring (#121)", () => {
     }
   });
 
-  it("slide-out: distance is the travel, both edges and mode-in", () => {
-    expect(transforms({ preset: "slide-out", distance: 100 })).toEqual([
+  it("directional fade Exit: distance is the travel, both edges and Enter", () => {
+    expect(transforms({ preset: "fade", mode: "out", direction: "left", distance: 100 })).toEqual([
       "translate(0px, 0px)",
       "translate(-100px, 0px)",
     ]);
     expect(
       transforms({
-        preset: "slide-out",
+        preset: "fade", mode: "out",
         direction: "right",
         distance: 100,
       } as AnimationConfig),
     ).toEqual(["translate(0px, 0px)", "translate(100px, 0px)"]);
     expect(
-      transforms({ preset: "slide-out", mode: "in", distance: 100 }),
+      transforms({ preset: "fade", direction: "right", distance: 100 }),
     ).toEqual(["translate(-100px, 0px)", "translate(0px, 0px)"]);
-    expect(transforms({ preset: "slide-out", distance: "2em" })).toEqual([
+    expect(transforms({ preset: "fade", mode: "out", direction: "left", distance: "2em" })).toEqual([
       "translate(0px, 0px)",
       "translate(calc(-1 * 2em), 0px)",
     ]);
     expect(
       transforms({
-        preset: "slide-out",
+        preset: "fade", mode: "out",
         direction: "right",
         distance: "2em",
       } as AnimationConfig),
@@ -196,7 +188,7 @@ describe("distance wiring (#121)", () => {
     ).toBe("translate(calc(-1 * 2em), 0px)");
   });
 
-  it("assemble: distance forwards to every child's fade-up", () => {
+  it("assemble: distance forwards to every child's directional fade", () => {
     const node = el(`<div><span></span><span></span><span></span></div>`);
     animin(node, { preset: "assemble", distance: 48 });
     expect(animateCalls).toHaveLength(3);
@@ -230,7 +222,7 @@ describe("distance wiring (#121)", () => {
   });
 
   it("JS / attribute / string surfaces compile identically", () => {
-    for (const preset of ["slide-out", "float", "shake", "bounce"]) {
+    for (const preset of ["float", "shake", "bounce"]) {
       const js = compile({ preset, distance: 40 } as AnimationConfig, resolvePreset);
       const node = el(
         `<div data-animin="${preset}" data-animin-distance="40"></div>`,
@@ -265,14 +257,14 @@ describe("distance wiring (#121)", () => {
   it("class surface: .an-<wired> wires at the default distance", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const root = el(
-      `<div>${["slide-out", "float", "shake", "bounce"]
+      `<div>${["float", "shake", "bounce"]
         .map((preset) => `<div class="an-${preset}"></div>`)
         .join("")}</div>`,
     );
     scan(root);
     expect(warn).not.toHaveBeenCalled();
     const css = document.querySelector("style[data-animin]")?.textContent ?? "";
-    for (const preset of ["slide-out", "float", "shake", "bounce"]) {
+    for (const preset of ["float", "shake", "bounce"]) {
       expect(css).toContain(`.an-${preset}`);
       expect(css).toContain(
         compile({ preset } as AnimationConfig, resolvePreset).name,

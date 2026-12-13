@@ -14,7 +14,7 @@ function oneError(config: unknown) {
 
 describe("validate: valid configs", () => {
   it("accepts a preset use", () => {
-    expect(validate({ preset: "fade-up" }).valid).toBe(true);
+    expect(validate({ preset: "fade", direction: "top" }).valid).toBe(true);
   });
 
   it("accepts custom effects", () => {
@@ -26,7 +26,7 @@ describe("validate: valid configs", () => {
   it("accepts a sequence", () => {
     expect(
       validate({
-        steps: [{ config: { preset: "fade-up" } }, { config: { preset: "fade-out" } }],
+        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
       }).valid,
     ).toBe(true);
   });
@@ -34,7 +34,7 @@ describe("validate: valid configs", () => {
   it("accepts keyframes, triggers, mode, and timing overrides", () => {
     expect(
       validate({
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         duration: 500,
         trigger: { type: "in-view", threshold: 0.5 },
         mode: "in",
@@ -43,7 +43,7 @@ describe("validate: valid configs", () => {
   });
 
   it("never throws on non-object input", () => {
-    for (const bad of [null, undefined, "fade-up", 42, [], true]) {
+    for (const bad of [null, undefined, "directional fade", 42, [], true]) {
       const result = validate(bad);
       expect(result.valid).toBe(false);
       expect(result.errors.length).toBeGreaterThan(0);
@@ -57,7 +57,7 @@ describe("Rule A: preset vs effects", () => {
     const err = oneError({ duration: 600 });
     expect(err.field).toBe("preset|effects");
     expect(err.expected).toBe('one of "preset" or "effects"');
-    expect(err.fix).toContain('Add preset: "fade-up"');
+    expect(err.fix).toContain('Add preset: "fade"');
   });
 
   it("treats effects: [] as absent", () => {
@@ -67,7 +67,7 @@ describe("Rule A: preset vs effects", () => {
   it("lets effects win over a preset, with no error — even a typo'd preset", () => {
     expect(
       validate({
-        preset: "fade-upp",
+        preset: "directional fadep",
         effects: [{ name: "opacity", from: 0, to: 1 }],
       }).valid,
     ).toBe(true);
@@ -143,13 +143,13 @@ describe("Rule D: unknown fields", () => {
 
 describe("Rule E: preset parameters", () => {
   it("accepts a valid parameter override", () => {
-    expect(validate({ preset: "fade-up", duration: 800, distance: 32 }).valid).toBe(true);
-    expect(validate({ preset: "zoom-in", scale: 1.15 }).valid).toBe(true);
+    expect(validate({ preset: "fade", direction: "top", duration: 800, distance: 32 }).valid).toBe(true);
+    expect(validate({ preset: "zoom", scale: 1.15 }).valid).toBe(true);
     expect(validate({ preset: "assemble", gap: 120 }).valid).toBe(true);
   });
 
   it("rejects a mistyped parameter value", () => {
-    const err = oneError({ preset: "fade-up", distance: "nope" });
+    const err = oneError({ preset: "fade", direction: "top", distance: "nope" });
     expect(err.field).toBe("distance");
     expect(err.expected).toBe("a CSS length");
   });
@@ -165,13 +165,13 @@ describe("Rule E: preset parameters", () => {
 
   it("resolves the direction overlap by value", () => {
     // Timing value on a wipe preset: the timing field.
-    expect(validate({ preset: "wipe-in", direction: "reverse" }).valid).toBe(true);
+    expect(validate({ preset: "wipe", direction: "reverse" }).valid).toBe(true);
     // Edge value on a wipe preset: the preset parameter.
-    expect(validate({ preset: "wipe-in", direction: "left" }).valid).toBe(true);
+    expect(validate({ preset: "wipe", direction: "left" }).valid).toBe(true);
     // Edge value on a preset without a direction parameter: an error.
-    expect(validate({ preset: "fade-up", direction: "left" }).valid).toBe(false);
-    // slide-out only takes left/right.
-    expect(validate({ preset: "slide-out", direction: "top" }).valid).toBe(false);
+    expect(validate({ preset: "zoom", direction: "left" }).valid).toBe(false);
+    // page-turn only takes left/right.
+    expect(validate({ preset: "page-turn", direction: "top" }).valid).toBe(false);
   });
 });
 
@@ -257,7 +257,7 @@ describe("Rules I–J: sequences", () => {
         steps: [
           {
             config: {
-              steps: [{ config: { preset: "fade-up" } }, { config: { preset: "fade-out" } }],
+              steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
             },
           },
         ],
@@ -285,16 +285,16 @@ describe("Rules I–J: sequences", () => {
 describe("Rule N: origin", () => {
   it("accepts any non-empty string (keywords, lengths, percentages)", () => {
     for (const origin of ["50% 100%", "left top", "10px 20px", "center", "0 0"]) {
-      expect(validate({ preset: "fade-up", origin }).valid).toBe(true);
+      expect(validate({ preset: "fade", direction: "top", origin }).valid).toBe(true);
     }
     // A preset parameter is not mistaken for the field: `origin` is a
     // known AnimationConfig field (Rule D must not flag it).
-    expect(validate({ preset: "fade-up", origin: "50% 50%" }).valid).toBe(true);
+    expect(validate({ preset: "fade", direction: "top", origin: "50% 50%" }).valid).toBe(true);
   });
 
   it("rejects a non-string or empty origin, naming the field and the fix", () => {
     for (const bad of [42, "", "   ", null, true]) {
-      const err = oneError({ preset: "fade-up", origin: bad });
+      const err = oneError({ preset: "fade", direction: "top", origin: bad });
       expect(err.code).toBe("ANIMIN_INVALID_CONFIG");
       expect(err.field).toBe("origin");
       expect(err.expected).toBe("a CSS transform-origin value");
@@ -305,7 +305,7 @@ describe("Rule N: origin", () => {
   it("accepts origin on a step config (sequences carry it per step)", () => {
     expect(
       validate({
-        steps: [{ config: { preset: "fade-up", origin: "left top" } }],
+        steps: [{ config: { preset: "fade", direction: "top", origin: "left top" } }],
       }).valid,
     ).toBe(true);
   });
@@ -328,14 +328,14 @@ describe("Triggers (spec §6)", () => {
 
 describe("Rule M: mode", () => {
   it("accepts in/out on directional presets", () => {
-    expect(validate({ preset: "zoom-in", mode: "out" }).valid).toBe(true);
-    expect(validate({ preset: "zoom-out", mode: "in" }).valid).toBe(true);
+    expect(validate({ preset: "zoom", mode: "out" }).valid).toBe(true);
+    expect(validate({ preset: "zoom" }).valid).toBe(true);
     // Direction-neutral presets reject mode (#120, mode-reject.test.ts).
     expect(validate({ preset: "pulse", mode: "out" }).valid).toBe(false);
   });
 
   it("rejects other mode values", () => {
-    const err = oneError({ preset: "zoom-in", mode: "sideways" });
+    const err = oneError({ preset: "zoom", mode: "sideways" });
     expect(err.field).toBe("mode");
     expect(err.expected).toBe('one of: "in", "out"');
   });
@@ -343,17 +343,17 @@ describe("Rule M: mode", () => {
 
 describe("Unknown presets (spec §3.4)", () => {
   it("names the closest match by edit distance", () => {
-    const err = oneError({ preset: "fade-upp" });
+    const err = oneError({ preset: "fadee" });
     expect(err.code).toBe("ANIMIN_UNKNOWN_PRESET");
     expect(err.field).toBe("preset");
-    expect(err.fix).toBe('Did you mean "fade-up"?');
+    expect(err.fix).toBe('Did you mean "fade"?');
   });
 
   it("lists the valid presets when nothing is close", () => {
-    const err = oneError({ preset: "zzz" });
+    const err = oneError({ preset: "qqqq" });
     expect(err.code).toBe("ANIMIN_UNKNOWN_PRESET");
     expect(err.fix).toContain("Valid presets are:");
-    expect(err.fix).toContain("fade-up");
+    expect(err.fix).toContain("fade, zoom, blur, wipe");
   });
 });
 

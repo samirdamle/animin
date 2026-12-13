@@ -44,12 +44,12 @@ interface AnimationConfig {
 }
 ```
 
-- **Rule A (preset vs effects):** exactly one of `preset` / `effects` must be present. If both are present, `effects` wins and `preset` is ignored (no error — explicit beats named). If neither is present, validation fails: `preset|effects: one of "preset" or "effects" is required. Add preset: "fade-up", or effects: [{ name: "opacity", from: 0, to: 1 }].`
+- **Rule A (preset vs effects):** exactly one of `preset` / `effects` must be present. If both are present, `effects` wins and `preset` is ignored (no error — explicit beats named). If neither is present, validation fails: `preset|effects: one of "preset" or "effects" is required. Add preset: "fade", direction: "top", or effects: [{ name: "opacity", from: 0, to: 1 }].`
 - **Rule B (time values):** `duration` / `delay` accept a number (milliseconds) or a CSS time string (`"600ms"`, `"0.6s"`). Canonical form is a number of ms. Range: `0 ≤ value ≤ 60000`. A value outside the range fails validation (durations above 60 s are a sequence's job, not one animation's).
 - **Rule C (iterations):** a number `≥ 1` (fractional values allowed, e.g. `1.5`) or `"infinite"`. `0` fails validation.
 - **Rule D (unknown fields):** any field not in the schema fails validation with the full allowed-field list (§3.4). There is no silent ignoring of typos — a mistyped `durration` must not silently animate at the default.
-- **Rule E (preset parameters):** a preset use may override any timing field (`duration`, `delay`, `easing`, `iterations`, `direction`, `fill`) and any of the preset's named parameters (e.g. `distance` for `fade-up`, §8). Overrides are plain fields on the same config object: `{ preset: "fade-up", duration: 800, distance: 32 }`. An override naming a parameter the preset does not have fails validation (e.g. `distance` on `spin`).
-- **Rule M (mode — every preset works in both directions):** `mode` inverts a preset (or a custom effect) at compile time: `from` ↔ `to` swap, keyframe arrays reverse. `mode: "in"` is the preset's natural direction for enter presets and the inverted direction for exit presets; `mode: "out"` is the reverse. The duration default follows the *effective* mode, not the preset's family: effective `in` → 600 ms, effective `out` → 400 ms — unless `duration` is set explicitly, which always wins. Examples: `{ preset: "zoom-in", mode: "out" }` is a zoom-out exit (scale `1 → 0.9`, fading); `{ preset: "zoom-out", mode: "in" }` is a zoom-in entrance (scale `0.9 → 1`, fading). The mode inversion is *not* always the same motion as the opposite-family preset: reversing `fade-up` moves the element *down* while fading (`0 → +distance`), while `rise-out` moves it *up* (`0 → -distance`) — both are legitimate exits and both exist. `mode` is semantic inversion at compile time; `direction: "reverse"` is low-level playback reversal (§5.3) — the two compose, and using both together returns to the natural direction. `mode` is what authors and agents use; `direction` is the escape hatch. Direction-neutral presets (emphasis, loop, `assemble` — natural direction null, §8) take no `mode`: passing one is a validation error (`mode: expected no mode ("pulse" is direction-neutral), got "out". Remove mode.`), on every surface — JS config, `data-animin-mode`, and the sequence-string `ent`/`out` flags (whole-string failure, §10.4). Custom `effects` keep `mode` (it inverts them), including when effects win over a neutral preset name (Rule A). (#120)
+- **Rule E (preset parameters):** a preset use may override any timing field (`duration`, `delay`, `easing`, `iterations`, `direction`, `fill`) and any of the preset's named parameters (e.g. `distance` for `directional fade`, §8). Overrides are plain fields on the same config object: `{ preset: "fade", direction: "top", duration: 800, distance: 32 }`. An override naming a parameter the preset does not have fails validation (e.g. `distance` on `spin`).
+- **Rule M (mode — every preset works in both directions):** `mode` inverts a preset (or a custom effect) at compile time: `from` ↔ `to` swap, keyframe arrays reverse. `mode: "in"` is the natural Enter direction; `mode: "out"` is Exit. The duration default follows the *effective* mode, not the preset's family: effective `in` → 600 ms, effective `out` → 400 ms — unless `duration` is set explicitly, which always wins. Examples: `{ preset: "zoom", mode: "out" }` is the zoom exit; directional `fade` Exit travels toward its `direction` (#150), so `{ preset: "fade", mode: "out", direction: "top" }` rises while fading. `mode` is semantic inversion at compile time; `direction: "reverse"` is low-level playback reversal (§5.3) — the two compose, and using both together returns to the natural direction. `mode` is what authors and agents use; `direction` is the escape hatch. Direction-neutral presets (emphasis, loop, `assemble` — natural direction null, §8) take no `mode`: passing one is a validation error (`mode: expected no mode ("pulse" is direction-neutral), got "out". Remove mode.`), on every surface — JS config, `data-animin-mode`, and the sequence-string `ent`/`out` flags (whole-string failure, §10.4). Custom `effects` keep `mode` (it inverts them), including when effects win over a neutral preset name (Rule A). (#120)
 
 - **Rule N (origin):** `origin` is a CSS `transform-origin` value — keywords, lengths, or percentages, e.g. `"50% 100%"` (a gauge needle pivoting from its base), `"left top"`, `"10px 20px"`. It overrides the default in both paths: for SVG targets the fill-box + `center` normalisation (§11), for HTML targets the browser default. It applies to the whole animation, never per effect, and is direction-independent: `mode` does not affect it. Validation is a non-empty string only — full grammar checking would cost bytes for a value CSS itself ignores silently when invalid; a non-string or empty value fails validation with the `AniminError` shape (§3.4, field `"origin"`). The `data-animin-origin` attribute mapping belongs to the step-10 attribute surface (§10), not to this field.
 
@@ -124,7 +124,7 @@ interface AniminError {
 ```
 
 - Message format (single line, always): `AniminError: <field>: <problem>. <fix>.` Example: `AniminError: duration: expected a number of ms, 0–60000, got -200. Use duration: 600.` Every error names the field and the fix — no bare "invalid config" errors exist anywhere in the library.
-- Unknown preset: `code: ANIMIN_UNKNOWN_PRESET`, `field: "preset"`, `fix` names the closest valid preset name by edit distance (e.g. `Did you mean "fade-up"?`).
+- Unknown preset: `code: ANIMIN_UNKNOWN_PRESET`, `field: "preset"`, `fix` names the closest valid preset name by edit distance (e.g. `Did you mean "directional fade"?`).
 
 ### 3.5 JSON Schema sketch
 
@@ -301,35 +301,29 @@ Default easing for every animation and preset is `smooth`, unless a preset overr
 
 ## 8. Preset catalogue
 
-Every preset is a data record: `{ name, primitives, defaults }`. Presets live in `src/presets/` as data, are registered in the preset registry, and are individually importable (tree-shaken, §14/§15). Shared defaults: enter duration `600`, exit duration `400`, emphasis duration `500`, `distance` default `24` (px) where a preset does not state its own (`slide-out` 64, `float` 10, `shake` 8, `bounce` 12, `assemble` 24 — #121), `blur` default `8` (px), easing `smooth` unless stated. Unspecified distance keeps the pre-#121 compiled name/keyframes/cssText byte-identical; the compiled variables gain the `--an-distance` retune knob. `from`/`to` below are the preset's parameter defaults — all overridable per §3.1 Rule E.
+17 core presets (#150). Every preset is a data record: `{ name, primitives, defaults }`. Presets live in `src/presets/` as data, are registered in the preset registry, and are individually importable (tree-shaken, §14/§15). Shared defaults: enter duration `600`, exit duration `400`, emphasis duration `500`, `distance` default `24` (px) where a preset does not state its own (`float` 10, `shake` 8, `bounce` 12, `assemble` 24 — #121), `blur` default `8` (px), easing `smooth` unless stated. `from`/`to` below are the preset's parameter defaults — all overridable per §3.1 Rule E.
 
-**Enter / exit is not a silo — every preset works in both directions (§3.1 Rule M).** The tables below list each preset in its *natural* direction. Add `mode: "out"` to any enter preset and it becomes an exit; add `mode: "in"` to any exit preset and it becomes an entrance — with the matching duration default (out → 400 ms, in → 600 ms). The catalogue does not duplicate mirrored names: `zoom-in` with `mode: "out"` *is* the zoom-out exit, and `zoom-out` with `mode: "in"` *is* the zoom-in entrance. The same holds for `fade`, `blur`, and `wipe` (exact mirrors). Directional presets differ when reversed — `fade-up` reversed moves down while fading, `rise-out` moves up — so the catalogue keeps both, and `mode` adds the rest. Two further cases the parameters already cover: an entrance that starts *big* and settles is `{ preset: "zoom-in", scale: 1.15 }` (the `scale` parameter is the far endpoint, and accepts values on either side of 1); an exit that *grows* as it leaves is `{ preset: "zoom-out", scale: 1.15 }`. Emphasis and loop presets are direction-neutral and take no `mode` (passing one is a validation error, #120).
+**Name is the motion shape; Enter/Exit is `mode`; direction is a parameter (#150).** The catalogue does not duplicate mirrored or directional names: `zoom` with `mode: "out"` *is* the zoom exit; `fade` with `direction: "top"` travels up. Direction on `fade` names travel independently in both modes: Enter starts opposite travel and arrives; Exit leaves toward travel. Removed names (directional fade/down/left/right, fade Exit, fade Exit direction top, fade Exit direction left distance 64, zoom/out, blur/out, wipe/out) error with the exact replacement config — no aliases. Emphasis and loop presets are direction-neutral and take no `mode` (passing one is a validation error, #120).
 
-### 8.1 Enter (duration 600, easing smooth)
-
-| Preset | Primitives (from → to) | Notes |
-|---|---|---|
-| `fade` | opacity `0 → 1` | |
-| `fade-up` | opacity `0 → 1`; translate `{x: 0, y: distance} → {0, 0}` | flagship enter |
-| `fade-down` | opacity `0 → 1`; translate `{x: 0, y: -distance} → {0, 0}` | |
-| `fade-left` | opacity `0 → 1`; translate `{x: distance, y: 0} → {0, 0}` | enters from the right, moving left |
-| `fade-right` | opacity `0 → 1`; translate `{x: -distance, y: 0} → {0, 0}` | enters from the left, moving right |
-| `zoom-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; scale keyframes `0.8 → 0.8 → 1` at offsets `0 / 0.5 / 1` | two beats (#69): the fade completes in the first half while the scale holds, then the scale grows in the second half while the element is fully visible. The beat boundary is in wall time (#94): the easing rides the keyframes (§4.3), so offset `0.5` is 50% of the run. The old single-clock version grew only ~0.9 px of its 6.4 px while opacity was ≥ 0.8 — the zoom read as a side effect of appearing. `scale` param, default `0.8` (was `0.9`: 20% on a 64 px sample is 13 px, all of it visible, vs 10% / 6 px, most of it while fading in) |
-| `blur-in` | opacity keyframes `0 → 1` by offset `0.5`, then held; filter blur keyframes `blur → blur → 0` at offsets `0 / 0.5 / 1` | two beats (#69), same fix as `zoom-in`: the fade completes in the first half while the blur holds, then the blur sharpens in the second half while the element is fully visible. Same wall-time rule as `zoom-in` (#94, §4.3). The old version had only ~2 px of its 8 px blur left by the time opacity reached 0.8, and its pixel-change curve was indistinguishable from a plain `fade` |
-| `wipe-in` | clip-path `inset(0 0 100% 0) → inset(0)` | reveals upward; `direction` param: `bottom` default, `top`/`left`/`right` map to the matching inset edge |
-| `gradient-fade` | mask `{direction, softness, at:0} → {direction, softness, at:1}` | stationary soft travelling fade (#146) — the gradient counterpart of `wipe-in`; `direction` names travel (`bottom` default = top → bottom), `softness` default `0.35` (0–1). Exit removes behind a front travelling the same direction. Directional fades (`fade-up` etc.) stay opacity + translate |
-| `page-turn` | tilt rotateY `-angle → 0` (left hinge) with the offset-1/3 stop at two-thirds of the angle; opacity keyframes `0 → 1` by offset `1/3`, then held | 3D page turn (#110), single-sided (no back face). `direction` param: `left` default (hinge at left edge, `mode: "out"` is rotateY `0 → -90`) / `right` (hinge at right edge, out is `0 → 90`); up/down invalid — fix `Use direction: "left" or "right".` Params: `angle` default `90` (−180–180), `perspective` default `1000` (> 0), `depth` default `0` (−2000–2000, far-endpoint translateZ). Hinge origin (`left center` / `right center`) is preset-declared; explicit `origin` (Rule N) overrides it. The target-effect module (`src/target.ts`, #143) owns the hinge-vs-explicit precedence. Out mode fades opacity `1 → 0` in the last third (Rule M mirror) |
-
-### 8.2 Exit (duration 400, easing smooth)
+### 8.1 Enter/exit cores (natural Enter: duration 600, easing smooth; `mode: "out"`: 400)
 
 | Preset | Primitives (from → to) | Notes |
 |---|---|---|
-| `fade-out` | opacity `1 → 0` | |
-| `rise-out` | opacity `1 → 0`; translate `{0, 0} → {0, -distance}` | mirror of `fade-up` |
-| `slide-out` | opacity `1 → 0`; translate `{0, 0} → {x, 0}` | `direction` param: `left` (`x: -distance`) / `right` (`x: distance`), default `left`; `distance` param default `64` (#121). Travel is distance + fade, not off-viewport — no layout jump |
-| `zoom-out` | scale keyframes `1 → 0.8 → 0.8` at offsets `0 / 0.5 / 1`; opacity keyframes `1 → 1 → 0` at offsets `0 / 0.5 / 1` | two beats (#69), the mirror of `zoom-in`: the scale shrinks in the first half while fully visible, then the fade runs in the second half. Exactly `zoom-in` with `mode: "out"` (Rule M mirrors the keyframe offsets) |
-| `blur-out` | filter blur keyframes `0 → blur → blur` at offsets `0 / 0.5 / 1`; opacity keyframes `1 → 1 → 0` at offsets `0 / 0.5 / 1` | two beats (#69), the mirror of `blur-in`: the blur runs in the first half while fully visible, then the fade runs in the second half. Exactly `blur-in` with `mode: "out"` |
-| `wipe-out` | clip-path `inset(0) → inset(0 0 100% 0)` | hides upward; `direction` param, default `bottom` |
+| `fade` | opacity `0 → 1`; with `direction`, translate opposite travel → `{0, 0}` | optional `direction: top/bottom/left/right` (travel; `top` = up) + `distance` default `24`. No direction = pure opacity; `distance` without `direction` rejects. Exit leaves toward travel: direction `top` Exit is the old fade Exit direction top; `left`/`right` Exit at `distance: 64` is the old fade Exit direction left distance 64 |
+| `zoom` | opacity keyframes `0 → 1` by offset `0.5`, then held; scale keyframes `0.8 → 0.8 → 1` at offsets `0 / 0.5 / 1` | two beats (#69). `scale` param default `0.8`; `scale: 1.15` starts big and settles (Enter) or grows as it leaves (Exit) |
+| `blur` | opacity keyframes `0 → 1` by offset `0.5`, then held; filter blur keyframes `blur → blur → 0` at offsets `0 / 0.5 / 1` | two beats (#69), same fix as `zoom` |
+| `wipe` | clip-path `inset(0 0 100% 0) → inset(0)` | `direction` param: `bottom` default, `top`/`left`/`right` map to the matching inset edge. Exit hides toward the edge |
+| `gradient-fade` | mask `{direction, softness, at:0} → {direction, softness, at:1}` | stationary soft travelling fade (#146) — the gradient counterpart of `wipe`; `direction` names travel (`bottom` default = top → bottom), `softness` default `0.35` (0–1). Exit removes behind a front travelling the same direction. Directional `fade` stays opacity + translate |
+| `page-turn` | tilt rotateY `-angle → 0` (left hinge) with the offset-1/3 stop at two-thirds of the angle; opacity keyframes `0 → 1` by offset `1/3`, then held | 3D page turn (#110), single-sided. `direction`: `left` default / `right`; up/down invalid. Params: `angle` 90, `perspective` 1000, `depth` 0. Hinge origin preset-declared; explicit `origin` (Rule N) overrides |
+
+### 8.2 Exit forms (`mode: "out"`, duration 400)
+
+| Form | Config |
+|---|---|
+| fade out | `{ preset: "fade", mode: "out" }` |
+| rise out | `{ preset: "fade", mode: "out", direction: "top" }` |
+| slide out | `{ preset: "fade", mode: "out", direction: "left", distance: 64 }` |
+| zoom / blur / wipe out | `{ preset: "zoom" \| "blur" \| "wipe", mode: "out" }` |
 
 ### 8.3 Emphasis (duration 500, easing smooth, iterations 1 unless stated)
 
@@ -355,12 +349,12 @@ Every preset is a data record: `{ name, primitives, defaults }`. Presets live in
 | Preset | Primitives | Defaults |
 |---|---|---|
 | `draw-in` | stroke-dashoffset `"length" → 0` | duration `1200`, easing `ease-in-out`. Target must be an `SVGGeometryElement` (§11) |
-| `assemble` | stagger of `fade-up` over the target's element children | `gap` default `80`, `distance` default `24` forwarded to each child's `fade-up` (#121), each child with the sequence defaults. Composition, not a primitive — implemented as a sequence (§5), exposed as a preset name for convenience. Expands in both `animin()` and `sequence()`; an explicit `origin` forwards to the children (Rule N), `mode` is rejected (direction-neutral, #120) |
+| `assemble` | stagger of directional `fade` (direction `top`) over the target's element children | `gap` default `80`, `distance` default `24` forwarded to each child (#121), each child with the sequence defaults. Composition, not a primitive — implemented as a sequence (§5), exposed as a preset name for convenience. Expands in both `animin()` and `sequence()`; an explicit `origin` forwards to the children (Rule N), `mode` is rejected (direction-neutral, #120) |
 
 ### 8.6 Catalogue rules
 
-- A preset name is validated against the registry at config-validation time (§3.4); unknown names error with the closest match.
-- **No mirrored names:** the catalogue never lists both directions of one motion as two presets. Direction is the `mode` field (§3.1 Rule M), not a name. A preset proposal that is only the mirror of an existing preset is rejected at review — add a `mode` example to the docs instead.
+- A preset name is validated against the registry at config-validation time (§3.4); unknown names error with the closest match; removed #150 names error with the exact replacement config.
+- **No mirrored or directional names (#150):** the catalogue never lists both directions of one motion, or a direction, as separate presets. Enter/Exit is `mode` (§3.1 Rule M); direction is a parameter. A preset proposal that is only the mirror of an existing preset is rejected at review — add a `mode` example to the docs instead.
 - Adding a preset is adding one data record + one demo entry + one docs entry. No core change. A preset that needs a new primitive is a core change and needs a spec amendment, not a quiet addition.
 - The catalogue is published as data: `presets.json` generated from the same source as the TS definitions (§14.2). The JSON file and the TS registry can never drift, because one generates the other.
 
@@ -426,7 +420,7 @@ function scan(root?: Element | Document): void;         // §10.2
 ### 9.5 TypeScript types sketch
 
 ```ts
-type PresetName = "fade" | "fade-up" | /* …all §8 names… */ | (string & {});
+type PresetName = "fade" | "directional fade" | /* …all §8 names… */ | (string & {});
 type EasingName = "linear" | "ease" | "ease-in" | "ease-out"
   | "ease-in-out" | "smooth" | "overshoot" | (string & {});
 type Length = number | string;
@@ -484,7 +478,7 @@ interface CoverflowHandle {
 ### 10.2 Attribute surface
 
 ```html
-<div data-animin="fade-up"
+<div data-animin="fade" data-animin-direction="top"
      data-animin-trigger="in-view"
      data-animin-duration="600"
      data-animin-delay="100"
@@ -503,7 +497,7 @@ interface CoverflowHandle {
 
 ### 10.3 CSS surface
 
-- **Preset classes:** `.an-<preset>` (e.g. `.an-fade-up`) applies the preset with defaults, using the generated `@keyframes` rule (§4.3 declarative path). Classes are the escape hatch for authors who live in stylesheets; they compose with the timing variables (`--an-duration` etc.) for retuning. The generated class rule carries the compiled `transform-origin` when one is set (`.an-page-turn` hinges at the left edge, #118 — an author's inline `transform-origin` still wins), and transform presets get an SVG-scoped rule with the §11 `transform-box: fill-box` origin so the class spelling matches the JS/attribute spellings on SVG targets too. Both origins are the target-effect module's decision (`src/target.ts`, #143), read by the class rule — never a second copy of the rule.
+- **Preset classes:** `.an-<preset>` (e.g. `.an-directional fade`) applies the preset with defaults, using the generated `@keyframes` rule (§4.3 declarative path). Classes are the escape hatch for authors who live in stylesheets; they compose with the timing variables (`--an-duration` etc.) for retuning. The generated class rule carries the compiled `transform-origin` when one is set (`.an-page-turn` hinges at the left edge, #118 — an author's inline `transform-origin` still wins), and transform presets get an SVG-scoped rule with the §11 `transform-box: fill-box` origin so the class spelling matches the JS/attribute spellings on SVG targets too. Both origins are the target-effect module's decision (`src/target.ts`, #143), read by the class rule — never a second copy of the rule.
 - **Plain CSS variables:** any author stylesheet may set `--an-*` variables (§4.2) on an element; the next run of its animation picks them up. This is how themes and media queries retune motion without touching JS.
 - **Draw-in exception:** `stroke-dashoffset` (§11) cannot run through the pure-CSS path (it needs a runtime length), so `.an-draw-in` and `data-animin="draw-in"` are handled by the scanner via `animin()` (§4.3). An author using the raw class without the scanner gets no animation and a `console.warn` on scan-less pages is impossible — so the docs state plainly: `draw-in` requires the JS runtime; the class alone is inert.
 
@@ -512,10 +506,10 @@ interface CoverflowHandle {
 One string in `data-animin` declares a whole sequence — parallel and serial animations with their options — instead of one preset plus a spray of `data-animin-*` attributes. Attribute-only in v1: there is no JS API string form (`animin(el, "(...)")` is a possible follow-up), no new `data-animin-*` attributes, and no JSON-schema change.
 
 ```html
-<div data-animin="(wipe-in dir:u dur:2s eas:s ent + zoom-in dur:4s) | fade-out dur:4s del:1s"></div>
+<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade out dur:4s del:1s"></div>
 ```
 
-Reads as: wipe in over 2s (smooth, entering) in parallel with zoom-in over 4s — then fade-out over 4s, starting 1s after the group finishes.
+Reads as: wipe in over 2s (smooth, entering) in parallel with zoom over 4s — then fade Exit over 4s, starting 1s after the group finishes.
 
 - **Grammar:** `sequence := group ("|" group)*`; `group := term ("+" term)*`; `term := animation | "(" sequence ")"`; `animation := preset-name (option | flag)*`. Whitespace is free around operators and tokens. `+` = parallel (terms start together at the group's start); `|` = series (the next group starts when the previous finishes); parentheses group a sequence as one term. Options/flags may appear in any order after the preset name. Preset names are the 27 catalogue names (§8); anything else is a parse error.
 - **Timing:** one animation's run length is `delay + duration` (delay relative to its group's start); a parallel group's length is the max of its terms; a serial sequence's length is the sum of its groups. A `del:` on a serial term delays it relative to its own group's start — after the previous group finished. The string compiles to the same `SequenceConfig`/Timeline the JS API builds (one compiler, §10.2 equivalence), via a hand-written recursive-descent parser in `src/scan.ts`.
@@ -528,7 +522,7 @@ Reads as: wipe in over 2s (smooth, entering) in parallel with zoom-in over 4s �
 
 - **Transform origin (locked):** for SVG targets, the compiler sets `transform-box: fill-box` and `transform-origin: center` on the target (inline style) whenever a transform primitive (`translate`/`scale`/`rotate`) is used, unless the config sets `origin` explicitly (§3.1 Rule N). For HTML targets it sets `transform-origin` only when `origin` is given (HTML defaults are already sane). The target-effect module (`src/target.ts`, #143) is the single source for this rule across the WAAPI and CSS paths: it decides the origin — precedence explicit Rule N > preset hinge (page-turn) > tilt centre > SVG fill-box centre > HTML default — sets it inline on the WAAPI path, and the generated class rule reads the same decision (§10.3), so the spellings can never drift. `origin` accepts any CSS `transform-origin` value; an invalid value fails validation. Rationale: SVG's default transform origin is the viewport origin, so an uncorrected `scale` on a `<path>` scales it away from the canvas corner — the classic SVG animation foot-gun. The library owns this; the author never thinks about it.
 - **Draw-in math:** `draw-in` requires an `SVGGeometryElement` (`path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse`). At compile time the runtime calls `getTotalLength()`; `stroke-dasharray` is set to that length and `stroke-dashoffset` animates `length → 0`. The target-effect module (`src/target.ts`, #143) owns the measurement: once per target per run, `stroke-dashoffset` only, restored on cleanup. If the target is not a geometry element (e.g. a `<g>` or a `<div>`), validation fails: `ANIMIN_UNSUPPORTED`, `field: "target"`, fix: "draw-in needs a path, circle, rect, or other SVG geometry element. Apply it to the shape itself, or use assemble on the group." For a `<g>`, the author uses `assemble` instead.
-- **Assemble semantics:** `assemble` targets a container (`<g>`, `<svg>`, or any element). Its children are the target's *element* children in document order; each child gets `fade-up` with the sequence stagger (§5.2, gap default 80). Non-element children are skipped. A container with no element children plays nothing and logs a `console.warn` (not an error — the markup may be populated later). An `assemble` step inside a `sequence()` expands the same way: the step's slot is the full expansion (`(n−1) × gap + child duration`), and the Timeline's `totalDuration` counts it (Rule L). An explicit `origin` and `distance` (#121, default 24) on the assemble config forward to the children; `mode` is rejected (#120) — assemble is direction-neutral and its children always fade up.
+- **Assemble semantics:** `assemble` targets a container (`<g>`, `<svg>`, or any element). Its children are the target's *element* children in document order; each child gets `directional fade` with the sequence stagger (§5.2, gap default 80). Non-element children are skipped. A container with no element children plays nothing and logs a `console.warn` (not an error — the markup may be populated later). An `assemble` step inside a `sequence()` expands the same way: the step's slot is the full expansion (`(n−1) × gap + child duration`), and the Timeline's `totalDuration` counts it (Rule L). An explicit `origin` and `distance` (#121, default 24) on the assemble config forward to the children; `mode` is rejected (#120) — assemble is direction-neutral and its children always fade up.
 - **Tilt on SVG (locked, #108):** tilt is HTML-first. On an SVG target the 3D transform is dropped and only `opacity` animates, with one `console.warn` per page load — the library never invents SVG 3D semantics. Declarative SVG tilt routes through WAAPI so the same degradation applies.
 - **Presentation attributes vs CSS:** the compiler writes transforms via CSS, never via the SVG `transform` attribute — so a CSS `transform` already on the element is overwritten for the animation's duration and restored on `cancel()` (the compiler snapshots the pre-existing inline `transform`/`opacity`/`filter`/`clip-path` and restores them).
 
@@ -564,7 +558,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 57688 | 19930 | 2026-12-12 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 58674 | 20209 | 2026-12-13 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -596,7 +590,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 }
 ```
 
-- **Tree-shaking constraints:** `"sideEffects": false` (the generated `<style>` injection is a runtime side effect, not a module side effect — it happens on first `scan()`/compile call, never at import time). Importing one preset from `./presets` must not pull in the catalogue: each preset is its own module re-exported from the entry. CI checks this with a probe bundle: `import { fadeUp } from "@samirdamle/animin/presets"` bundled + gzipped must be < core + one preset.
+- **Tree-shaking constraints:** `"sideEffects": false` (the generated `<style>` injection is a runtime side effect, not a module side effect — it happens on first `scan()`/compile call, never at import time). Importing one preset from `./presets` must not pull in the catalogue: each preset is its own module re-exported from the entry. CI checks this with a probe bundle: `import { fade } from "@samirdamle/animin/presets"` bundled + gzipped must be < core + one preset.
 - **Types:** TypeScript types shipped in the package, generated from source (`tsc --declaration`). No `@types/` package.
 - **CDN:** jsDelivr + unpkg serve `dist/animin.global.js` — an IIFE build exposing the `animin` global, auto-calling `scan()` on `DOMContentLoaded`. This is a *dist artifact for the no-build case*, not a CJS build: same ESM source, different wrapper. The README's no-build snippet uses it.
 - **Versioning:** semver; changesets for the changelog (consistent with nano-charts). Publishing is manual from Samir's Mac until CI publishing is proven — same flow as nano-charts (do not re-open that decision here).
@@ -608,7 +602,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 ### 16.1 Demo page (deployed like the other projects' demos)
 
 - **Playground:** a config editor (JSON) → live preview on a sample element → copyable JSON + equivalent HTML-attribute form. The fastest path from "I have an idea" to "it moves".
-- **Preset gallery:** all 27 presets, each with a trigger button, its default parameters, and its config shown beside it. Every preset must be visible and working here before v0.1 ships.
+- **Preset gallery:** all 17 presets, each with a trigger button, its default parameters, and its config shown beside it. Every preset must be visible and working here before v0.1 ships.
 - **Timeline example:** a 60-second explainer sequence (SVG diagram build + captions + image treatment) — the same artefact as the §14.6 acceptance test, playable on the page.
 - **SVG example:** a diagram that draws itself in (`draw-in`) and assembles (`assemble`).
 - **Image story:** a ken-burns-led photo sequence.
@@ -643,7 +637,7 @@ Each step is one issue → branch → code → PR for review (SOP). Order matter
 6. **Triggers** — §6: all seven trigger types.
 7. **SVG handling** — §11: transform-origin normalisation, `draw-in` math, `assemble`.
 8. **Reduced motion** — §12.
-9. **Preset catalogue** — §8: the 27 presets as data + registry + per-preset tree-shaking entries + `presets.json` generation.
+9. **Preset catalogue** — §8: the 17 presets as data + registry + per-preset tree-shaking entries + `presets.json` generation.
 10. **Attribute + CSS surfaces** — §10: `scan()`, `data-animin-*` parsing, `.an-*` classes, equivalence tests.
 11. **Demo page** — §16.1: playground, gallery, timeline example, SVG + image examples, size badge, reduced-motion toggle.
 12. **Docs + measurement** — README (with the §13 comparison table measured, not claimed), preset docs pages, agent docs; run the §14.6 acceptance test by hand.

@@ -5,7 +5,7 @@
     {
       "name": "fade",
       "family": "enter",
-      "description": "Fade opacity in.",
+      "description": "Fade opacity, optionally travelling in a direction.",
       "natural": "in",
       "defaults": {
         "duration": 600,
@@ -20,123 +20,7 @@
       ]
     },
     {
-      "name": "fade-up",
-      "family": "enter",
-      "description": "Fade in while rising from below.",
-      "natural": "in",
-      "defaults": {
-        "duration": 600,
-        "easing": "smooth",
-        "distance": 24
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "from": 0,
-          "to": 1
-        },
-        {
-          "name": "translate",
-          "from": {
-            "x": 0,
-            "y": "distance"
-          },
-          "to": {
-            "x": 0,
-            "y": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "fade-down",
-      "family": "enter",
-      "description": "Fade in while descending from above.",
-      "natural": "in",
-      "defaults": {
-        "duration": 600,
-        "easing": "smooth",
-        "distance": 24
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "from": 0,
-          "to": 1
-        },
-        {
-          "name": "translate",
-          "from": {
-            "x": 0,
-            "y": "-distance"
-          },
-          "to": {
-            "x": 0,
-            "y": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "fade-left",
-      "family": "enter",
-      "description": "Fade in while moving left (enters from the right).",
-      "natural": "in",
-      "defaults": {
-        "duration": 600,
-        "easing": "smooth",
-        "distance": 24
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "from": 0,
-          "to": 1
-        },
-        {
-          "name": "translate",
-          "from": {
-            "x": "distance",
-            "y": 0
-          },
-          "to": {
-            "x": 0,
-            "y": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "fade-right",
-      "family": "enter",
-      "description": "Fade in while moving right (enters from the left).",
-      "natural": "in",
-      "defaults": {
-        "duration": 600,
-        "easing": "smooth",
-        "distance": 24
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "from": 0,
-          "to": 1
-        },
-        {
-          "name": "translate",
-          "from": {
-            "x": "-distance",
-            "y": 0
-          },
-          "to": {
-            "x": 0,
-            "y": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "zoom-in",
+      "name": "zoom",
       "family": "enter",
       "description": "Fade in, then grow from the scale endpoint while fully visible.",
       "natural": "in",
@@ -183,7 +67,7 @@
       ]
     },
     {
-      "name": "blur-in",
+      "name": "blur",
       "family": "enter",
       "description": "Fade in, then sharpen from blur while fully visible.",
       "natural": "in",
@@ -236,7 +120,7 @@
       ]
     },
     {
-      "name": "wipe-in",
+      "name": "wipe",
       "family": "enter",
       "description": "Reveal with a clip-path wipe.",
       "natural": "in",
@@ -339,200 +223,6 @@
               "offset": 1
             }
           ]
-        }
-      ]
-    },
-    {
-      "name": "fade-out",
-      "family": "exit",
-      "description": "Fade opacity out.",
-      "natural": "out",
-      "defaults": {
-        "duration": 400,
-        "easing": "smooth"
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "from": 1,
-          "to": 0
-        }
-      ]
-    },
-    {
-      "name": "rise-out",
-      "family": "exit",
-      "description": "Fade out while rising.",
-      "natural": "out",
-      "defaults": {
-        "duration": 400,
-        "easing": "smooth",
-        "distance": 24
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "from": 1,
-          "to": 0
-        },
-        {
-          "name": "translate",
-          "from": {
-            "x": 0,
-            "y": 0
-          },
-          "to": {
-            "x": 0,
-            "y": "-distance"
-          }
-        }
-      ]
-    },
-    {
-      "name": "slide-out",
-      "family": "exit",
-      "description": "Fade out while sliding sideways.",
-      "natural": "out",
-      "defaults": {
-        "duration": 400,
-        "easing": "smooth",
-        "direction": "left",
-        "distance": 64
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "from": 1,
-          "to": 0
-        },
-        {
-          "name": "translate",
-          "from": {
-            "x": 0,
-            "y": 0
-          },
-          "to": {
-            "x": "-distance",
-            "y": 0
-          }
-        }
-      ]
-    },
-    {
-      "name": "zoom-out",
-      "family": "exit",
-      "description": "Shrink to the scale endpoint, then fade out.",
-      "natural": "out",
-      "defaults": {
-        "duration": 400,
-        "easing": "smooth",
-        "scale": 0.8
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "keyframes": [
-            {
-              "value": 1,
-              "offset": 0
-            },
-            {
-              "value": 1,
-              "offset": 0.5
-            },
-            {
-              "value": 0,
-              "offset": 1
-            }
-          ]
-        },
-        {
-          "name": "scale",
-          "keyframes": [
-            {
-              "value": 1,
-              "offset": 0
-            },
-            {
-              "value": "scale",
-              "offset": 0.5
-            },
-            {
-              "value": "scale",
-              "offset": 1
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "blur-out",
-      "family": "exit",
-      "description": "Blur while fully visible, then fade out.",
-      "natural": "out",
-      "defaults": {
-        "duration": 400,
-        "easing": "smooth",
-        "blur": 8
-      },
-      "effects": [
-        {
-          "name": "opacity",
-          "keyframes": [
-            {
-              "value": 1,
-              "offset": 0
-            },
-            {
-              "value": 1,
-              "offset": 0.5
-            },
-            {
-              "value": 0,
-              "offset": 1
-            }
-          ]
-        },
-        {
-          "name": "filter",
-          "keyframes": [
-            {
-              "value": {
-                "blur": 0
-              },
-              "offset": 0
-            },
-            {
-              "value": {
-                "blur": "blur"
-              },
-              "offset": 0.5
-            },
-            {
-              "value": {
-                "blur": "blur"
-              },
-              "offset": 1
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "wipe-out",
-      "family": "exit",
-      "description": "Hide with a clip-path wipe.",
-      "natural": "out",
-      "defaults": {
-        "duration": 400,
-        "easing": "smooth",
-        "direction": "bottom"
-      },
-      "effects": [
-        {
-          "name": "clip-path",
-          "from": "inset(0)",
-          "to": "inset(0 0 100% 0)"
         }
       ]
     },
@@ -784,7 +474,7 @@
     {
       "name": "assemble",
       "family": "svg",
-      "description": "Stagger fade-up over a container's children.",
+      "description": "Stagger directional fade over a container's children.",
       "natural": null,
       "defaults": {
         "duration": 600,

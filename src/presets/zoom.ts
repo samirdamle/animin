@@ -1,4 +1,4 @@
-// zoom-in — enter preset (spec §8.1). `scale` is the far endpoint:
+// zoom — enter preset (spec §8.1). `scale` is the far endpoint:
 // the default 0.8 grows to 1; `scale: 1.15` starts big and settles.
 //
 // Two beats (#69): the fade completes in the first half while the scale
@@ -12,8 +12,8 @@
 import { registerPreset } from "../registry";
 import type { PresetDefinition } from "../types";
 
-export const zoomIn: PresetDefinition = {
-  name: "zoom-in",
+export const zoom: PresetDefinition = {
+  name: "zoom",
   family: "enter",
   description: "Fade in, then grow from the scale endpoint while fully visible.",
   effects: [
@@ -39,4 +39,4 @@ export const zoomIn: PresetDefinition = {
 
 // Self-registration (spec §15): importing this module registers the
 // preset in the core registry, so `animin()` can resolve it by name.
-registerPreset("zoom-in", zoomIn);
+registerPreset("zoom", zoom);

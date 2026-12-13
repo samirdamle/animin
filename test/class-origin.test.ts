@@ -8,7 +8,7 @@
 // stylesheet text (jsdom pins wiring, not paint — Chromium verifies
 // the computed origin separately): the class rule carries the
 // compiled origin, transform presets carry an SVG-scoped fill-box
-// rule, and an audit over all 27 presets proves no other `.an-*`
+// rule, and an audit over all 17 presets proves no other `.an-*`
 // class drops an origin.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -156,14 +156,14 @@ describe(".an-page-turn hinge origin (#118)", () => {
 
 describe("SVG origin on the class path (§11, #118)", () => {
   it("transform preset class gets fill-box + centre for SVG only", () => {
-    html(`<svg><path class="an-zoom-in" d="M0 0h10v10H0z"/></svg>`);
+    html(`<svg><path class="an-zoom" d="M0 0h10v10H0z"/></svg>`);
     scan();
     expect(sheet()).toContain(
-      "svg .an-zoom-in,svg.an-zoom-in{" +
+      "svg .an-zoom,svg.an-zoom{" +
         "transform-box:fill-box;transform-origin:center}",
     );
     // HTML targets keep their sane default: no origin in the main rule.
-    expect(ruleBody(".an-zoom-in")).not.toContain("transform-origin");
+    expect(ruleBody(".an-zoom")).not.toContain("transform-origin");
   });
 
   it("non-transform preset class gets no origin and no SVG rule", () => {
@@ -203,12 +203,12 @@ describe("SVG origin on the class path (§11, #118)", () => {
 });
 
 describe("audit: every .an-* class origin (#118)", () => {
-  it("all 25 stylesheet presets carry exactly the origin they compile to", () => {
+  it("all 15 stylesheet presets carry exactly the origin they compile to", () => {
     // draw-in / assemble go through animin() (§10.3), not a class rule.
     const classPresets = PRESET_NAMES.filter(
       (n) => n !== "draw-in" && n !== "assemble",
     );
-    expect(classPresets).toHaveLength(25);
+    expect(classPresets).toHaveLength(15);
     for (const name of classPresets) {
       resetDom();
       html(`<div class="an-${name}"></div>`);
@@ -250,7 +250,7 @@ describe("audit: every .an-* class origin (#118)", () => {
   it("compiled names stay byte-identical (origin fix is rule-only)", () => {
     const pins: Record<string, string> = {
       "page-turn": "an-1defab",
-      "zoom-in": "an-734424",
+      "zoom": "an-734424",
       shake: "an-fc2906",
       spin: "an-d82091",
       bounce: "an-45ec7c",

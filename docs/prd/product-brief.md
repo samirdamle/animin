@@ -131,7 +131,7 @@ If a feature breaks one, it does not ship in v0.1.
 | ---- | ------- |
 | **Target** | The element being animated — an HTML element, an SVG element, or an image. |
 | **Effect** | One primitive motion applied to a target (e.g. fade, move, scale, blur, clip-path reveal). An effect has parameters and an easing. |
-| **Preset** | A named recipe: one effect, or a small composition, with chosen parameters — e.g. `fade-up`, `ken-burns`, `draw-in`. Presets are data, not code. |
+| **Preset** | A named recipe: one effect, or a small composition, with chosen parameters — e.g. `directional fade`, `ken-burns`, `draw-in`. Presets are data, not code. |
 | **Sequence / Timeline** | An ordered composition of animations: steps that run one after another, in parallel, or staggered across many targets. |
 | **Trigger** | What starts an animation: on load, on entering the viewport, on hover / focus / click, on a custom event, or on demand from JS. |
 | **Parameter** | A tunable of an effect or a composition — duration, delay, distance, easing, stagger gap — exposed as a CSS variable and as a config field. |
@@ -178,7 +178,7 @@ names, types, and defaults.
      `play()` from JS. Triggers are declarative in the config,
      not wiring the author writes by hand.
 - **CSS variables as the parameter channel.** A config like
-  `{ effect: 'fade-up', duration: 600, distance: 24 }` compiles
+  `{ effect: 'directional fade', duration: 600, distance: 24 }` compiles
   to `--animin-duration: 600ms; --animin-distance: 24px` (naming
   TBD in the spec) on the target, so the same animation can be
   retuned from a stylesheet, a theme, or a media query.
@@ -233,10 +233,10 @@ three spellings.
 - Easing: a small curated set (CSS easings plus a few
   signature curves), named and reusable.
 - Presets — the v0.1 catalogue (26 named recipes over the
-  primitives): **enter** — fade, fade-up, fade-down, fade-left,
-  fade-right, zoom-in, blur-in, wipe-in; **exit** — fade-out,
-  rise-out, slide-out (left / right), zoom-out, blur-out,
-  wipe-out; **emphasis** — pulse, shake, bounce, wiggle,
+  primitives): **enter** — fade, directional fade, directional fade, directional fade,
+  directional fade, zoom, blur, wipe; **exit** — fade Exit,
+  fade Exit direction top, fade Exit direction left distance 64 (left / right), zoom Exit, blur Exit,
+  wipe Exit; **emphasis** — pulse, shake, bounce, wiggle,
   heartbeat; **loop** — float, spin, marquee, ken-burns;
   **SVG** — draw-in, assemble (staggered reveal of a group's
   children).
@@ -365,7 +365,7 @@ voiceover — that plays correctly the first time.
 6. **Effects taxonomy — decided:** the core engine and the v0.1
    preset catalogue in §9, as elaborated and approved by Samir:
    nine primitives (opacity, translate, scale, rotate, filter,
-   clip-path, stroke-dashoffset, tilt, mask); 27 presets across enter /
+   clip-path, stroke-dashoffset, tilt, mask); 17 presets across enter /
    exit / emphasis / loop / SVG.
 
 **Still open:**

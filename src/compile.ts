@@ -24,14 +24,14 @@
 // WAAPI-only (§4.3).
 //
 // Presets resolve through the injected `resolvePreset` (the registry,
-// step 9 — `src/registry.ts`, with the 27 definitions in
+// step 9 — `src/registry.ts`, with the 17 definitions in
 // `src/presets/`). The compiler never imports the catalogue itself:
 // the data stays out of the core bundle (spec §13). Without a
 // resolver, any preset throws `ANIMIN_UNKNOWN_PRESET`.
 
 import { AniminError, closestMatch } from "./errors";
 import { DEFAULT_EASING, resolveEasing } from "./easings";
-import { PRESET_META, PRESET_NAMES } from "./preset-meta";
+import { PRESET_META, PRESET_NAMES, REMOVED_PRESETS } from "./preset-meta";
 import {
   PRIMITIVES,
   TRANSFORM_DEFS,
@@ -103,7 +103,7 @@ export interface CompiledAnimation {
  * step 9 (§9.3); this is the contract it implements: return the
  * definition, or `undefined` when the name is unknown (the compiler
  * then throws `ANIMIN_UNKNOWN_PRESET`, as `validate()` would). The
- * optional `config` lets direction presets (wipe-in/out, slide-out)
+ * optional `config` lets direction presets (fade, wipe)
  * resolve their edge before the compiler sees the definition —
  * resolvers that ignore it still work.
  */
@@ -172,10 +172,10 @@ export function prefersReducedMotion(): boolean {
 
 /** Preset-parameter substitution (the step-9 contract). A definition's
  * effect value that is a bare string naming a parameter — e.g. the
- * translate `y: "distance"` in `fade-up` — is replaced by the param's
+ * translate `y: "distance"` in directional `fade` — is replaced by the param's
  * value: the config override when given, else the definition default.
- * A leading `-` negates the param (`"-distance"` in `fade-down` and
- * `rise-out`): numbers negate arithmetically, CSS lengths negate as
+ * A leading `-` negates the param (`"-distance"` in `directional fade` and
+ * `fade Exit direction top`): numbers negate arithmetically, CSS lengths negate as
  * `calc(-1 * <value>)` — a length string cannot be negated any other
  * way. Objects are substituted recursively; every other value passes
  * through.
@@ -243,7 +243,7 @@ interface ResolvedEffects {
   /**
    * The preset's default playback direction, when it sets a *timing*
    * direction (`alternate` for float/ken-burns). A direction *parameter*
-   * (wipe/slide-out edges) is not a timing direction and never lands
+   * (fade/wipe edges) is not a timing direction and never lands
    * here — the registry resolves it, and the timing direction stays
    * `normal` unless the config sets one.
    */
@@ -280,15 +280,18 @@ function resolveEffects(
   if (typeof cfg.preset === "string") {
     const def = resolvePreset?.(cfg.preset, cfg);
     if (def === undefined) {
+      const removed = REMOVED_PRESETS[cfg.preset];
       const suggestion = closestMatch(cfg.preset, PRESET_NAMES);
       throw new AniminError({
         code: "ANIMIN_UNKNOWN_PRESET",
         field: "preset",
         received: cfg.preset,
         expected: "a known preset name",
-        fix: suggestion
-          ? `Did you mean "${suggestion}"?`
-          : "Use a preset from the §8 catalogue.",
+        fix: removed
+          ? `"${cfg.preset}" was removed in the 17-preset consolidation (#150) — use ${removed}.`
+          : suggestion
+            ? `Did you mean "${suggestion}"?`
+            : "Use a preset from the §8 catalogue.",
       });
     }
     if (def.effects.length === 0) {
@@ -340,7 +343,7 @@ function resolveEffects(
     field: "preset|effects",
     received: undefined,
     expected: 'one of "preset" or "effects"',
-    fix: 'Add preset: "fade-up", or effects: [{ name: "opacity", from: 0, to: 1 }].',
+    fix: 'Add preset: "fade", or effects: [{ name: "opacity", from: 0, to: 1 }].',
   });
 }
 
@@ -675,7 +678,7 @@ export function compile(
     ),
     // Preset timing defaults (loop/emphasis): the config always wins.
     // `direction` is the timing field only when its value is a timing
-    // direction — a preset edge (`left` on slide-out) belongs to the
+    // direction — a preset edge (`left` on fade) belongs to the
     // preset parameter, which the registry already resolved, so it must
     // never leak into the playback direction.
     iterations: eff.iterations ?? presetIterations ?? 1,

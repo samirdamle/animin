@@ -19,7 +19,7 @@
 //    is re-read.
 // 3. `assemble` expands inside a sequence (library §11, core
 //    follow-up #49, merged as PR #55): scheduleSteps() expands an
-//    `assemble` step to the same nested parallel `fade-up` stagger
+//    `assemble` step to the same nested parallel `directional fade` stagger
 //    animin() applies (assembleOn) — gap 80 over the container's
 //    children. The demo spec still spells the expansion out by hand
 //    (§4.3, §4.5 — amended by #50), which stays valid: same effect,
@@ -69,7 +69,7 @@ export function staggerSteps(
 /**
  * A nested parallel sequence that staggers one config over explicit
  * targets — the assemble expansion (see the module header): the same
- * `fade-up` stagger assembleOn applies to a container's children.
+ * `directional fade` stagger assembleOn applies to a container's children.
  */
 export function parallelSteps(
   targets: string[],

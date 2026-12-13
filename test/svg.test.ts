@@ -13,7 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { animin, sequence, totalDuration } from "../src/index";
 import { AniminError } from "../src/index";
-// Side-effect import: assemble expands through the `fade-up` preset,
+// Side-effect import: assemble expands through the `directional fade` preset,
 // so the built-ins must be registered in this worker before the
 // assemble tests run (step 9 — core alone resolves no preset names).
 import "../src/presets/index";
@@ -287,7 +287,7 @@ describe("assemble (§11, §8.5)", () => {
       "p2",
       "p3",
     ]);
-    // fade-up (§8.1): opacity 0→1, translate y 24→0, 600 ms, smooth.
+    // directional fade (§8.1): opacity 0→1, translate y 24→0, 600 ms, smooth.
     for (const c of animateCalls) {
       expect(c.keyframes).toEqual([
         {
@@ -472,7 +472,7 @@ describe("assemble inside sequence() (§11, #49)", () => {
     expect(animateCalls.map((c) => c.options.delay)).toEqual([
       0, 80, 160, 240, 320, 400, 480, 560,
     ]);
-    // fade-up (§8.1): opacity 0→1, translate y 24→0, 600 ms, smooth.
+    // directional fade (§8.1): opacity 0→1, translate y 24→0, 600 ms, smooth.
     for (const c of animateCalls) {
       expect(c.keyframes).toEqual([
         {

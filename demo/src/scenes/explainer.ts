@@ -5,21 +5,21 @@
 // load — the visitor presses Play; Pause freezes it; Restart cancels,
 // rebuilds (re-reading the motion toggle), and plays from the top.
 //
-// Cross-fade (demo spec §4.3): each caption's fade-up is followed
-// by its fade-out (`fade-out`, mode "out", 400 ms, `fill: "forwards"`),
+// Cross-fade (demo spec §4.3): each caption's directional fade is followed
+// by its fade Exit (`fade Exit`, mode "out", 400 ms, `fill: "forwards"`),
 // so one caption is visible at a time. The `fill: "forwards"` is
-// load-bearing: with the default `both` fill a fade-out's from-state
+// load-bearing: with the default `both` fill a fade Exit's from-state
 // (opacity 1) applies backwards during its delay, and the
 // later-created animation wins the composite — so at rest captions
-// 1–5 all read visible. With `forwards` the fade-out contributes
-// nothing before it runs and the fade-up's backwards fill (opacity 0)
+// 1–5 all read visible. With `forwards` the fade Exit contributes
+// nothing before it runs and the directional fade's backwards fill (opacity 0)
 // holds each caption hidden until its turn. The pulse for a cell
 // comes before its caption (the JSON's order): the box highlights,
 // then the caption explains it.
 //
 // Resting state (spec §4.3): the wire function builds the paused
 // timeline and then finishes the starting-frame animations (the 3
-// grid draw-ins, the 8 label fade-ups, caption 1's fade-up — the
+// grid draw-ins, the 8 label directional fades, caption 1's directional fade — the
 // first 12 animations in schedule order), so at rest the stage shows
 // the completed diagram and caption 1 instead of a blank stage with
 // stacked captions. Play on a fresh timeline restarts them via
@@ -39,7 +39,7 @@ import {
 
 /** Confusion Matrix timeline (demo spec §4.3). Total computed 10,200 ms.
  *  The labels step is the assemble expansion (see scenes/helpers.ts):
- *  `assemble` cannot be a sequence step, so the fade-up stagger over
+ *  `assemble` cannot be a sequence step, so the directional fade stagger over
  *  the eight label groups is spelled out — same effect, same timing
  *  (7 × 80 + 600 = 1,160 ms). */
 export const CM_TIMELINE: TimelineJson = {
@@ -65,46 +65,46 @@ export const CM_TIMELINE: TimelineJson = {
           "#cm-cell-fp",
           "#cm-cell-tn",
         ],
-        { preset: "fade-up", duration: 600 },
+        { preset: "fade", direction: "top", duration: 600 },
         80,
       ),
     },
-    { target: "#cm-cap-1", config: { preset: "fade-up", duration: 600 } },
+    { target: "#cm-cap-1", config: { preset: "fade", direction: "top", duration: 600 } },
     { target: "#cm-cell-tp", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-1",
-      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
+      config: { preset: "fade", mode: "out", duration: 400, fill: "forwards" },
     },
-    { target: "#cm-cap-2", config: { preset: "fade-up", duration: 600 } },
+    { target: "#cm-cap-2", config: { preset: "fade", direction: "top", duration: 600 } },
     { target: "#cm-cell-fn", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-2",
-      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
+      config: { preset: "fade", mode: "out", duration: 400, fill: "forwards" },
     },
-    { target: "#cm-cap-3", config: { preset: "fade-up", duration: 600 } },
+    { target: "#cm-cap-3", config: { preset: "fade", direction: "top", duration: 600 } },
     { target: "#cm-cell-fp", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-3",
-      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
+      config: { preset: "fade", mode: "out", duration: 400, fill: "forwards" },
     },
-    { target: "#cm-cap-4", config: { preset: "fade-up", duration: 600 } },
+    { target: "#cm-cap-4", config: { preset: "fade", direction: "top", duration: 600 } },
     { target: "#cm-cell-tn", config: { preset: "pulse", duration: 500 } },
     {
       target: "#cm-cap-4",
-      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
+      config: { preset: "fade", mode: "out", duration: 400, fill: "forwards" },
     },
-    { target: "#cm-cap-5", config: { preset: "fade-up", duration: 600 } },
+    { target: "#cm-cap-5", config: { preset: "fade", direction: "top", duration: 600 } },
     {
       target: "#cm-cap-5",
-      config: { preset: "fade-out", mode: "out", duration: 400, fill: "forwards" },
+      config: { preset: "fade", mode: "out", duration: 400, fill: "forwards" },
     },
-    { target: "#cm-cap-6", config: { preset: "fade-up", duration: 600 } },
+    { target: "#cm-cap-6", config: { preset: "fade", direction: "top", duration: 600 } },
   ],
 };
 
 // Starting frame (demo spec §4.3): the first 12 animations in
-// schedule order — 3 grid draw-ins, 8 label fade-ups, caption 1's
-// fade-up. The count is pinned by the timeline's step structure in
+// schedule order — 3 grid draw-ins, 8 label directional fades, caption 1's
+// directional fade. The count is pinned by the timeline's step structure in
 // tests, so reordering the timeline fails loudly instead of
 // silently finishing the wrong animations.
 const STARTING_FRAME_ANIMS = 12;

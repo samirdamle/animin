@@ -12,8 +12,8 @@ the docs** — the README, the spec, `presets.json`, the generated JSON
 Schema, and the demo. It is deliberately a different topic from the
 demo's own "How Animin works" explainer, to prove the docs alone are
 enough to produce a working 60-second piece: SVG diagram builds
-(draw-in), image treatments (ken-burns), text reveals (fade-up /
-zoom-in), timed to a voiceover (timed captions — the v0.1 voiceover
+(draw-in), image treatments (ken-burns), text reveals (directional fade /
+zoom), timed to a voiceover (timed captions — the v0.1 voiceover
 form).
 
 Two things the docs alone did not make obvious, found while writing
@@ -49,7 +49,7 @@ it — both recorded here rather than silently worked around:
 | 10 | No console errors or warnings | PASS | jsdom virtual console clean for the whole run |
 | 11 | Reduced-motion run degrades every animation | PASS | With `prefers-reduced-motion` mocked on: all 22 calls opacity-only or empty keyframes, duration ≤ 200 ms |
 | 12 | Reduced-motion run still completes | PASS | Same run: `tl.finished` resolved |
-| 13 | No reliance on assemble-in-sequence | PASS | Timeline uses no `assemble` step; the takeaways use the explicit parallel fade-up stagger (gap 80) — the expansion `assembleOn` applies. `compile({preset: "assemble"}, preset)` still throws `ANIMIN_UNSUPPORTED` (see below) |
+| 13 | No reliance on assemble-in-sequence | PASS | Timeline uses no `assemble` step; the takeaways use the explicit parallel directional fade stagger (gap 80) — the expansion `assembleOn` applies. `compile({preset: "assemble"}, preset)` still throws `ANIMIN_UNSUPPORTED` (see below) |
 
 **No acceptance item failed.** The two failures seen during
 development were runner bugs, not library bugs, and are recorded
@@ -72,7 +72,7 @@ here because the fixes taught something about the test environment:
 `assemble` cannot be a `sequence()` step: `compile()` refuses it
 (`ANIMIN_UNSUPPORTED` — a composition, not a single animation) and
 only `animin()` expands it. The explainer works around it with the
-explicit parallel fade-up stagger, exactly as the demo does. The
+explicit parallel directional fade stagger, exactly as the demo does. The
 ruling is Samir's (flagged in PR #41); this record does not amend
 the spec or change core behaviour.
 

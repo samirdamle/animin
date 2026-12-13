@@ -100,7 +100,7 @@ function everyStepHasDuration(steps: unknown[]): boolean {
 
 /** jsdom has no SVG geometry API: draw-in measures the path with
  *  getTotalLength(), so stub it whenever the gallery is mounted for a
- *  test that runs tiles. Play / Loop / push-button taps run ALL 23
+ *  test that runs tiles. Play / Loop / push-button taps run ALL 18
  *  tiles now (#91), so the draw-in tile runs on every such tap —
  *  without the stub its run throws inside the cascade timer. */
 function stubDrawInGeometry(): void {
@@ -118,7 +118,7 @@ function mountGallery(): void {
 }
 
 /** One Play / Loop-on / push-button replay makes this many animate()
- *  calls: 23 tiles, and assemble fans out over its three child
+ *  calls: 18 tiles, and assemble fans out over its three child
  *  squares instead of animating the container once (+2). */
 const GALLERY_RUN_CALLS = GALLERY_CARD_COUNT + 2;
 
@@ -147,13 +147,13 @@ afterEach(() => {
 // --- Gallery generation (§3.2, §6.1) --------------------------------------
 
 describe("gallery generation", () => {
-  it("renders 23 cards for 27 presets (direction groups fold 4 away, #68, #110, #146)", () => {
+  it("renders 18 cards for 17 presets (#150)", () => {
     const html = renderGallery(PRESETS);
     const count = (html.match(/data-preset="/g) ?? []).length;
-    expect(count).toBe(23);
-    expect(cardRecords(PRESETS)).toHaveLength(23);
-    expect(GALLERY_CARD_COUNT).toBe(23);
-    expect(PRESETS.length).toBe(27);
+    expect(count).toBe(18);
+    expect(cardRecords(PRESETS)).toHaveLength(18);
+    expect(GALLERY_CARD_COUNT).toBe(18);
+    expect(PRESETS.length).toBe(17);
   });
 
   it("throws instead of rendering an empty gallery", () => {
@@ -161,16 +161,6 @@ describe("gallery generation", () => {
     expect(() => renderGallery(null as unknown as [])).toThrow(/no presets/);
   });
 
-  it("throws when a direction group's member preset is missing (#68)", () => {
-    const withoutFadeLeft = PRESETS.filter((p) => p.name !== "fade-left");
-    expect(() => renderGallery(withoutFadeLeft)).toThrow(
-      /direction group "fade" is missing preset fade-left/,
-    );
-    const withoutWipeOut = PRESETS.filter((p) => p.name !== "wipe-out");
-    expect(() => renderGallery(withoutWipeOut)).toThrow(
-      /direction group "wipe" is missing preset wipe-out/,
-    );
-  });
 
   it("every card renders with the right name, family, and config — and no controls of its own (#91)", () => {
     for (const record of cardRecords(PRESETS)) {
@@ -249,7 +239,7 @@ describe("gallery generation", () => {
   it("sample elements are boring by design, except the three special cases", () => {
     document.body.innerHTML = renderGallery(PRESETS);
     for (const card of Array.from(document.querySelectorAll(".gallery-card"))) {
-      const name = (card as HTMLElement).dataset.preset ?? "";
+      const name = (card as HTMLElement).dataset.card ?? (card as HTMLElement).dataset.preset ?? "";
       const sample = sampleElement(card);
       expect(sample).not.toBeNull();
       if (name === "draw-in") {
@@ -298,30 +288,25 @@ describe("gallery generation", () => {
     expect(shown.gap).toBeUndefined();
   });
 
-  it("direction groups: Fade swaps the preset, Wipe sets the key, slide-out is Left/Right only (#68, #91)", () => {
+  it("direction tiles: Directional fade and Wipe set the key (#150)", () => {
     // Record level — which maps exist and how they fold the catalogue.
     const fade = cardRecords(PRESETS).find((r) => r.cardTitle === "Directional fade");
-    expect(fade?.name).toBe("fade-up");
+    expect(fade?.name).toBe("fade");
     expect(fade?.direction).toEqual({
-      kind: "preset",
-      map: {
-        up: "fade-up",
-        down: "fade-down",
-        left: "fade-left",
-        right: "fade-right",
-      },
+      kind: "key",
+      map: { up: "top", down: "bottom", left: "left", right: "right" },
       initial: "up",
     });
     const wipe = cardRecords(PRESETS).find((r) => r.cardTitle === "Wipe");
-    expect(wipe?.name).toBe("wipe-in");
+    expect(wipe?.name).toBe("wipe");
     expect(wipe?.direction).toEqual({
       kind: "key",
       map: { up: "top", down: "bottom", left: "left", right: "right" },
       initial: "down",
     });
-    expect(cardRecords(PRESETS).map((r) => r.name)).not.toContain("fade-down");
+    expect(cardRecords(PRESETS).map((r) => r.name)).not.toContain("directional fade");
     expect(cardRecords(PRESETS).map((r) => r.name)).not.toContain("wipe-out");
-    expect(cardRecords(PRESETS)).toHaveLength(23);
+    expect(cardRecords(PRESETS)).toHaveLength(18);
     expect(DIRECTIONS).toEqual(["up", "down", "left", "right"]);
 
     // Rendered state (#91): the tiles carry the direction as DATA
@@ -330,39 +315,25 @@ describe("gallery generation", () => {
     // panel's own Direction group is pinned in the #91 describe.
     document.body.innerHTML = renderGallery(PRESETS);
     const fadeCard = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
+      '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
     expect(fadeCard.querySelector("h3")?.textContent).toBe("Directional fade");
-    expect(fadeCard.dataset.directionKind).toBe("preset");
+    expect(fadeCard.dataset.directionKind).toBe("key");
     expect(JSON.parse(fadeCard.dataset.directionMap ?? "")).toEqual({
-      up: "fade-up",
-      down: "fade-down",
-      left: "fade-left",
-      right: "fade-right",
-    });
-
-    const wipeCard = document.querySelector(
-      '.gallery-card[data-preset="wipe-in"]',
-    ) as HTMLElement;
-    expect(wipeCard.querySelector("h3")?.textContent).toBe("Wipe");
-    expect(wipeCard.dataset.directionKind).toBe("key");
-    expect(JSON.parse(wipeCard.dataset.directionMap ?? "")).toEqual({
       up: "top",
       down: "bottom",
       left: "left",
       right: "right",
     });
 
-    const slideCard = document.querySelector(
-      '.gallery-card[data-preset="slide-out"]',
+    const wipeCard = document.querySelector(
+      '.gallery-card[data-preset="wipe"]',
     ) as HTMLElement;
-    expect(slideCard.dataset.directionKind).toBe("key");
-    // The map carries explicit nulls for the unsupported directions
-    // (up/down) — the runtime treats null as "ignored", exactly as
-    // the old per-card buttons treated a null value as disabled.
-    expect(JSON.parse(slideCard.dataset.directionMap ?? "")).toEqual({
-      up: null,
-      down: null,
+    expect(wipeCard.querySelector("h3")?.textContent).toBe("Wipe");
+    expect(wipeCard.dataset.directionKind).toBe("key");
+    expect(JSON.parse(wipeCard.dataset.directionMap ?? "")).toEqual({
+      up: "top",
+      down: "bottom",
       left: "left",
       right: "right",
     });
@@ -436,36 +407,18 @@ describe("gallery generation", () => {
     expect(pulseCard.dataset.directionMap).toBeUndefined();
   });
 
-  it("groupCardFor names the card and the control that reaches each folded preset (#68)", () => {
-    expect(groupCardFor("fade-down")).toEqual({
-      card: "fade-up",
-      via: "Direction: Down",
-    });
-    expect(groupCardFor("fade-left")).toEqual({
-      card: "fade-up",
-      via: "Direction: Left",
-    });
-    expect(groupCardFor("fade-right")).toEqual({
-      card: "fade-up",
-      via: "Direction: Right",
-    });
-    expect(groupCardFor("wipe-out")).toEqual({
-      card: "wipe-in",
-      via: "Mode: Exit",
-    });
-    expect(groupCardFor("fade-up")).toBeNull();
-    expect(groupCardFor("wipe-in")).toBeNull();
-    expect(groupCardFor("slide-out")).toBeNull();
-    expect(groupCardFor("pulse")).toBeNull();
+  it("groupCardFor: every preset is its own card (#150)", () => {
+    for (const name of ["fade", "wipe", "pulse"]) {
+      expect(groupCardFor(name)).toBeNull();
+    }
   });
-
 });
 
 // --- Gallery control sync (#86, panel #91) --------------------------------
 //
 // One shared control state for the gallery (#86), now driven by the
 // single panel (#91): duration, distance, stagger gap, delay, easing,
-// Mode, and Direction sync across all 23 cards. Direction joined the
+// Mode, and Direction sync across all 18 cards. Direction joined the
 // shared state in #91 — the per-card exception is retired. Fake timers
 // are scoped to this describe: a push-button tap replays all tiles
 // with a 40 ms cascade (20 pending timers), and real timers would let
@@ -528,14 +481,14 @@ describe("gallery control sync (#86, panel #91)", () => {
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(2000);
     }
-    // Release (`change`) replays all 23 tiles with the cascade, tile
+    // Release (`change`) replays all 18 tiles with the cascade, tile
     // 0 synchronously, every run at the shown 2000 ms (code == run).
     releasePanelSlider("duration");
     expect(animateCalls.length).toBe(before + 1);
     expect(animateCalls[before].target).toBe(
       sampleElement(allCards()[0]),
     );
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     expect(
       animateCalls.slice(before).every((c) => c.options.duration === 2000),
@@ -562,7 +515,7 @@ describe("gallery control sync (#86, panel #91)", () => {
     expect(animateCalls.at(-1)?.options.easing).toBe("linear");
     expect(linear.getAttribute("aria-pressed")).toBe("true");
     expect(smooth.getAttribute("aria-pressed")).toBe("false");
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.easing).toBe("linear");
@@ -622,7 +575,7 @@ describe("gallery control sync (#86, panel #91)", () => {
     const exit = panelButton('[data-panel-mode="out"]');
     const enter = panelButton('[data-panel-mode="in"]');
     exit.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(exit.getAttribute("aria-pressed")).toBe("true");
     expect(enter.getAttribute("aria-pressed")).toBe("false");
     for (const card of allCards()) {
@@ -636,7 +589,7 @@ describe("gallery control sync (#86, panel #91)", () => {
       else expect(cardShownConfig(card)?.mode).toBe("out");
     }
     enter.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(enter.getAttribute("aria-pressed")).toBe("true");
     expect(exit.getAttribute("aria-pressed")).toBe("false");
     for (const card of allCards()) {
@@ -661,16 +614,16 @@ describe("gallery control sync (#86, panel #91)", () => {
     ).toBe("8000 ms");
   });
 
-  it("Direction is panel state: swapping the Fade preset changes no other card's preset, and synced values survive the swap", () => {
+  it("Direction is panel state: setting Directional fade changes no other card's preset, and synced values survive the swap", () => {
     mountGallery();
     const fade = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
+      '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
     const wipe = document.querySelector(
-      '.gallery-card[data-preset="wipe-in"]',
+      '.gallery-card[data-preset="wipe"]',
     ) as HTMLElement;
-    const slide = document.querySelector(
-      '.gallery-card[data-preset="slide-out"]',
+    const pageTurn = document.querySelector(
+      '.gallery-card[data-preset="page-turn"]',
     ) as HTMLElement;
     const shake = document.querySelector(
       '.gallery-card[data-preset="shake"]',
@@ -693,13 +646,13 @@ describe("gallery control sync (#86, panel #91)", () => {
     );
     const left = panelButton('[data-panel-direction="left"]');
     left.click();
-    expect(cardShownConfig(fade)?.preset).toBe("fade-left");
+    expect(cardShownConfig(fade)?.direction).toBe("left");
     expect(cardShownConfig(fade)?.duration).toBe(2000);
     // The direction-aware tiles follow the shared Direction — that
     // is the specified behaviour (#91), not a sync leak: the Wipe
-    // edge moves to "left", slide-out already shows "left".
+    // edge moves to "left", page-turn already shows "left".
     expect(cardShownConfig(wipe)?.direction).toBe("left");
-    expect(cardShownConfig(slide)?.direction).toBe("left");
+    expect(cardShownConfig(pageTurn)?.direction).toBe("left");
     expect(cardShownConfig(shake)?.direction).toBe("left");
     expect(cardShownConfig(bounce)?.direction).toBe("left");
     expect(cardShownConfig(spin)?.direction).toBe("left");
@@ -709,7 +662,7 @@ describe("gallery control sync (#86, panel #91)", () => {
       if (
         card === fade ||
         card === wipe ||
-        card === slide ||
+        card === pageTurn ||
         card === shake ||
         card === bounce ||
         card === spin ||
@@ -757,7 +710,7 @@ describe("gallery control sync (#86, panel #91)", () => {
       ).toContain(`"direction":"${direction}"`);
       // Auto-play (#100): the tap replays all tiles; the Shake run's
       // keyframes peak on the selected axis.
-      vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+      vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
       const shakeRun = animateCalls
         .slice(before)
         .find((c) => c.target === sampleElement(shake));
@@ -801,7 +754,7 @@ describe("gallery control sync (#86, panel #91)", () => {
       expect(bounce.querySelector(".card-config")?.textContent).toContain(
         `"direction":"${direction}"`,
       );
-      vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+      vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
       const bounceRun = animateCalls
         .slice(before)
         .find((c) => c.target === sampleElement(bounce));
@@ -813,7 +766,7 @@ describe("gallery control sync (#86, panel #91)", () => {
     }
 
     // Spin: Left is anticlockwise, Right clockwise; Up/Down are
-    // ignored (shown config unchanged, slide-out precedent).
+    // ignored (shown config unchanged).
     const spinCases = [
       ["left", "left", "rotate(-360deg)"],
       ["right", "right", "rotate(360deg)"],
@@ -825,7 +778,7 @@ describe("gallery control sync (#86, panel #91)", () => {
       expect(spin.querySelector(".card-config")?.textContent).toContain(
         `"direction":"${direction}"`,
       );
-      vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+      vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
       const spinRun = animateCalls
         .slice(before)
         .find((c) => c.target === sampleElement(spin));
@@ -844,16 +797,18 @@ describe("gallery control sync (#86, panel #91)", () => {
     // Fresh render: every card shows exactly its defaults.
     for (const record of cardRecords(PRESETS)) {
       const card = document.querySelector(
-        `.gallery-card[data-preset="${record.name}"]`,
+        record.cardId
+          ? `.gallery-card[data-card="${record.cardId}"]`
+          : `.gallery-card[data-preset="${record.name}"]`,
       ) as HTMLElement;
       expect(cardShownConfig(card)).toEqual(cardConfig(record));
     }
     setPanelSlider("duration", "2000");
     setPanelSlider("delay", "500");
     panelButton('[data-panel-mode="out"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     panelButton('[data-panel-mode="in"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     setPanelSlider("delay", "0");
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.delay).toBeUndefined();
@@ -1099,7 +1054,7 @@ describe("single shared panel (issue #91)", () => {
     }
   });
 
-  it("Play replays all 23 tiles with a fixed 40 ms cascade in tile order", () => {
+  it("Play replays all 18 tiles with a fixed 40 ms cascade in tile order", () => {
     mountGallery();
     expect(PLAY_CASCADE_MS).toBe(40);
     const before = animateCalls.length;
@@ -1135,11 +1090,11 @@ describe("single shared panel (issue #91)", () => {
     // no tile runs twice from one press.
     panelPlay().click();
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS + 1);
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + 2 * GALLERY_RUN_CALLS);
   });
 
-  it("Loop on repeats all 23; Loop off plays once — including the loop presets", () => {
+  it("Loop on repeats all 18; Loop off plays once — including the loop presets", () => {
     mountGallery();
     const loop = panelButton("[data-panel-loop]");
     const plays = Array.from(
@@ -1153,7 +1108,7 @@ describe("single shared panel (issue #91)", () => {
     expect(
       document.querySelector("[data-bar-readout]")?.textContent,
     ).toBe("Looping");
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     // Every run carries infinite iterations at the WAAPI level —
     // including float / spin / marquee / ken-burns, whose shown
@@ -1176,7 +1131,7 @@ describe("single shared panel (issue #91)", () => {
     // loop presets.
     const afterOff = animateCalls.length;
     panelPlay().click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(afterOff + GALLERY_RUN_CALLS);
     expect(
       animateCalls.slice(afterOff).every((c) => c.options.iterations !== Infinity),
@@ -1205,7 +1160,7 @@ describe("single shared panel (issue #91)", () => {
   it("a slider release while Loop is on restarts the loops with the new value (#100)", () => {
     mountGallery();
     panelButton("[data-panel-loop]").click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     const before = animateCalls.length;
     const looping = animateCalls.slice(0, before);
     // Dragging updates the code but does not restart the loops yet.
@@ -1213,7 +1168,7 @@ describe("single shared panel (issue #91)", () => {
     // the only way the new value can ever show — otherwise the panel
     // would lie (code says 2000, motion runs the at-rest default).
     setPanelSlider("duration", "2000");
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before);
     // Release restarts them: the old loops are cancelled first, then
     // every tile re-loops at the shown 2000 ms — otherwise the panel
@@ -1222,7 +1177,7 @@ describe("single shared panel (issue #91)", () => {
     expect(
       looping.every((c) => c.anim.calls.includes("cancel")),
     ).toBe(true);
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     expect(
       animateCalls.slice(before).every((c) => c.options.duration === 2000),
@@ -1237,7 +1192,7 @@ describe("single shared panel (issue #91)", () => {
   it("a change mid-run cancels the in-flight run before starting the new one (#100)", () => {
     mountGallery();
     panelPlay().click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     const firstRun = animateCalls.slice();
     expect(firstRun).toHaveLength(GALLERY_RUN_CALLS);
     // A second change while the first run is still in flight: every
@@ -1249,7 +1204,7 @@ describe("single shared panel (issue #91)", () => {
       firstRun.every((c) => c.anim.calls.includes("cancel")),
     ).toBe(true);
     expect(animateCalls.length).toBe(GALLERY_RUN_CALLS + 1);
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(2 * GALLERY_RUN_CALLS);
     expect(
       animateCalls
@@ -1269,7 +1224,7 @@ describe("single shared panel (issue #91)", () => {
     expect(
       pendingRun.every((c) => c.anim.calls.includes("cancel")),
     ).toBe(true);
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + 2 + GALLERY_RUN_CALLS);
     expect(
       animateCalls
@@ -1281,7 +1236,7 @@ describe("single shared panel (issue #91)", () => {
   it("clicking a tile replays just that tile; the code and Copy button do not replay", () => {
     mountGallery();
     const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
+      '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
     const before = animateCalls.length;
     // Clicking the sample replays the tile.
@@ -1299,7 +1254,7 @@ describe("single shared panel (issue #91)", () => {
   it("each tile's Copy button points at its own config, which is the exact shown JSON", () => {
     document.body.innerHTML = renderGallery(PRESETS);
     for (const card of allCards()) {
-      const name = (card as HTMLElement).dataset.preset ?? "";
+      const name = (card as HTMLElement).dataset.card ?? (card as HTMLElement).dataset.preset ?? "";
       const copy = card.querySelector("[data-copy-from]") as HTMLButtonElement;
       expect(copy?.dataset.copyFrom).toBe(`#card-config-${name}`);
       const pre = card.querySelector(".card-config") as HTMLElement;
@@ -1313,7 +1268,7 @@ describe("single shared panel (issue #91)", () => {
   it("every tile renders collapsed on load: one-line preview, hidden <pre>, Show code toggle (#99)", () => {
     document.body.innerHTML = renderGallery(PRESETS);
     for (const card of allCards()) {
-      const name = (card as HTMLElement).dataset.preset ?? "";
+      const name = (card as HTMLElement).dataset.card ?? (card as HTMLElement).dataset.preset ?? "";
       const pre = card.querySelector(".card-config") as HTMLElement;
       const preview = card.querySelector(
         ".card-config-preview",
@@ -1404,16 +1359,16 @@ describe("single shared panel (issue #91)", () => {
     }
   });
 
-  it("Direction in the panel swaps the Fade preset, sets the Wipe edge, and leaves slide-out's Up/Down ignored", () => {
+  it("Direction in the panel sets Directional fade and Wipe direction, leaves page-turn Up/Down ignored", () => {
     mountGallery();
     const fade = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
+      '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
     const wipe = document.querySelector(
-      '.gallery-card[data-preset="wipe-in"]',
+      '.gallery-card[data-preset="wipe"]',
     ) as HTMLElement;
-    const slide = document.querySelector(
-      '.gallery-card[data-preset="slide-out"]',
+    const pageTurn = document.querySelector(
+      '.gallery-card[data-preset="page-turn"]',
     ) as HTMLElement;
     const left = panelButton('[data-panel-direction="left"]');
     const up = panelButton('[data-panel-direction="up"]');
@@ -1421,44 +1376,38 @@ describe("single shared panel (issue #91)", () => {
     const right = panelButton('[data-panel-direction="right"]');
     const before = animateCalls.length;
     left.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
-    expect(cardShownConfig(fade)?.preset).toBe("fade-left");
-    expect(fade.dataset.preset).toBe("fade-left");
-    expect(fade.querySelector(".description")?.textContent).toBe(
-      "Fade in while moving left (enters from the right).",
-    );
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
+    expect(cardShownConfig(fade)?.direction).toBe("left");
+    expect(fade.dataset.preset).toBe("fade");
     expect(fade.querySelector("h3")?.textContent).toBe("Directional fade");
     expect(left.getAttribute("aria-pressed")).toBe("true");
     expect(up.getAttribute("aria-pressed")).toBe("false");
     expect(cardShownConfig(fade)?.distance).toBe(100);
     expect(validate(cardShownConfig(fade)).valid).toBe(true);
     expect(cardShownConfig(wipe)?.direction).toBe("left");
-    // Slide-out's map has no up/down — but Up is still live in the
+    // Page-turn's map has no up/down — but Up is still live in the
     // panel (shared state, never disabled); the tap replays all tiles
-    // and leaves slide-out's config untouched.
-    const slideBefore = slide.querySelector(".card-config")?.textContent;
+    // and leaves page-turn's config untouched.
+    const pageTurnBefore = pageTurn.querySelector(".card-config")?.textContent;
     up.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
-    expect(slide.querySelector(".card-config")?.textContent).toBe(slideBefore);
-    expect(cardShownConfig(slide)?.direction).toBe("left");
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
+    expect(pageTurn.querySelector(".card-config")?.textContent).toBe(pageTurnBefore);
+    expect(cardShownConfig(pageTurn)?.direction).toBe("left");
     expect(animateCalls.length).toBeGreaterThan(before);
     right.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
-    expect(cardShownConfig(slide)?.direction).toBe("right");
-    expect(validate(cardShownConfig(slide)).valid).toBe(true);
-    // Back to Up restores fade-up and its description; Down restores
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
+    expect(cardShownConfig(pageTurn)?.direction).toBe("right");
+    expect(validate(cardShownConfig(pageTurn)).valid).toBe(true);
+    // Back to Up restores direction top; Down restores
     // the Wipe default (a defaults key, never deleted).
     up.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
-    expect(cardShownConfig(fade)?.preset).toBe("fade-up");
-    expect(fade.querySelector(".description")?.textContent).toBe(
-      "Fade in while rising from below.",
-    );
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
+    expect(cardShownConfig(fade)?.direction).toBe("top");
     down.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(cardShownConfig(wipe)?.direction).toBe("bottom");
     expect(cardShownConfig(wipe)).toEqual({
-      preset: "wipe-in",
+      preset: "wipe",
       duration: 4000,
       easing: "smooth",
       direction: "bottom",
@@ -1468,7 +1417,7 @@ describe("single shared panel (issue #91)", () => {
   it("Mode buttons read Enter/Exit but the code still reads mode in/out (#68)", () => {
     mountGallery();
     const fade = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
+      '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
     const enter = panelButton('[data-panel-mode="in"]');
     const exit = panelButton('[data-panel-mode="out"]');
@@ -1489,12 +1438,12 @@ describe("single shared panel (issue #91)", () => {
     setPanelSlider("gap", "400");
     setPanelSlider("delay", "2000");
     panelButton('[data-panel-easing="overshoot"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     panelButton('[data-panel-mode="out"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     for (const dir of ["up", "down", "left", "right"]) {
       panelButton(`[data-panel-direction="${dir}"]`).click();
-      vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+      vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     }
     for (const card of allCards()) {
       const config = cardShownConfig(card);
@@ -1586,7 +1535,7 @@ describe("single shared panel (issue #91)", () => {
     // At narrow width the panel lives in the sheet, so the first
     // [data-panel-play] is the sheet's Play.
     panelPlay().click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(before + GALLERY_RUN_CALLS);
     expect(sheet.hidden).toBe(false);
   });
@@ -1650,7 +1599,7 @@ describe("single shared panel (issue #91)", () => {
     expect(loop.disabled).toBe(false);
     for (const button of plays) expect(button.disabled).toBe(false);
     loop.click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     const loopCalls = animateCalls.length;
     expect(loopCalls).toBe(GALLERY_RUN_CALLS);
     // Toggle on: the loops are cancelled and the controls disable.
@@ -1669,7 +1618,7 @@ describe("single shared panel (issue #91)", () => {
     setPanelSlider("duration", "2000");
     releasePanelSlider("duration");
     panelButton('[data-panel-easing="linear"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(loopCalls);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(2000);
@@ -1679,7 +1628,7 @@ describe("single shared panel (issue #91)", () => {
     toggle.click();
     expect(loop.disabled).toBe(false);
     for (const button of plays) expect(button.disabled).toBe(false);
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(animateCalls.length).toBe(loopCalls + GALLERY_RUN_CALLS);
     expect(
       animateCalls.slice(loopCalls).every((c) => c.options.iterations === Infinity),
@@ -1785,15 +1734,15 @@ describe("gallery copy honesty (issue #119)", () => {
     };
     // Sanity: the derived picture itself (recount after #115/#116/#121).
     expect(derived).toEqual({
-      total: 23,
-      mode: 13,
-      direction: 8,
-      leftRightOnly: 3,
-      distance: 7,
+      total: 18,
+      mode: 8,
+      direction: 7,
+      leftRightOnly: 2,
+      distance: 5,
       gap: 1,
     });
     const claim = html.match(
-      /Duration, Delay, Easing, and Loop apply to all (\d+); Mode \(Enter\/Exit\) to (\d+); Direction to (\d+) \(three of those Left\/Right only\); Distance to (\d+); Stagger gap to (\d+) \(Assemble\)/,
+      /Duration, Delay, Easing, and Loop apply to all (\d+); Mode \(Enter\/Exit\) to (\d+); Direction to (\d+) \(two of those Left\/Right only\); Distance to (\d+); Stagger gap to (\d+) \(Assemble\)/,
     );
     expect(claim).not.toBeNull();
     expect(claim?.slice(1).map(Number)).toEqual([
@@ -1803,16 +1752,16 @@ describe("gallery copy honesty (issue #119)", () => {
       derived.distance,
       derived.gap,
     ]);
-    expect(derived.leftRightOnly).toBe(3);
+    expect(derived.leftRightOnly).toBe(2);
     expect(html).toContain("not every control applies to every tile");
     expect(html).toContain("source of truth");
-    // The all-23 claim is behavioural, not just copy: duration,
+    // The all-18 claim is behavioural, not just copy: duration,
     // delay, and easing land on every tile.
     mountGallery();
     setPanelSlider("duration", "2000");
     setPanelSlider("delay", "500");
     panelButton('[data-panel-easing="linear"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(2000);
       expect(cardShownConfig(card)?.delay).toBe(500);
@@ -1858,7 +1807,7 @@ describe("gallery copy honesty (issue #119)", () => {
     };
     const before = animateCalls.length;
     panelButton('[data-panel-mode="out"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expectMatrix("out");
     // Code == run: the flipped fade actually runs at 4000 ms.
     const fadeRun = animateCalls
@@ -1867,13 +1816,13 @@ describe("gallery copy honesty (issue #119)", () => {
     expect(fadeRun?.options.duration).toBe(4000);
     // Idempotent: Exit again changes nothing.
     panelButton('[data-panel-mode="out"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expectMatrix("out");
     panelButton('[data-panel-mode="in"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expectMatrix("in");
     panelButton('[data-panel-mode="in"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expectMatrix("in");
   });
 
@@ -1881,12 +1830,12 @@ describe("gallery copy honesty (issue #119)", () => {
     mountGallery();
     setPanelSlider("duration", "2000");
     panelButton('[data-panel-mode="out"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(2000);
     }
     panelButton('[data-panel-mode="in"]').click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(2000);
     }
@@ -2103,18 +2052,18 @@ describe("gallery defaults + violet bottom bar (issue #134)", () => {
     const cards = Array.from(
       document.querySelectorAll(".gallery-card"),
     ) as HTMLElement[];
-    expect(cards).toHaveLength(23);
-    // Duration on every tile; distance on exactly the 7 that use it;
+    expect(cards).toHaveLength(18);
+    // Duration on every tile; distance on exactly the 5 that use it;
     // gap only on assemble. Delay/easing/mode stay unset.
     expect(
       cards.filter((c) => cardShownConfig(c)?.duration === 4000),
-    ).toHaveLength(23);
+    ).toHaveLength(18);
     expect(
       cards.filter((c) => cardShownConfig(c)?.distance === 100),
-    ).toHaveLength(7);
+    ).toHaveLength(5);
     expect(
       cards.filter((c) => c.dataset.usesDistance === "true"),
-    ).toHaveLength(7);
+    ).toHaveLength(5);
     for (const card of cards) {
       const config = cardShownConfig(card);
       if (card.dataset.usesDistance !== "true") {
@@ -2154,7 +2103,7 @@ describe("gallery defaults + violet bottom bar (issue #134)", () => {
     (
       document.querySelector("[data-panel-play]") as HTMLButtonElement
     ).click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     const runs = animateCalls.slice(before);
     expect(runs).toHaveLength(GALLERY_RUN_CALLS);
     expect(runs.every((c) => c.options.duration === 4000)).toBe(true);
@@ -2181,7 +2130,7 @@ describe("gallery defaults + violet bottom bar (issue #134)", () => {
     setStop("distance", "100");
     setStop("gap", "320");
     const fadeUp = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
+      '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
     const assemble = document.querySelector(
       '.gallery-card[data-preset="assemble"]',
@@ -2232,7 +2181,7 @@ describe("playground", () => {
     preview: HTMLElement;
   } {
     document.body.innerHTML = `
-      <textarea id="pg-editor">{ "preset": "fade-up", "duration": 600, "distance": 32 }</textarea>
+      <textarea id="pg-editor">{ "preset": "fade", "direction": "top", "duration": 600, "distance": 32 }</textarea>
       <button type="button" id="pg-run">Run</button>
       <button type="button" id="pg-reset">Reset preview</button>
       <button type="button" id="pg-copy-json">Copy JSON</button>
@@ -2257,7 +2206,7 @@ describe("playground", () => {
     expect(animateCalls.at(-1)?.target).toBe(
       document.querySelector("#pg-preview"),
     );
-    expect(editor.value).toContain("fade-up");
+    expect(editor.value).toContain('"fade"');
   });
 
   it("invalid JSON renders an error and the preview does not move", () => {
@@ -2272,7 +2221,7 @@ describe("playground", () => {
 
   it("an invalid config renders the §3.4 error string with field and fix", () => {
     const { editor, error } = mountPlayground();
-    editor.value = '{ "preset": "fade-up", "duration": -5 }';
+    editor.value = '{ "preset": "fade", "direction": "top", "duration": -5 }';
     (document.querySelector("#pg-run") as HTMLButtonElement).click();
     expect(error.hidden).toBe(false);
     expect(error.textContent).toMatch(/AniminError: duration: /);
@@ -2313,25 +2262,25 @@ describe("configToAttributes", () => {
   it("maps a preset config field-for-field", () => {
     expect(
       configToAttributes({
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         duration: 600,
         distance: 32,
       }),
     ).toBe(
-      'data-animin="fade-up" data-animin-duration="600" data-animin-distance="32"',
+      'data-animin="fade" data-animin-duration="600" data-animin-distance="32" data-animin-direction="top"',
     );
   });
 
   it("folds trigger params and maps kebab-case fields", () => {
     expect(
       configToAttributes({
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         trigger: { type: "in-view", threshold: 0.2, once: true },
         reducedMotion: "instant",
         origin: "top left",
       }),
     ).toBe(
-      'data-animin="fade-up" data-animin-reduced-motion="instant" data-animin-origin="top left" ' +
+      'data-animin="fade" data-animin-direction="top" data-animin-reduced-motion="instant" data-animin-origin="top left" ' +
         'data-animin-trigger="in-view" data-animin-threshold="0.2" data-animin-once="true"',
     );
   });
@@ -2348,7 +2297,7 @@ describe("configToAttributes", () => {
 
   it("round-trips through parseAttributes to the same config", () => {
     const config = {
-      preset: "fade-up",
+      preset: "fade", direction: "top",
       duration: 600,
       distance: 32,
       trigger: { type: "in-view", threshold: 0.2, once: true },
@@ -2390,14 +2339,14 @@ describe("scene timelines", () => {
     }
   });
 
-  it("every caption fade-out carries fill: forwards (#61)", () => {
-    // The fill is load-bearing (demo spec §4.3): a fade-out with the
+  it("every caption fade Exit carries fill: forwards (#61)", () => {
+    // The fill is load-bearing (demo spec §4.3): a fade Exit with the
     // default `both` fill applies its from-state (opacity 1)
     // backwards during its delay and wins the composite, so captions
     // yet to fade out read visible before their turn.
     for (const timeline of [CM_TIMELINE, EXPLAINER60_TIMELINE]) {
       const fadeOuts = timeline.steps.filter(
-        (s) => (s.config as AnimationConfig).preset === "fade-out",
+        (s) => (s.config as AnimationConfig).preset === "fade" && (s.config as AnimationConfig).mode === "out",
       );
       expect(fadeOuts.length).toBeGreaterThan(0);
       expect(
@@ -2423,14 +2372,14 @@ describe("scene timelines", () => {
     const cap5Up = EXPLAINER60_TIMELINE.steps.findIndex(
       (s) =>
         s.target === "#e60-cap-5" &&
-        (s.config as AnimationConfig).preset === "fade-up",
+        (s.config as AnimationConfig).preset === "fade",
     );
     const cap5Out = EXPLAINER60_TIMELINE.steps[cap5Up + 1];
     expect(cap5Out.target).toBe("#e60-cap-5");
-    expect((cap5Out.config as AnimationConfig).preset).toBe("fade-out");
+    expect((cap5Out.config as AnimationConfig).mode).toBe("out");
     expect((cap5Out.config as AnimationConfig).fill).toBe("forwards");
     // The badge delay drops 5,900 → 5,500 ms so the total stays
-    // exactly 60,000 ms with the added 400 ms fade-out.
+    // exactly 60,000 ms with the added 400 ms fade Exit.
     const badge = EXPLAINER60_TIMELINE.steps.find(
       (s) => s.target === "#e60-badge",
     );
@@ -2618,7 +2567,7 @@ describe("confusion matrix", () => {
   it("at rest the starting frame is finished: grid + labels + caption 1 (#61)", () => {
     mountCm();
     // The first 12 animations in schedule order (3 grid draw-ins,
-    // 8 label fade-ups, caption 1's fade-up) are finished at build,
+    // 8 label directional fades, caption 1's directional fade) are finished at build,
     // so the stage shows the completed diagram and caption 1 before
     // Play. The 13th (the TP cell pulse) is not.
     expect(animateCalls).toHaveLength(26);
@@ -2673,7 +2622,7 @@ describe("story attribute equivalence", () => {
         <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn"
              data-animin="ken-burns" data-animin-duration="5000" data-animin-scale="1.3"
              data-animin-trigger="in-view" data-animin-once="true">
-        <figcaption data-animin="fade-up" data-animin-trigger="in-view">cap</figcaption>
+        <figcaption data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view">cap</figcaption>
       </figure>`;
     // The ken-burns sits on the <img>, not the <figure> (#73): the
     // chapter card clips the drift, so the caption never scales.
@@ -3111,7 +3060,7 @@ describe("ken-burns demo (issue #73)", () => {
     });
     // No other card is touched by the override; every card carries
     // the applied panel defaults where they apply (#134).
-    const fadeUp = PRESETS.find((p) => p.name === "fade-up");
+    const fadeUp = cardRecords(PRESETS).find((p) => p.cardTitle === "Directional fade");
     expect(cardConfig(fadeUp).duration).toBe(4000);
     expect(cardConfig(fadeUp).distance).toBe(100);
     expect("scale" in (cardConfig(fadeUp) as Record<string, unknown>)).toBe(
@@ -3261,7 +3210,7 @@ describe("easing duration (issue #85)", () => {
     wireToggle();
     mountGallery();
     const card = document.querySelector(
-      '.gallery-card[data-preset="fade-up"]',
+      '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
     const setSlider = (key: string, value: string): void => {
       const slider = document.querySelector(
@@ -3278,7 +3227,7 @@ describe("easing duration (issue #85)", () => {
     expect(cardShownConfig(card)?.delay).toBe(500);
     // Each push-button path replays all tiles with the cascade — fake
     // timers flush it inside the test, so no pending timer can fire
-    // into the next test's animateCalls. Tile 0 (fade-up) is the first
+    // into the next test's animateCalls. Tile 0 (fade) is the first
     // run of each flush: its delay is exactly the shared delay, and
     // every call in the flush carries the shared duration. (The LAST
     // call is assemble's third child — the stagger adds 160 ms to its
@@ -3291,7 +3240,7 @@ describe("easing duration (issue #85)", () => {
         (
           document.querySelector(selector) as HTMLButtonElement
         ).click();
-        vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+        vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
         const flush = animateCalls.slice(before);
         expect(flush).toHaveLength(GALLERY_RUN_CALLS);
         expect(flush[0]?.options.duration).toBe(2000);
@@ -3389,7 +3338,7 @@ describe("easing duration (issue #85)", () => {
 // --- Panel options (issue #94) -------------------------------------------
 //
 // Samir's report: the animations and the code snippets did not follow
-// the panel options — duration 8000 ms ran at 2000 ms, and zoom-in
+// the panel options — duration 8000 ms ran at 2000 ms, and zoom
 // read as a plain fade. The audit found two real defects: the per-tile
 // duration clamp (the panel promised 8000, the tiles ran their own
 // max) and the animation-level easing warping the offset-defined beats
@@ -3437,7 +3386,7 @@ describe("panel options (issue #94)", () => {
   function clickFlush(selector: string) {
     const before = animateCalls.length;
     panelButton(selector).click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     const flush = animateCalls.slice(before);
     expect(flush).toHaveLength(GALLERY_RUN_CALLS);
     return flush;
@@ -3447,7 +3396,7 @@ describe("panel options (issue #94)", () => {
   function playFlush() {
     const before = animateCalls.length;
     panelButton("[data-panel-play]").click();
-    vi.advanceTimersByTime(22 * PLAY_CASCADE_MS);
+    vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     const flush = animateCalls.slice(before);
     expect(flush).toHaveLength(GALLERY_RUN_CALLS);
     return flush;
@@ -3456,7 +3405,9 @@ describe("panel options (issue #94)", () => {
   /** The run of one card, found by its sample element — tile order. */
   function runOf(flush: typeof animateCalls, preset: string) {
     const card = document.querySelector(
-      `.gallery-card[data-preset="${preset}"]`,
+      preset === "directional-fade"
+        ? '.gallery-card[data-card="directional-fade"]'
+        : `.gallery-card[data-preset="${preset}"]`,
     ) as HTMLElement;
     const target = sampleElement(card);
     const call = flush.find((c) => c.target === target);
@@ -3490,28 +3441,28 @@ describe("panel options (issue #94)", () => {
     expect(linear.every((c) => c.options.easing === "linear")).toBe(true);
   });
 
-  it("Mode Exit: the fade-up run inverts — opacity 1 to 0", () => {
+  it("Mode Exit: the directional fade run leaves upward — opacity 1 to 0", () => {
     mountGallery();
     const flush = clickFlush('[data-panel-mode="out"]');
-    const fadeUp = runOf(flush, "fade-up");
+    const fadeUp = runOf(flush, "directional-fade");
     expect(fadeUp.keyframes[0]).toMatchObject({
       opacity: 1,
       transform: "translate(0px, 0px)",
     });
     expect(fadeUp.keyframes.at(-1)).toMatchObject({
       opacity: 0,
-      transform: "translate(0px, 100px)",
+      transform: "translate(0px, -100px)",
     });
   });
 
   it("Direction Left: the Directional fade run travels left", () => {
     mountGallery();
     const flush = clickFlush('[data-panel-direction="left"]');
-    const fade = runOf(flush, "fade-left");
+    const fade = runOf(flush, "directional-fade");
     expect(fade.keyframes[0]).toMatchObject({
       opacity: 0,
-      // fade-left enters from the right, moving left — the direction
-      // names the motion, not the origin (src/presets/fade-left.ts).
+      // Direction left enters from the right, moving left — direction
+      // names travel, not origin (#150).
       transform: "translate(100px, 0px)",
     });
     expect(fade.keyframes.at(-1)).toMatchObject({
@@ -3533,11 +3484,11 @@ describe("panel options (issue #94)", () => {
     ]);
   });
 
-  it("distance 50: the fade-up run travels 50 px", () => {
+  it("distance 50: the directional fade run travels 50 px", () => {
     mountGallery();
     setPanelSlider("distance", "50");
     const flush = playFlush();
-    const fadeUp = runOf(flush, "fade-up");
+    const fadeUp = runOf(flush, "directional-fade");
     expect(fadeUp.keyframes[0]).toMatchObject({
       transform: "translate(0px, 50px)",
     });
@@ -3550,11 +3501,11 @@ describe("panel options (issue #94)", () => {
     expect(flush.slice(-3).map((c) => c.options.delay)).toEqual([0, 160, 320]);
   });
 
-  it("zoom-in follows its type at the panel duration: two beats, 8000 ms", () => {
+  it("zoom follows its type at the panel duration: two beats, 8000 ms", () => {
     mountGallery();
     setPanelSlider("duration", "8000");
     const flush = playFlush();
-    const zoom = runOf(flush, "zoom-in");
+    const zoom = runOf(flush, "zoom");
     expect(zoom.options.duration).toBe(8000);
     expect(zoom.keyframes.map((k) => k.offset)).toEqual([0, 0.5, 1]);
     expect(zoom.keyframes[0]).toMatchObject({

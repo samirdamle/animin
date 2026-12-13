@@ -2,9 +2,9 @@
 //
 // Pure renderer: `renderGallery(presets)` turns the presets.json records
 // into the gallery markup the build script injects at {{GALLERY}}.
-// 23 cards for 27 records (#68, #110, #146): the four fade directions share one
-// Directional fade card and wipe-in/out share one Wipe card, so the rendered card
-// count is the grouped count (`cardRecords(presets).length`), asserted
+// 18 cards for 17 records (#150): plain Fade and Directional fade are
+// separate tiles over the one `fade` preset, so the rendered card
+// count is `cardRecords(presets).length`, asserted
 // by the build script and by test/demo.test.ts.
 //
 // Fail-loud (§7.2): a missing or empty presets list throws instead of
@@ -32,7 +32,7 @@
 // per card only as DATA (`data-direction-kind` + `data-direction-map`):
 // the panel's Direction buttons read the map to decide what a tap
 // does to that card — swap the preset on the Fade card, set the
-// `direction` key on Wipe, slide-out, page-turn, and shake (#115),
+// `direction` key on Directional fade, Wipe, page-turn, and shake (#115),
 // nothing elsewhere. Tiles also
 // carry `data-uses-distance` and `data-has-gap` so the runtime can
 // apply the shared state without a copy of the records. Duration has
@@ -53,7 +53,7 @@ export function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-/** "fade-up" -> "Fade up". */
+/** "gradient-fade" -> "Gradient fade". */
 export function titleCase(name) {
   const words = String(name).split("-");
   return words
@@ -125,6 +125,7 @@ export function cardConfig(record) {
   // Panel defaults are applied on load (#134), not merely resting
   // slider positions: the shown config carries them wherever the
   // control applies, exactly as a slider move would write them.
+  Object.assign(shown, record.configExtra ?? {});
   shown.duration = PANEL_DEFAULTS.duration;
   if (usesDistance(record)) shown.distance = PANEL_DEFAULTS.distance;
   if (record.defaults.gap !== undefined) shown.gap = PANEL_DEFAULTS.gap;
@@ -186,40 +187,30 @@ export function directionLabel(dir) {
  * name or edge (`null` = that button is disabled); `initial` is the
  * direction pressed at rest (the card's at-rest config).
  */
-export const DIRECTION_GROUPS = [
-  {
-    card: "fade",
-    // "Directional fade", not "Fade": the plain `fade` preset (opacity
-    // only) is its own card titled "Fade", so two cards titled "Fade"
-    // would be indistinguishable in the grid.
-    title: "Directional fade",
-    base: "fade-up",
-    members: ["fade-up", "fade-down", "fade-left", "fade-right"],
-    kind: "preset",
-    map: { up: "fade-up", down: "fade-down", left: "fade-left", right: "fade-right" },
-    initial: "up",
-  },
-  {
-    card: "wipe",
-    title: "Wipe",
-    base: "wipe-in",
-    members: ["wipe-in", "wipe-out"],
+export const DIRECTION_GROUPS = [];
+
+/** Directional fade tile (#150): a second card over `fade` with a
+ *  travel direction; plain Fade stays its own tile. */
+export const DIRECTIONAL_FADE = {
+  cardTitle: "Directional fade",
+  cardId: "directional-fade",
+  configExtra: { direction: "top" },
+  defaults: { duration: 600, easing: "smooth", direction: "top", distance: 24 },
+  direction: {
     kind: "key",
     map: { up: "top", down: "bottom", left: "left", right: "right" },
-    initial: "down",
+    initial: "up",
   },
-];
+};
 
 /**
  * Single presets with a live Direction group but no grouping (#68):
- * slide-out's registry edge map is left/right only (library §8.2,
- * `EDGES2` — there is no up/down travel), so Up/Down render disabled.
- * Page-turn (#110) is the same shape: left/right hinge only.
+ * Page-turn (#110) is left/right hinge only, so Up/Down are ignored.
  * Shake (#115) takes all four: Up/Down shake vertically
  * (`top` / `bottom`), Left/Right horizontally. Bounce (#116)
  * takes all four (bounce toward the edge). Spin (#116) is
  * Left/Right only: Right is clockwise, Left anticlockwise;
- * Up/Down are ignored (slide-out precedent).
+ * Up/Down are ignored.
  */
 export const DIRECTION_KEYS = {
   // Gradient-fade (#146): Direction names travel; panel Down is
@@ -229,10 +220,10 @@ export const DIRECTION_KEYS = {
     map: { up: "top", down: "bottom", left: "left", right: "right" },
     initial: "down",
   },
-  "slide-out": {
+  wipe: {
     kind: "key",
-    map: { up: null, down: null, left: "left", right: "right" },
-    initial: "left",
+    map: { up: "top", down: "bottom", left: "left", right: "right" },
+    initial: "down",
   },
   "page-turn": {
     kind: "key",
@@ -315,18 +306,17 @@ export function cardRecords(presets) {
       cardTitle: group?.title ?? titleCase(record.name),
       ...(direction ? { direction } : {}),
     });
+    if (record.name === "fade") {
+      cards.push({ ...record, ...DIRECTIONAL_FADE });
+    }
   }
   return cards;
 }
 
 /**
- * Where a preset is shown in the gallery, for the docs generator
- * (`scripts/presets.mjs`) and tests: `{ card, via }` when the preset
- * is folded into a group card — `card` is the card's `data-preset`,
- * `via` names the control that selects it — or `null` when the preset
- * is its own card. wipe-out is reached by Mode, not Direction: the
- * Wipe card's base is wipe-in at the default (bottom) edge, so Mode
- * Exit on it is wipe-out at its defaults.
+ * Where a preset is shown in the gallery: every preset is its own
+ * card since #150 (Directional fade is an extra tile over `fade`),
+ * so this always returns null; kept for the docs generator.
  */
 export function groupCardFor(name) {
   for (const group of DIRECTION_GROUPS) {
@@ -439,13 +429,12 @@ export function renderPanel() {
 
 /** One gallery card. `record` is a card record from `cardRecords` —
  *  a presets.json record plus `cardTitle` and, where it applies,
- *  `direction`. Group cards render from their base record: the Fade
- *  card's shown config is fade-up's, the Wipe card's wipe-in's.
+ *  `direction`. The Directional fade card renders from the fade record with a
+ *  direction in its shown config.
  *  `data-direction-kind` tells the runtime how a panel Direction tap
- *  changes the shown config ("preset" = swap the preset name, "key" =
- *  set the `direction` key) and `data-direction-map` carries the
+ *  changes the shown config ("key" = set the `direction` key) and `data-direction-map` carries the
  *  direction → value map as JSON (a direction missing from the map is
- *  ignored for that card — slide-out's map has no up/down).
+ *  ignored for that card — page-turn's map has no up/down).
  *  `data-uses-distance` / `data-has-gap` say whether the shared
  *  distance / gap keys apply to the card. Duration has no per-tile
  *  clamp (#94) — the shared slider range applies to every tile, so
@@ -474,14 +463,14 @@ export function renderCard(record) {
     );
   }
   const config = cardConfig(record);
-  const configId = `card-config-${record.name}`;
+  const configId = `card-config-${record.cardId ?? record.name}`;
   const title = record.cardTitle ?? titleCase(record.name);
   const kind = record.direction?.kind;
   const directionMap = record.direction
     ? ` data-direction-map="${escapeHtml(JSON.stringify(record.direction.map))}"`
     : "";
   return (
-    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}" data-natural="${escapeHtml(record.natural ?? "none")}"${kind ? ` data-direction-kind="${escapeHtml(kind)}"` : ""}${directionMap}${usesDistance(record) ? ` data-uses-distance="true"` : ""}${record.defaults.gap !== undefined ? ` data-has-gap="true"` : ""}>` +
+    `<article class="gallery-card" data-preset="${escapeHtml(record.name)}"${record.cardId ? ` data-card="${escapeHtml(record.cardId)}"` : ""} data-natural="${escapeHtml(record.natural ?? "none")}"${kind ? ` data-direction-kind="${escapeHtml(kind)}"` : ""}${directionMap}${usesDistance(record) ? ` data-uses-distance="true"` : ""}${record.defaults.gap !== undefined ? ` data-has-gap="true"` : ""}>` +
     `<div class="sample">${sampleHtml(record.name)}</div>` +
     `<h3>${escapeHtml(title)}</h3>` +
     `<p class="family">${escapeHtml(titleCase(record.family))}</p>` +
@@ -497,8 +486,8 @@ export function renderCard(record) {
 }
 
 /**
- * Render the whole gallery from the presets.json records — 23 cards
- * for 27 records (#68, #110, #146, see `cardRecords`). Throws on a missing, empty,
+ * Render the whole gallery from the presets.json records — 18 cards
+ * for 17 records (#150, see `cardRecords`). Throws on a missing, empty,
  * or malformed list — never an empty grid. Returns the gallery layout
  * (panel slot + tiles grid) plus the mobile chrome (#91): the bottom
  * sheet (which holds the panel below 1100 px — the runtime moves the

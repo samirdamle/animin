@@ -10,7 +10,7 @@
   the demo's own "How Animin works" explainer.
 
   What it is: SVG diagram builds (draw-in), image treatments
-  (ken-burns), text reveals (fade-up / zoom-in), timed to a voiceover
+  (ken-burns), text reveals (directional fade / zoom), timed to a voiceover
   (timed captions — the v0.1 voiceover form). Total computed duration:
   exactly 60,000 ms (totalDuration(), never declared).
 
@@ -115,30 +115,30 @@
     "mode": "parallel",
     "steps": [
       { "target": "#ph-sun-img", "config": { "preset": "ken-burns", "duration": 8000, "iterations": 1 }, "at": 0 },
-      { "target": "#ph-title", "config": { "preset": "fade-up", "duration": 1000 }, "at": 300 },
-      { "target": "#ph-subtitle", "config": { "preset": "fade-up", "duration": 1000 }, "at": 1500 },
+      { "target": "#ph-title", "config": { "preset": "fade", "direction": "top", "duration": 1000 }, "at": 300 },
+      { "target": "#ph-subtitle", "config": { "preset": "fade", "direction": "top", "duration": 1000 }, "at": 1500 },
       { "target": "#ph-rays", "config": { "preset": "draw-in", "duration": 3000 }, "at": 8000 },
       { "target": "#ph-leaf-outline", "config": { "preset": "draw-in", "duration": 4000 }, "at": 11500 },
-      { "target": "#ph-cap-1", "config": { "preset": "fade-up", "duration": 800 }, "at": 11800 },
+      { "target": "#ph-cap-1", "config": { "preset": "fade", "direction": "top", "duration": 800 }, "at": 11800 },
       { "target": "#ph-veins", "config": { "preset": "draw-in", "duration": 5000 }, "at": 20000 },
       { "config": { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
-        { "target": "#ph-label-1", "config": { "preset": "fade-up", "duration": 700 } },
-        { "target": "#ph-label-2", "config": { "preset": "fade-up", "duration": 700 } },
-        { "target": "#ph-label-3", "config": { "preset": "fade-up", "duration": 700 } }
+        { "target": "#ph-label-1", "config": { "preset": "fade", "direction": "top", "duration": 700 } },
+        { "target": "#ph-label-2", "config": { "preset": "fade", "direction": "top", "duration": 700 } },
+        { "target": "#ph-label-3", "config": { "preset": "fade", "direction": "top", "duration": 700 } }
       ] }, "at": 25000 },
-      { "target": "#ph-cap-2", "config": { "preset": "fade-up", "duration": 800 }, "at": 25200 },
-      { "target": "#ph-chloroplast", "config": { "preset": "zoom-in", "duration": 900 }, "at": 27000 },
+      { "target": "#ph-cap-2", "config": { "preset": "fade", "direction": "top", "duration": 800 }, "at": 25200 },
+      { "target": "#ph-chloroplast", "config": { "preset": "zoom", "duration": 900 }, "at": 27000 },
       { "target": "#ph-leaf-photo", "config": { "preset": "ken-burns", "duration": 14000, "iterations": 1 }, "at": 34000 },
-      { "target": "#ph-formula", "config": { "preset": "fade-up", "duration": 1000 }, "at": 35000 },
-      { "target": "#ph-formula-out", "config": { "preset": "fade-up", "duration": 1000 }, "at": 36500 },
-      { "target": "#ph-cap-3", "config": { "preset": "fade-up", "duration": 800 }, "at": 37000 },
+      { "target": "#ph-formula", "config": { "preset": "fade", "direction": "top", "duration": 1000 }, "at": 35000 },
+      { "target": "#ph-formula-out", "config": { "preset": "fade", "direction": "top", "duration": 1000 }, "at": 36500 },
+      { "target": "#ph-cap-3", "config": { "preset": "fade", "direction": "top", "duration": 800 }, "at": 37000 },
       { "config": { "mode": "parallel", "stagger": { "gap": 80 }, "steps": [
-        { "target": "#ph-take-1", "config": { "preset": "fade-up", "duration": 600 } },
-        { "target": "#ph-take-2", "config": { "preset": "fade-up", "duration": 600 } },
-        { "target": "#ph-take-3", "config": { "preset": "fade-up", "duration": 600 } }
+        { "target": "#ph-take-1", "config": { "preset": "fade", "direction": "top", "duration": 600 } },
+        { "target": "#ph-take-2", "config": { "preset": "fade", "direction": "top", "duration": 600 } },
+        { "target": "#ph-take-3", "config": { "preset": "fade", "direction": "top", "duration": 600 } }
       ] }, "at": 48000 },
-      { "target": "#ph-cap-4", "config": { "preset": "fade-up", "duration": 800 }, "at": 49000 },
-      { "target": "#ph-closing", "config": { "preset": "fade-up", "duration": 1000 }, "at": 50000 },
+      { "target": "#ph-cap-4", "config": { "preset": "fade", "direction": "top", "duration": 800 }, "at": 49000 },
+      { "target": "#ph-closing", "config": { "preset": "fade", "direction": "top", "duration": 1000 }, "at": 50000 },
       { "target": "#ph-badge", "config": { "preset": "pulse", "duration": 500, "iterations": 1, "delay": 8500 }, "at": 51000 }
     ]
   }

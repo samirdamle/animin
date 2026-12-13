@@ -1,6 +1,6 @@
 // Tree-shaking probe (spec §15).
 //
-// CI check: `import { fadeUp } from "@samirdamle/animin/presets"`
+// CI check: `import { fade } from "@samirdamle/animin/presets"`
 // bundled + gzipped must be < core + one preset. The probe bundles a
 // temp entry importing exactly one preset from the built presets entry
 // (dist/presets.js) and asserts three things:
@@ -11,7 +11,7 @@
 //      imported does not resolve — importing one preset must not
 //      register the catalogue.
 //   3. Text: no other preset's name appears in the probe bundle — the
-//      other 24 definitions were dropped, not merely unused.
+//      other 16 definitions were dropped, not merely unused.
 //
 // Run `pnpm build:core` first (the probe reads dist/presets.js and
 // dist/animin.min.js). Fails the PR on any violation.
@@ -47,7 +47,7 @@ mkdirSync(tmp, { recursive: true });
 const entryTs = join(tmp, "probe-entry.ts");
 writeFileSync(
   entryTs,
-  `import { fadeUp, preset } from ${JSON.stringify(PRESETS_BUNDLE)};\nexport { fadeUp, preset };\n`,
+  `import { fade, preset } from ${JSON.stringify(PRESETS_BUNDLE)};\nexport { fade, preset };\n`,
 );
 const probeJs = join(tmp, "probe-bundle.mjs");
 await esbuild.build({
@@ -63,7 +63,7 @@ const probeGz = execFileSync("gzip", ["-9", "-c", probeJs]).length;
 const coreGz = execFileSync("gzip", ["-9", "-c", CORE_BUNDLE]).length;
 const bound = coreGz + ONE_PRESET_ALLOWANCE;
 
-console.log("probe: import { fadeUp, preset } from \"@samirdamle/animin/presets\"");
+console.log("probe: import { fade, preset } from \"@samirdamle/animin/presets\"");
 console.log(`  probe bundle gzipped: ${probeGz} bytes`);
 console.log(`  core gzipped:         ${coreGz} bytes`);
 console.log(`  bound (core + 1 kB):  ${bound} bytes`);
@@ -79,13 +79,13 @@ const bundleText = readFileSync(probeJs, "utf8");
 // PRESET_NAMES (the validator's name table, in core since step 2), so
 // every name legitimately appears. The descriptions are unique prose
 // that exists only inside the definition modules: their absence proves
-// the other 24 definitions were dropped, not merely unused.
+// the other 16 definitions were dropped, not merely unused.
 for (const description of [
   "A slow cinematic zoom and pan.",
   "A seamless horizontal scroll (author duplicates content).",
   "A two-beat scale thump.",
   "Draw an SVG stroke in from its full length.",
-  "Stagger fade-up over a container's children.",
+  "Stagger directional fade over a container's children.",
 ]) {
   if (bundleText.includes(description)) {
     fail(`probe bundle contains "${description}" — the catalogue was not tree-shaken out.`);
@@ -93,13 +93,13 @@ for (const description of [
 }
 
 const probe = await import(pathToFileURL(probeJs).href);
-const def = probe.preset("fade-up");
-if (def?.name !== "fade-up" || def.effects.length !== 2) {
-  fail(`preset("fade-up") did not resolve to the fade-up definition in the probe bundle.`);
+const def = probe.preset("fade");
+if (def?.name !== "fade" || def.effects.length !== 1) {
+  fail(`preset("fade") did not resolve to the fade definition in the probe bundle.`);
 }
 let threw = false;
 try {
-  probe.preset("fade");
+  probe.preset("zoom");
 } catch (error) {
   threw =
     error !== null &&
@@ -108,7 +108,7 @@ try {
     error.code === "ANIMIN_UNKNOWN_PRESET";
 }
 if (!threw) {
-  fail(`preset("fade") resolved in the probe bundle — importing fade-up registered more than itself.`);
+  fail(`preset("zoom") resolved in the probe bundle — importing fade registered more than itself.`);
 }
 
 console.log(

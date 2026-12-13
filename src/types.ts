@@ -20,25 +20,15 @@ export type PrimitiveName =
   | "tilt"
   | "mask";
 
-/** The 27 presets (spec §8). `(string & {})` keeps autocomplete for
+/** The 17 core presets (spec §8, #150). `(string & {})` keeps autocomplete for
  *  the known names while still accepting registered custom names. */
 export type PresetName =
   | "fade"
-  | "fade-up"
-  | "fade-down"
-  | "fade-left"
-  | "fade-right"
-  | "zoom-in"
-  | "blur-in"
-  | "wipe-in"
+  | "zoom"
+  | "blur"
+  | "wipe"
   | "gradient-fade"
   | "page-turn"
-  | "fade-out"
-  | "rise-out"
-  | "slide-out"
-  | "zoom-out"
-  | "blur-out"
-  | "wipe-out"
   | "pulse"
   | "shake"
   | "bounce"
@@ -162,7 +152,9 @@ export interface AnimationConfig {
    *  fill-box default (§11) or the HTML browser default. */
   origin?: string;
   iterations?: number | "infinite";
-  direction?: "normal" | "reverse" | "alternate" | "alternate-reverse";
+  direction?:
+    | "normal" | "reverse" | "alternate" | "alternate-reverse"
+    | "top" | "bottom" | "left" | "right";
   fill?: "none" | "forwards" | "backwards" | "both";
   trigger?: TriggerConfig;
   /** Rule M: inverts the preset/effects at compile time (spec §3.1);
@@ -173,7 +165,7 @@ export interface AnimationConfig {
   target?: string | string[];
   /**
    * Preset parameters (spec §3.1 Rule E): plain fields on the same object,
-   * e.g. `distance` for `fade-up`. Only the current preset's named
+   * e.g. `distance` for directional `fade`. Only the current preset's named
    * parameters are allowed — anything else fails validation.
    */
   [param: string]: unknown;

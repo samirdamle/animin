@@ -470,7 +470,7 @@ describe("WAAPI / CSS cross-path equivalence (#118, #143)", () => {
     expect(styleOf(js).getPropertyValue("transform-box")).toBe("fill-box");
     expect(styleOf(js).getPropertyValue("transform-origin")).toBe("center");
     const attr = html(
-      `<svg><path data-animin="zoom-in" d="M0 0h10v10H0z"/></svg>`,
+      `<svg><path data-animin="zoom" d="M0 0h10v10H0z"/></svg>`,
     ).firstElementChild!;
     scan();
     expect(styleOf(attr).getPropertyValue("transform-box")).toBe("fill-box");
@@ -482,7 +482,7 @@ describe("WAAPI / CSS cross-path equivalence (#118, #143)", () => {
     animin(js, { ...scaleCfg, origin: "left top" });
     expect(styleOf(js).getPropertyValue("transform-origin")).toBe("left top");
     const attr = html(
-      `<div data-animin="zoom-in" data-animin-origin="left top"></div>`,
+      `<div data-animin="zoom" data-animin-origin="left top"></div>`,
     );
     scan();
     expect(styleOf(attr).getPropertyValue("transform-origin")).toBe(

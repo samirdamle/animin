@@ -3,11 +3,11 @@
 //
 // Pins: every §8.1–§8.5 preset resolves through the registry with the
 // spec's effects and defaults; mode inversion (Rule M) for the whole
-// catalogue; direction presets (wipe/slide-out); the "-param"
+// catalogue; direction presets (wipe/directional fade Exit); the "-param"
 // negation the reversed fade presets need; preset timing defaults
 // (loop/emphasis iterations and direction); the registry contract
 // (register/lookup/duplicates/unknown names); assemble expanding
-// through the registry's fade-up; and presets.json generated from the
+// through the registry's directional fade; and presets.json generated from the
 // same data (one generates the other — the file must match the
 // definitions, not merely exist).
 import { readFileSync } from "node:fs";
@@ -37,8 +37,8 @@ const presetsJson = JSON.parse(
 );
 
 const FAMILIES = {
-  enter: ["fade", "fade-up", "fade-down", "fade-left", "fade-right", "zoom-in", "blur-in", "wipe-in", "gradient-fade", "page-turn"],
-  exit: ["fade-out", "rise-out", "slide-out", "zoom-out", "blur-out", "wipe-out"],
+  enter: ["fade", "zoom", "blur", "wipe", "gradient-fade", "page-turn"],
+  exit: [],
   emphasis: ["pulse", "shake", "bounce", "wiggle", "heartbeat"],
   loop: ["float", "spin", "marquee", "ken-burns"],
   svg: ["draw-in", "assemble"],
@@ -62,7 +62,7 @@ beforeEach(() => {
 });
 
 describe("catalogue completeness (§8)", () => {
-  it("has exactly the 27 §8 presets, in §8 order", () => {
+  it("has exactly the 17 §8 presets, in §8 order", () => {
     expect(PRESETS.map((p) => p.name)).toEqual([
       ...FAMILIES.enter,
       ...FAMILIES.exit,
@@ -160,30 +160,30 @@ describe("mode inversion (Rule M) — the whole catalogue", () => {
     }
   });
 
-  it("fade-up reversed moves down while fading; rise-out moves up — both exist", () => {
-    const reversed = compile({ preset: "fade-up", mode: "out" }, resolvePreset);
+  it("directional fade Exit travels toward its direction (#150)", () => {
+    const reversed = compile({ preset: "fade", direction: "top", mode: "out" }, resolvePreset);
     expect(reversed.keyframes[1]).toMatchObject({
-      transform: "translate(0px, 24px)",
+      transform: "translate(0px, -24px)",
       opacity: 0,
     });
-    const rise = compile({ preset: "rise-out" }, resolvePreset);
+    const rise = compile({ preset: "fade", mode: "out", direction: "top" }, resolvePreset);
     expect(rise.keyframes[1]).toMatchObject({
       transform: "translate(0px, -24px)",
       opacity: 0,
     });
   });
 
-  it("zoom-in with scale 1.15 starts big and settles; zoom-out grows as it leaves", () => {
-    const bigIn = compile({ preset: "zoom-in", scale: 1.15 }, resolvePreset);
+  it("zoom with scale 1.15 starts big and settles; zoom Exit grows as it leaves", () => {
+    const bigIn = compile({ preset: "zoom", scale: 1.15 }, resolvePreset);
     expect(bigIn.keyframes[0]).toMatchObject({ transform: "scale(1.15)" });
-    const bigOut = compile({ preset: "zoom-out", scale: 1.15 }, resolvePreset);
+    const bigOut = compile({ preset: "zoom", mode: "out", scale: 1.15 }, resolvePreset);
     expect(bigOut.keyframes[1]).toMatchObject({ transform: "scale(1.15)" });
   });
 });
 
 describe("zoom/blur readability (#69) — two beats, size/blur change while fully visible", () => {
-  it("zoom-in fades in the first half at the endpoint, then grows in the second half", () => {
-    const c = compile({ preset: "zoom-in" }, resolvePreset);
+  it("zoom fades in the first half at the endpoint, then grows in the second half", () => {
+    const c = compile({ preset: "zoom" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -202,8 +202,8 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
     expect(c.variables["--an-scale"]).toBe("0.8");
   });
 
-  it("zoom-out shrinks in the first half while visible, then fades in the second half", () => {
-    const c = compile({ preset: "zoom-out" }, resolvePreset);
+  it("zoom Exit shrinks in the first half while visible, then fades in the second half", () => {
+    const c = compile({ preset: "zoom", mode: "out" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -221,18 +221,18 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
     ]);
   });
 
-  it("zoom-out is exactly zoom-in with mode out (Rule M mirrors the offsets)", () => {
+  it("zoom Exit is exactly zoom with mode out (Rule M mirrors the offsets)", () => {
     const inverted = compile(
-      { preset: "zoom-in", mode: "out" },
+      { preset: "zoom", mode: "out" },
       resolvePreset,
     );
-    const out = compile({ preset: "zoom-out" }, resolvePreset);
+    const out = compile({ preset: "zoom", mode: "out" }, resolvePreset);
     expect(inverted.keyframes).toEqual(out.keyframes);
     expect(inverted.timing.duration).toBe(400);
   });
 
-  it("blur-in fades in the first half at full blur, then sharpens in the second half", () => {
-    const c = compile({ preset: "blur-in" }, resolvePreset);
+  it("blur fades in the first half at full blur, then sharpens in the second half", () => {
+    const c = compile({ preset: "blur" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -251,8 +251,8 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
     expect(c.variables["--an-blur"]).toBe("8px");
   });
 
-  it("blur-out blurs in the first half while visible, then fades in the second half", () => {
-    const c = compile({ preset: "blur-out" }, resolvePreset);
+  it("blur Exit blurs in the first half while visible, then fades in the second half", () => {
+    const c = compile({ preset: "blur", mode: "out" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -270,25 +270,25 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
     ]);
   });
 
-  it("blur-out is exactly blur-in with mode out (Rule M mirrors the offsets)", () => {
+  it("blur Exit is exactly blur with mode out (Rule M mirrors the offsets)", () => {
     const inverted = compile(
-      { preset: "blur-in", mode: "out" },
+      { preset: "blur", mode: "out" },
       resolvePreset,
     );
-    const out = compile({ preset: "blur-out" }, resolvePreset);
+    const out = compile({ preset: "blur", mode: "out" }, resolvePreset);
     expect(inverted.keyframes).toEqual(out.keyframes);
     expect(inverted.timing.duration).toBe(400);
   });
 
-  it("the scale param still moves the hold stop (zoom-in 1.15 starts big and holds)", () => {
-    const bigIn = compile({ preset: "zoom-in", scale: 1.15 }, resolvePreset);
+  it("the scale param still moves the hold stop (zoom 1.15 starts big and holds)", () => {
+    const bigIn = compile({ preset: "zoom", scale: 1.15 }, resolvePreset);
     expect(bigIn.keyframes[0]).toMatchObject({ transform: "scale(1.15)" });
     expect(bigIn.keyframes[1]).toMatchObject({ transform: "scale(1.15)" });
     expect(bigIn.keyframes[2]).toMatchObject({ transform: "scale(1)" });
   });
 
   it("the blur param still moves the hold stop", () => {
-    const heavy = compile({ preset: "blur-in", blur: 12 }, resolvePreset);
+    const heavy = compile({ preset: "blur", blur: 12 }, resolvePreset);
     expect(heavy.keyframes[0]).toMatchObject({
       filter: "blur(12px) brightness(1)",
     });
@@ -298,52 +298,52 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
   });
 });
 
-describe("direction presets (§8.1 wipe, §8.2 slide-out)", () => {
-  it("wipe-in defaults to bottom and selects each edge", () => {
-    const bottom = compile({ preset: "wipe-in" }, resolvePreset);
+describe("direction presets (§8.1 wipe, §8.2 directional fade Exit)", () => {
+  it("wipe defaults to bottom and selects each edge", () => {
+    const bottom = compile({ preset: "wipe" }, resolvePreset);
     expect(bottom.keyframes[0]).toMatchObject({ clipPath: "inset(0 0 100% 0)" });
     for (const [direction, inset] of [
       ["top", "inset(100% 0 0 0)"],
       ["left", "inset(0 100% 0 0)"],
       ["right", "inset(0 0 0 100%)"],
     ] as const) {
-      const c = compile({ preset: "wipe-in", direction }, resolvePreset);
+      const c = compile({ preset: "wipe", direction }, resolvePreset);
       expect(c.keyframes[0]).toMatchObject({ clipPath: inset });
       expect(c.keyframes[1]).toMatchObject({ clipPath: "inset(0)" });
     }
   });
 
-  it("wipe-out hides toward the selected edge", () => {
-    const bottom = compile({ preset: "wipe-out" }, resolvePreset);
+  it("wipe Exit hides toward the selected edge", () => {
+    const bottom = compile({ preset: "wipe", mode: "out" }, resolvePreset);
     expect(bottom.keyframes[1]).toMatchObject({ clipPath: "inset(0 0 100% 0)" });
-    const top = compile({ preset: "wipe-out", direction: "top" }, resolvePreset);
+    const top = compile({ preset: "wipe", mode: "out", direction: "top" }, resolvePreset);
     expect(top.keyframes[1]).toMatchObject({ clipPath: "inset(100% 0 0 0)" });
   });
 
-  it("slide-out defaults left (-64px) and goes right on direction right", () => {
-    const left = compile({ preset: "slide-out" }, resolvePreset);
+  it("directional fade Exit defaults left (-64px) and goes right on direction right", () => {
+    const left = compile({ preset: "fade", mode: "out", direction: "left", distance: 64 }, resolvePreset);
     expect(left.keyframes[1]).toMatchObject({
       transform: "translate(-64px, 0px)",
     });
-    const right = compile({ preset: "slide-out", direction: "right" }, resolvePreset);
+    const right = compile({ preset: "fade", mode: "out", direction: "right", distance: 64 }, resolvePreset);
     expect(right.keyframes[1]).toMatchObject({
       transform: "translate(64px, 0px)",
     });
   });
 
-  it("wipe-in + mode out is exactly wipe-out, for every edge (#68)", () => {
-    // The demo's Wipe card is wipe-in with Mode Exit — it must play
-    // wipe-out's motion, not an approximation of it. Rule M inverts
+  it("wipe + mode out is exactly wipe Exit, for every edge (#68)", () => {
+    // The demo's Wipe card is wipe with Mode Exit — it must play
+    // wipe Exit's motion, not an approximation of it. Rule M inverts
     // the clip-path (hidden ↔ revealed) and the duration default
     // follows the effective mode (in 600 ms / out 400 ms), so both
     // sides compile to the same keyframes and the same timing.
     for (const direction of ["top", "bottom", "left", "right"] as const) {
       const inverted = compile(
-        { preset: "wipe-in", mode: "out", direction },
+        { preset: "wipe", mode: "out", direction },
         resolvePreset,
       );
       const direct = compile(
-        { preset: "wipe-out", direction },
+        { preset: "wipe", mode: "out", direction },
         resolvePreset,
       );
       expect(inverted.keyframes).toEqual(direct.keyframes);
@@ -352,35 +352,35 @@ describe("direction presets (§8.1 wipe, §8.2 slide-out)", () => {
   });
 
   it("a timing direction on a direction preset is timing, not the edge", () => {
-    const c = compile({ preset: "slide-out", direction: "alternate" }, resolvePreset);
+    const c = compile({ preset: "wipe", direction: "alternate" }, resolvePreset);
     expect(c.timing.direction).toBe("alternate");
-    // The slide still goes left — the default edge — not "alternate".
-    expect(c.keyframes[1]).toMatchObject({
-      transform: "translate(-64px, 0px)",
+    // The wipe still uses the default bottom edge — not "alternate".
+    expect(c.keyframes[0]).toMatchObject({
+      clipPath: "inset(0 0 100% 0)",
     });
   });
 });
 
 describe("negated params (\"-distance\")", () => {
-  it("fade-down starts above, fade-right starts left, rise-out ends above", () => {
-    expect(compile({ preset: "fade-down" }, resolvePreset).keyframes[0]).toMatchObject({
+  it("fade direction bottom starts above, fade direction right starts left, fade Exit direction top ends above", () => {
+    expect(compile({ preset: "fade", direction: "bottom" }, resolvePreset).keyframes[0]).toMatchObject({
       transform: "translate(0px, -24px)",
     });
-    expect(compile({ preset: "fade-right" }, resolvePreset).keyframes[0]).toMatchObject({
+    expect(compile({ preset: "fade", direction: "right" }, resolvePreset).keyframes[0]).toMatchObject({
       transform: "translate(-24px, 0px)",
     });
-    expect(compile({ preset: "rise-out" }, resolvePreset).keyframes[1]).toMatchObject({
+    expect(compile({ preset: "fade", mode: "out", direction: "top" }, resolvePreset).keyframes[1]).toMatchObject({
       transform: "translate(0px, -24px)",
     });
   });
 
   it("a distance override negates with the override", () => {
-    const c = compile({ preset: "fade-down", distance: 32 }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "bottom", distance: 32 }, resolvePreset);
     expect(c.keyframes[0]).toMatchObject({ transform: "translate(0px, -32px)" });
   });
 
   it("a length-string distance negates as calc()", () => {
-    const c = compile({ preset: "fade-down", distance: "2em" }, resolvePreset);
+    const c = compile({ preset: "fade", direction: "bottom", distance: "2em" }, resolvePreset);
     expect(c.keyframes[0]).toMatchObject({
       transform: "translate(0px, calc(-1 * 2em))",
     });
@@ -471,10 +471,10 @@ describe("preset timing defaults (§8.3–§8.5)", () => {
   });
 
   it("blur params substitute on both sides", () => {
-    expect(compile({ preset: "blur-in", blur: 16 }, resolvePreset).keyframes[0]).toMatchObject({
+    expect(compile({ preset: "blur", blur: 16 }, resolvePreset).keyframes[0]).toMatchObject({
       filter: "blur(16px) brightness(1)",
     });
-    expect(compile({ preset: "blur-out", blur: 4 }, resolvePreset).keyframes[1]).toMatchObject({
+    expect(compile({ preset: "blur", mode: "out", blur: 4 }, resolvePreset).keyframes[1]).toMatchObject({
       filter: "blur(4px) brightness(1)",
     });
   });
@@ -505,7 +505,7 @@ describe("registry contract (§9.3)", () => {
   });
 
   it("registerPreset throws on a duplicate name and on a bad name", () => {
-    expect(() => registerPreset("fade-up", preset("fade-up"))).toThrowError(
+    expect(() => registerPreset("fade", preset("fade"))).toThrowError(
       /already taken/,
     );
     expect(() =>
@@ -520,13 +520,13 @@ describe("registry contract (§9.3)", () => {
   it("preset() throws ANIMIN_UNKNOWN_PRESET with the closest match", () => {
     let error: unknown;
     try {
-      preset("fade-upp");
+      preset("fadee");
     } catch (e) {
       error = e;
     }
     expect(error).toBeInstanceOf(AniminError);
     expect((error as AniminError).code).toBe("ANIMIN_UNKNOWN_PRESET");
-    expect((error as AniminError).fix).toContain("fade-up");
+    expect((error as AniminError).fix).toContain('"fade"');
   });
 
   it("resolvePreset returns undefined for unknown names (the compiler throws)", () => {
@@ -555,13 +555,13 @@ describe("registry contract (§9.3)", () => {
 });
 
 describe("assemble through the registry (§8.5)", () => {
-  it("expands to the registry's fade-up over the children", () => {
+  it("expands to directional fade over the children", () => {
     const wrap = document.createElement("div");
     wrap.innerHTML = "<span>one</span><span>two</span>";
     document.body.append(wrap);
     animin(wrap, { preset: "assemble" });
     expect(animateCalls).toHaveLength(2);
-    const fadeUp = compile({ preset: "fade-up" }, resolvePreset);
+    const fadeUp = compile({ preset: "fade", direction: "top" }, resolvePreset);
     for (const call of animateCalls) {
       expect(call.keyframes).toEqual(fadeUp.keyframes);
       expect(call.options.duration).toBe(600);
@@ -573,7 +573,7 @@ describe("assemble through the registry (§8.5)", () => {
 describe("presets.json (§8.6, §14.2)", () => {
   it("is generated from the same data — it matches the definitions exactly", () => {
     expect(presetsJson.version).toBe(pkg.version);
-    expect(presetsJson.presets).toHaveLength(27);
+    expect(presetsJson.presets).toHaveLength(17);
     expect(presetsJson.presets.map((p: { name: string }) => p.name)).toEqual(
       PRESETS.map((p) => p.name),
     );
@@ -594,10 +594,9 @@ describe("presets.json (§8.6, §14.2)", () => {
     const byName = new Map(
       presetsJson.presets.map((p: { name: string }) => [p.name, p]),
     );
-    expect(byName.get("fade-up").defaults).toEqual({
+    expect(byName.get("fade").defaults).toEqual({
       duration: 600,
       easing: "smooth",
-      distance: 24,
     });
     expect(byName.get("assemble").defaults).toEqual({
       duration: 600,
@@ -606,6 +605,6 @@ describe("presets.json (§8.6, §14.2)", () => {
       distance: 24,
     });
     expect(byName.get("assemble").effects).toEqual([]);
-    expect(byName.get("wipe-in").defaults.direction).toBe("bottom");
+    expect(byName.get("wipe").defaults.direction).toBe("bottom");
   });
 });

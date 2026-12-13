@@ -134,7 +134,7 @@ function equiv(attrs: string, js: AnimationConfig): void {
 describe("parseAttributes — the §10.2 mapping", () => {
   it("parses the §10.2 example one-to-one", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="in-view" ` +
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view" ` +
         `data-animin-duration="600" data-animin-delay="100" ` +
         `data-animin-easing="smooth" data-animin-distance="32" ` +
         `data-animin-stagger="80" data-animin-once="true"></div>`,
@@ -142,7 +142,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
     const parsed = parseAttributes(el);
     expect(parsed.errors).toEqual([]);
     expect(parsed.config).toEqual({
-      preset: "fade-up",
+      preset: "fade", direction: "top",
       trigger: { type: "in-view", once: true },
       duration: 600,
       delay: 100,
@@ -154,7 +154,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
 
   it("maps kebab-case suffixes to camelCase fields", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="in-view" ` +
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view" ` +
         `data-animin-root-margin="10px" data-animin-threshold="0.5" ` +
         `data-animin-reduced-motion="instant" ` +
         `data-animin-origin="50% 100%" data-animin-mode="out" ` +
@@ -163,7 +163,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
     const parsed = parseAttributes(el);
     expect(parsed.errors).toEqual([]);
     expect(parsed.config).toEqual({
-      preset: "fade-up",
+      preset: "fade", direction: "top",
       trigger: { type: "in-view", rootMargin: "10px", threshold: 0.5 },
       reducedMotion: "instant",
       origin: "50% 100%",
@@ -215,7 +215,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
 
   it("reports an unknown attribute as a validation error (Rule D)", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-durration="600"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-durration="600"></div>`,
     );
     const parsed = parseAttributes(el);
     expect(parsed.errors.length).toBeGreaterThan(0);
@@ -223,7 +223,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
   });
 
   it("reports trigger params without a trigger (load takes none)", () => {
-    const el = html(`<div data-animin="fade-up" data-animin-once="true"></div>`);
+    const el = html(`<div data-animin="fade" data-animin-direction="top" data-animin-once="true"></div>`);
     const parsed = parseAttributes(el);
     expect(parsed.errors.length).toBeGreaterThan(0);
   });
@@ -237,7 +237,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
 
   it("folds the event trigger's name into the trigger object", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="event" data-animin-name="go"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="event" data-animin-name="go"></div>`,
     );
     const parsed = parseAttributes(el);
     expect(parsed.errors).toEqual([]);
@@ -246,15 +246,15 @@ describe("parseAttributes — the §10.2 mapping", () => {
 });
 
 describe("equivalence — attribute set ≡ JS config (§10.2)", () => {
-  it("fade-up with defaults", () => {
-    equiv(`data-animin="fade-up"`, { preset: "fade-up" });
+  it("directional fade with defaults", () => {
+    equiv(`data-animin="fade" data-animin-direction="top"`, { preset: "fade", direction: "top" });
   });
 
-  it("fade-up with timing and distance overrides", () => {
+  it("directional fade with timing and distance overrides", () => {
     equiv(
-      `data-animin="fade-up" data-animin-duration="800" data-animin-delay="100" data-animin-easing="ease-out" data-animin-distance="32"`,
+      `data-animin="fade" data-animin-direction="top" data-animin-duration="800" data-animin-delay="100" data-animin-easing="ease-out" data-animin-distance="32"`,
       {
-        preset: "fade-up",
+        preset: "fade", direction: "top",
         duration: 800,
         delay: 100,
         easing: "ease-out",
@@ -263,9 +263,9 @@ describe("equivalence — attribute set ≡ JS config (§10.2)", () => {
     );
   });
 
-  it("zoom-in inverted by mode: out (Rule M)", () => {
-    equiv(`data-animin="zoom-in" data-animin-mode="out"`, {
-      preset: "zoom-in",
+  it("zoom inverted by mode: out (Rule M)", () => {
+    equiv(`data-animin="zoom" data-animin-mode="out"`, {
+      preset: "zoom",
       mode: "out",
     });
   });
@@ -278,15 +278,15 @@ describe("equivalence — attribute set ≡ JS config (§10.2)", () => {
   });
 
   it("explicit origin (Rule N)", () => {
-    equiv(`data-animin="fade-up" data-animin-origin="50% 100%"`, {
-      preset: "fade-up",
+    equiv(`data-animin="fade" data-animin-direction="top" data-animin-origin="50% 100%"`, {
+      preset: "fade", direction: "top",
       origin: "50% 100%",
     });
   });
 
-  it("wipe-in with an edge direction", () => {
-    equiv(`data-animin="wipe-in" data-animin-direction="left"`, {
-      preset: "wipe-in",
+  it("wipe with an edge direction", () => {
+    equiv(`data-animin="wipe" data-animin-direction="left"`, {
+      preset: "wipe",
       direction: "left",
     });
   });
@@ -294,9 +294,9 @@ describe("equivalence — attribute set ≡ JS config (§10.2)", () => {
 
 describe("scan() — the CSS path", () => {
   it("wires a load element: class, keyframes, variables, wired mark", () => {
-    const el = html(`<div data-animin="fade-up"></div>`);
+    const el = html(`<div data-animin="fade" data-animin-direction="top"></div>`);
     scan();
-    const compiled = compile({ preset: "fade-up" }, resolvePreset);
+    const compiled = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(el.classList.contains(compiled.name)).toBe(true);
     expect(el.hasAttribute("data-animin-wired")).toBe(true);
     expect(sheet()).toContain(`@keyframes ${compiled.name}{`);
@@ -308,19 +308,19 @@ describe("scan() — the CSS path", () => {
   });
 
   it("the applied class names the same keyframes animin() plays", () => {
-    const el = html(`<div data-animin="fade-up"></div>`);
+    const el = html(`<div data-animin="fade" data-animin-direction="top"></div>`);
     scan();
-    const played = animin(el, { preset: "fade-up" });
+    const played = animin(el, { preset: "fade", direction: "top" });
     void played;
     const call = animateCalls.find((c) => c.target === el)!;
-    const compiled = compile({ preset: "fade-up" }, resolvePreset);
+    const compiled = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(call.keyframes).toEqual(compiled.keyframes);
     expect(el.classList.contains(compiled.name)).toBe(true);
   });
 
   it("re-scanning is safe: no duplicate rules, no duplicate observers", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="in-view"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view"></div>`,
     );
     scan();
     const first = sheet();
@@ -331,7 +331,7 @@ describe("scan() — the CSS path", () => {
   });
 
   it("warns naming element + attribute and leaves a bad element unwired", () => {
-    const el = html(`<div data-animin="fade-up" data-animin-duration="-200"></div>`);
+    const el = html(`<div data-animin="fade" data-animin-direction="top" data-animin-duration="-200"></div>`);
     scan();
     expect(warnSpy).toHaveBeenCalled();
     const msg = warnSpy.mock.calls.map((c) => String(c[0])).join(" ");
@@ -342,11 +342,11 @@ describe("scan() — the CSS path", () => {
   });
 
   it("warns and skips an unknown preset, then wires it once fixed", () => {
-    const el = html(`<div data-animin="fade-upp"></div>`);
+    const el = html(`<div data-animin="fadee"></div>`);
     scan();
     expect(warnSpy).toHaveBeenCalled();
     expect(el.hasAttribute("data-animin-wired")).toBe(false);
-    el.setAttribute("data-animin", "fade-up");
+    el.setAttribute("data-animin", "fade");
     warnSpy.mockClear();
     scan();
     expect(warnSpy).not.toHaveBeenCalled();
@@ -355,10 +355,10 @@ describe("scan() — the CSS path", () => {
 
   it("in-view once:true fires on entry and disconnects", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="in-view"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view"></div>`,
     );
     scan();
-    const compiled = compile({ preset: "fade-up" }, resolvePreset);
+    const compiled = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(el.classList.contains(compiled.name)).toBe(false);
     FakeIO.instances[0].fire([{ target: el, isIntersecting: true }]);
     expect(el.classList.contains(compiled.name)).toBe(true);
@@ -367,10 +367,10 @@ describe("scan() — the CSS path", () => {
 
   it("in-view once:false removes the class on exit and re-adds on re-entry", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="in-view" data-animin-once="false"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view" data-animin-once="false"></div>`,
     );
     scan();
-    const compiled = compile({ preset: "fade-up" }, resolvePreset);
+    const compiled = compile({ preset: "fade", direction: "top" }, resolvePreset);
     const io = FakeIO.instances[0];
     io.fire([{ target: el, isIntersecting: true }]);
     expect(el.classList.contains(compiled.name)).toBe(true);
@@ -383,10 +383,10 @@ describe("scan() — the CSS path", () => {
 
   it("click adds the class, and a second click restarts it", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="click"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="click"></div>`,
     );
     scan();
-    const compiled = compile({ preset: "fade-up" }, resolvePreset);
+    const compiled = compile({ preset: "fade", direction: "top" }, resolvePreset);
     expect(el.classList.contains(compiled.name)).toBe(false);
     el.dispatchEvent(new Event("click"));
     expect(el.classList.contains(compiled.name)).toBe(true);
@@ -396,14 +396,14 @@ describe("scan() — the CSS path", () => {
 
   it("origin: HTML gets only the explicit origin; SVG gets fill-box + origin", () => {
     const div = html(
-      `<div data-animin="zoom-in" data-animin-origin="left top"></div>`,
+      `<div data-animin="zoom" data-animin-origin="left top"></div>`,
     );
     const svg = html(
-      `<svg><path data-animin="zoom-in" d="M0 0h10v10H0z"/></svg>`,
+      `<svg><path data-animin="zoom" d="M0 0h10v10H0z"/></svg>`,
     );
     const path = svg.querySelector("path")!;
     const svgOrigin = html(
-      `<svg><path data-animin="zoom-in" data-animin-origin="50% 100%" d="M0 0h10v10H0z"/></svg>`,
+      `<svg><path data-animin="zoom" data-animin-origin="50% 100%" d="M0 0h10v10H0z"/></svg>`,
     ).querySelector("path")!;
     scan();
     const ds = (div as HTMLElement).style;
@@ -418,11 +418,11 @@ describe("scan() — the CSS path", () => {
   });
 
   it("stagger groups identical configs in document order", () => {
-    const a = html(`<div data-animin="fade-up" data-animin-stagger="80"></div>`);
-    const b = html(`<div data-animin="fade-up" data-animin-stagger="80"></div>`);
-    const c = html(`<div data-animin="fade-up" data-animin-stagger="80"></div>`);
+    const a = html(`<div data-animin="fade" data-animin-direction="top" data-animin-stagger="80"></div>`);
+    const b = html(`<div data-animin="fade" data-animin-direction="top" data-animin-stagger="80"></div>`);
+    const c = html(`<div data-animin="fade" data-animin-direction="top" data-animin-stagger="80"></div>`);
     scan();
-    const compiled = compile({ preset: "fade-up" }, resolvePreset);
+    const compiled = compile({ preset: "fade", direction: "top" }, resolvePreset);
     for (const el of [a, b, c]) {
       expect(el.classList.contains(compiled.name)).toBe(true);
     }
@@ -435,10 +435,10 @@ describe("scan() — the CSS path", () => {
 
   it("stagger-from last reverses the offsets", () => {
     const a = html(
-      `<div data-animin="fade-up" data-animin-stagger="80" data-animin-stagger-from="last"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-stagger="80" data-animin-stagger-from="last"></div>`,
     );
     const b = html(
-      `<div data-animin="fade-up" data-animin-stagger="80" data-animin-stagger-from="last"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-stagger="80" data-animin-stagger-from="last"></div>`,
     );
     scan();
     const delay = (el: Element): string =>
@@ -448,9 +448,9 @@ describe("scan() — the CSS path", () => {
   });
 
   it("scan(root) wires only under root, including root itself", () => {
-    const outer = html(`<div data-animin="fade-up"></div>`);
+    const outer = html(`<div data-animin="fade" data-animin-direction="top"></div>`);
     const root = html(
-      `<section data-animin="fade-up"><div data-animin="fade-up"></div></section>`,
+      `<section data-animin="fade" data-animin-direction="top"><div data-animin="fade" data-animin-direction="top"></div></section>`,
     );
     const inner = root.querySelector("div")!;
     scan(root);
@@ -490,7 +490,7 @@ describe("scan() — WAAPI-routed surfaces", () => {
 
   it("hover fires on pointerenter through the WAAPI path", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="hover"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="hover"></div>`,
     );
     scan();
     // Created paused at setup (one animate() call); the trigger starts it.
@@ -505,7 +505,7 @@ describe("scan() — WAAPI-routed surfaces", () => {
 
   it("event fires on the named CustomEvent", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="event" data-animin-name="go"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="event" data-animin-name="go"></div>`,
     );
     scan();
     // Created paused at setup; the event starts it.
@@ -519,7 +519,7 @@ describe("scan() — WAAPI-routed surfaces", () => {
 
   it("manual creates a paused animation and never fires", () => {
     const el = html(
-      `<div data-animin="fade-up" data-animin-trigger="manual"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="manual"></div>`,
     );
     scan();
     expect(animateCalls).toHaveLength(1);
@@ -538,10 +538,10 @@ describe("scan() — WAAPI-routed surfaces", () => {
 
 describe("scan() — preset classes (§10.3)", () => {
   it("injects the preset class rule with defaults", () => {
-    const el = html(`<div class="an-fade-up"></div>`);
+    const el = html(`<div class="an-fade"></div>`);
     scan();
-    const compiled = compile({ preset: "fade-up" }, resolvePreset);
-    expect(sheet()).toContain(`.an-fade-up{animation-name:${compiled.name}`);
+    const compiled = compile({ preset: "fade" }, resolvePreset);
+    expect(sheet()).toContain(`.an-fade{animation-name:${compiled.name}`);
     expect(sheet()).toContain(`@keyframes ${compiled.name}{`);
     expect(el.hasAttribute("data-animin-wired")).toBe(false);
     expect(animateCalls).toHaveLength(0);
@@ -568,7 +568,7 @@ describe("scan() — preset classes (§10.3)", () => {
 describe("scan() — reduced motion, declarative path (§12)", () => {
   it("preference on at scan time: the injected keyframes are degraded, no media block", () => {
     setReducedMotion(true);
-    html(`<div data-animin="fade-up"></div>`);
+    html(`<div data-animin="fade" data-animin-direction="top"></div>`);
     scan();
     const text = sheet();
     expect(text).not.toContain("@media");
@@ -579,11 +579,11 @@ describe("scan() — reduced motion, declarative path (§12)", () => {
 
   it("preference off at scan time: a media variant ships with !important overrides", () => {
     setReducedMotion(false);
-    html(`<div data-animin="fade-up"></div>`);
+    html(`<div data-animin="fade" data-animin-direction="top"></div>`);
     scan();
     const text = sheet();
-    const base = compile({ preset: "fade-up" }, resolvePreset);
-    const rm = compile({ preset: "fade-up" }, resolvePreset, true);
+    const base = compile({ preset: "fade", direction: "top" }, resolvePreset);
+    const rm = compile({ preset: "fade", direction: "top" }, resolvePreset, true);
     expect(rm.name).not.toBe(base.name);
     expect(text).toContain("@media (prefers-reduced-motion: reduce){");
     expect(text).toContain(`animation-name:${rm.name}`);
@@ -594,7 +594,7 @@ describe("scan() — reduced motion, declarative path (§12)", () => {
   it("reducedMotion off opts out of the media variant", () => {
     setReducedMotion(false);
     html(
-      `<div data-animin="fade-up" data-animin-reduced-motion="off"></div>`,
+      `<div data-animin="fade" data-animin-direction="top" data-animin-reduced-motion="off"></div>`,
     );
     scan();
     expect(sheet()).not.toContain("@media");
@@ -618,9 +618,9 @@ describe("scan() — custom is a documented escape hatch (§10.2)", () => {
 
 describe("scan() — per-keyframe easing on the CSS path (§4.3, #94)", () => {
   it("the class rule is linear; the easing lives in the keyframe blocks", () => {
-    const el = html(`<div data-animin="zoom-in"></div>`);
+    const el = html(`<div data-animin="zoom"></div>`);
     scan();
-    const compiled = compile({ preset: "zoom-in" }, resolvePreset);
+    const compiled = compile({ preset: "zoom" }, resolvePreset);
     // The injected rule is exactly the compiled cssText — the
     // per-keyframe timing functions ride inside it.
     expect(sheet()).toContain(compiled.cssText);
@@ -650,7 +650,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
 
   it("parses Samir's example: parallel group, then a delayed exit", () => {
     const cfg = ok(
-      "(wipe-in dir:u dur:2s eas:s ent + zoom-in dur:4s) | fade-out dur:4s del:1s",
+      "(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade out dur:4s del:1s",
     );
     expect(cfg).toEqual({
       mode: "serial",
@@ -661,18 +661,18 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
             steps: [
               {
                 config: {
-                  preset: "wipe-in",
+                  preset: "wipe",
                   direction: "top",
                   duration: 2000,
                   easing: "smooth",
                   mode: "in",
                 },
               },
-              { config: { preset: "zoom-in", duration: 4000 } },
+              { config: { preset: "zoom", duration: 4000 } },
             ],
           },
         },
-        { config: { preset: "fade-out", duration: 4000, delay: 1000 } },
+        { config: { preset: "fade", mode: "out", duration: 4000, delay: 1000 } },
       ],
     });
     // max(2000, 4000) + (1000 + 4000)
@@ -680,29 +680,29 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
   });
 
   it("groups and nests: + parallel, | series, parentheses as one term", () => {
-    const cfg = ok("fade-up + (zoom-in | bounce) | fade-out");
+    const cfg = ok("fade dir:u + (zoom | bounce) | fade out");
     expect(leaves(cfg).map((c) => c.preset)).toEqual([
-      "fade-up",
-      "zoom-in",
+      "fade",
+      "zoom",
       "bounce",
-      "fade-out",
+      "fade",
     ]);
     // max(600, 600 + 500) + 400
     expect(totalDuration(cfg)).toBe(1500);
-    expect(ok("  fade-up   |   fade-out  ").steps).toHaveLength(2);
-    expect(ok("((fade-up))").steps).toHaveLength(1);
+    expect(ok("  fade   |   fade out  ").steps).toHaveLength(2);
+    expect(ok("((fade))").steps).toHaveLength(1);
   });
 
   it("reads every option key and time/distance format", () => {
-    expect(leaves(ok("fade-up dur:2s"))[0].duration).toBe(2000);
-    expect(leaves(ok("fade-up dur:500ms"))[0].duration).toBe(500);
-    expect(leaves(ok("fade-up dur:250"))[0].duration).toBe(250);
-    expect(leaves(ok("fade-up del:1.5s"))[0].delay).toBe(1500);
-    expect(leaves(ok("fade-up dist:24"))[0].distance).toBe(24);
-    expect(leaves(ok("fade-up dist:48px"))[0].distance).toBe(48);
+    expect(leaves(ok("fade dir:u dur:2s"))[0].duration).toBe(2000);
+    expect(leaves(ok("fade dir:u dur:500ms"))[0].duration).toBe(500);
+    expect(leaves(ok("fade dir:u dur:250"))[0].duration).toBe(250);
+    expect(leaves(ok("fade del:1.5s"))[0].delay).toBe(1500);
+    expect(leaves(ok("fade dir:u dist:24"))[0].distance).toBe(24);
+    expect(leaves(ok("fade dir:u dist:48px"))[0].distance).toBe(48);
     // Options and flags may appear in any order.
-    expect(leaves(ok("fade-up ent dist:10 dur:100ms"))[0]).toEqual({
-      preset: "fade-up",
+    expect(leaves(ok("fade dir:u ent dist:10 dur:100ms"))[0]).toEqual({
+      preset: "fade", direction: "top",
       mode: "in",
       distance: 10,
       duration: 100,
@@ -739,39 +739,38 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
       right: "right",
     };
     for (const [raw, edge] of Object.entries(dirs)) {
-      expect(leaves(ok(`wipe-in dir:${raw}`))[0].direction).toBe(edge);
+      expect(leaves(ok(`wipe dir:${raw}`))[0].direction).toBe(edge);
     }
-    expect(leaves(ok("slide-out dir:r"))[0].direction).toBe("right");
+    expect(leaves(ok("fade dir:r out dist:64"))[0].direction).toBe("right");
   });
 
   it("ent/out set mode; no flag keeps the natural direction", () => {
-    expect(leaves(ok("fade-up ent"))[0].mode).toBe("in");
-    expect(leaves(ok("fade-up out"))[0].mode).toBe("out");
-    expect(leaves(ok("fade-out ent"))[0].mode).toBe("in");
-    expect(leaves(ok("fade-out"))[0].mode).toBeUndefined();
+    expect(leaves(ok("fade ent"))[0].mode).toBe("in");
+    expect(leaves(ok("fade out"))[0].mode).toBe("out");
+    expect(leaves(ok("fade ent"))[0].mode).toBe("in");
+    expect(leaves(ok("fade"))[0].mode).toBeUndefined();
   });
 
   it("rejects bad strings whole, naming the offending token", () => {
     const bad: Array<[string, RegExp]> = [
-      ["fade-up dur:1s dur:2s", /duplicate option "dur:2s"/],
-      ["fade-up ent out", /duplicate flag "out"/],
-      ["(fade-up + zoom-in", /unbalanced "\("/],
-      ["fade-up)", /unexpected "\)"/],
-      ["fde-up dur:1s", /unknown preset "fde-up" — did you mean "fade-up"\?/],
+      ["fade dir:u dur:1s dur:2s", /duplicate option "dur:2s"/],
+      ["fade ent out", /duplicate flag "out"/],
+      ["(fade + zoom", /unbalanced "\("/],
+      ["fade)", /unexpected "\)"/],
+      ["fadee dur:1s", /unknown preset "fadee" — did you mean "fade"\?/],
       ["slide dur:1s", /unknown preset "slide"/],
-      ["fade-up gap:80", /unknown option "gap:80"/],
-      ["fade-up eas:zz", /unknown easing "eas:zz"/],
-      ["fade-up eas:cubic-bezier(0,0,1,1)", /unknown easing/],
-      ["+ fade-up", /empty group/],
-      ["fade-up |", /empty group/],
+      ["fade gap:80", /unknown option "gap:80"/],
+      ["fade eas:zz", /unknown easing "eas:zz"/],
+      ["fade eas:cubic-bezier(0,0,1,1)", /unknown easing/],
+      ["+ fade", /empty group/],
+      ["fade |", /empty group/],
       ["()", /empty group/],
-      ["fade-up dur:soon", /bad time "dur:soon"/],
-      ["fade-up dist:wide", /bad distance "dist:wide"/],
-      ["fade-up dir:x", /unknown direction "dir:x"/],
-      ["fade dir:u", /does not apply to preset "fade"/],
-      ["slide-out dir:u", /does not apply to preset "slide-out"/],
-      ["fade dist:10", /does not apply to preset "fade"/],
-      ["fade-up in", /unknown flag "in"/],
+      ["fade dir:u dur:soon", /bad time "dur:soon"/],
+      ["fade dir:u dist:wide", /bad distance "dist:wide"/],
+      ["fade dir:x", /unknown direction "dir:x"/],
+      ["page-turn dir:u", /does not apply to preset "page-turn"/],
+      ["fade dist:10", /direction/],
+      ["fade in", /unknown flag "in"/],
       ["", /empty sequence string/],
     ];
     for (const [value, pattern] of bad) {
@@ -785,7 +784,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
 describe("scan() — sequence strings (§10.4)", () => {
   it("runs Samir's example with the specified starts and durations", () => {
     const el = html(
-      `<div data-animin="(wipe-in dir:u dur:2s eas:s ent + zoom-in dur:4s) | fade-out dur:4s del:1s"></div>`,
+      `<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade out dur:4s del:1s"></div>`,
     );
     scan();
     expect(el.hasAttribute("data-animin-wired")).toBe(true);
@@ -800,14 +799,14 @@ describe("scan() — sequence strings (§10.4)", () => {
     // §10.2 equivalence: each leaf compiles exactly as the JS config.
     const js: AnimationConfig[] = [
       {
-        preset: "wipe-in",
+        preset: "wipe",
         direction: "top",
         duration: 2000,
         easing: "smooth",
         mode: "in",
       },
-      { preset: "zoom-in", duration: 4000 },
-      { preset: "fade-out", duration: 4000, delay: 1000 },
+      { preset: "zoom", duration: 4000 },
+      { preset: "fade", mode: "out", duration: 4000, delay: 1000 },
     ];
     js.forEach((cfg, i) => {
       expect(animateCalls[i].keyframes).toEqual(
@@ -820,14 +819,14 @@ describe("scan() — sequence strings (§10.4)", () => {
   });
 
   it("a parse error warns, leaves the element unwired, runs nothing", () => {
-    const el = html(`<div data-animin="fade-up + nope dur:1s"></div>`);
+    const el = html(`<div data-animin="fade + nope dur:1s"></div>`);
     expect(() => scan()).not.toThrow();
     expect(animateCalls).toHaveLength(0);
     expect(el.hasAttribute("data-animin-wired")).toBe(false);
     const msg = warnSpy.mock.calls.map((c) => String(c[0])).join(" ");
     expect(msg).toContain('unknown preset "nope"');
     // Fixed markup wires on a later scan.
-    el.setAttribute("data-animin", "fade-up + zoom-in");
+    el.setAttribute("data-animin", "fade + zoom");
     scan();
     expect(el.hasAttribute("data-animin-wired")).toBe(true);
     expect(animateCalls).toHaveLength(2);
@@ -835,7 +834,7 @@ describe("scan() — sequence strings (§10.4)", () => {
 
   it("animation fields are ignored with one warning; trigger params apply", () => {
     const el = html(
-      `<div data-animin="fade-up dur:300ms" data-animin-duration="9000" data-animin-easing="linear" data-animin-trigger="click"></div>`,
+      `<div data-animin="fade dir:u dur:300ms" data-animin-duration="9000" data-animin-easing="linear" data-animin-trigger="click"></div>`,
     );
     scan();
     expect(el.hasAttribute("data-animin-wired")).toBe(true);
@@ -854,7 +853,7 @@ describe("scan() — sequence strings (§10.4)", () => {
 
   it("in-view trigger params gate the whole sequence", () => {
     const el = html(
-      `<div data-animin="fade-up | fade-out" data-animin-trigger="in-view" data-animin-once="true"></div>`,
+      `<div data-animin="fade | fade out" data-animin-trigger="in-view" data-animin-once="true"></div>`,
     );
     scan();
     expect(FakeIO.instances).toHaveLength(1);
@@ -869,7 +868,7 @@ describe("scan() — sequence strings (§10.4)", () => {
 
   it("a bad trigger param warns and leaves the string unwired", () => {
     const el = html(
-      `<div data-animin="fade-up dur:300ms" data-animin-trigger="in-view" data-animin-threshold="2"></div>`,
+      `<div data-animin="fade dir:u dur:300ms" data-animin-trigger="in-view" data-animin-threshold="2"></div>`,
     );
     scan();
     expect(el.hasAttribute("data-animin-wired")).toBe(false);
@@ -881,7 +880,7 @@ describe("scan() — sequence strings (§10.4)", () => {
 describe("sequence strings — adversarial + composition presets (§10.4)", () => {
   it("deep nesting fails as a warning, never a stack-overflow throw", () => {
     const el = html(
-      `<div data-animin="${"(".repeat(5000)}fade-up${")".repeat(5000)}"></div>`,
+      `<div data-animin="${"(".repeat(5000)}fade${")".repeat(5000)}"></div>`,
     );
     expect(() => scan()).not.toThrow();
     // Either it parses (wired) or it warns (unwired) — never a crash.
@@ -892,18 +891,18 @@ describe("sequence strings — adversarial + composition presets (§10.4)", () =
 
   it("assemble inside a string expands over the children", () => {
     const box = html(
-      `<div data-animin="assemble dur:300ms | fade-out dur:200ms"><span></span><span></span></div>`,
+      `<div data-animin="assemble dur:300ms | fade out dur:200ms"><span></span><span></span></div>`,
     );
     scan();
     expect(box.hasAttribute("data-animin-wired")).toBe(true);
-    // Two assemble children + the serial fade-out on the container.
+    // Two assemble children + the serial fade Exit on the container.
     expect(animateCalls).toHaveLength(3);
     expect(animateCalls[2].target).toBe(box);
   });
 
   it("draw-in inside a string measures the runtime length", () => {
     const svg = html(
-      `<svg><path data-animin="draw-in dur:500ms | fade-out dur:200ms" d="M0 0h10v10H0z"/></svg>`,
+      `<svg><path data-animin="draw-in dur:500ms | fade out dur:200ms" d="M0 0h10v10H0z"/></svg>`,
     );
     const path = svg.querySelector("path")!;
     (path as unknown as { getTotalLength: () => number }).getTotalLength =

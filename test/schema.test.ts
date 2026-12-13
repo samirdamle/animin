@@ -57,11 +57,11 @@ describe("schema invariants", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("carries the full 27-preset enum", () => {
+  it("carries the full 17-preset enum", () => {
     const preset = schema.$defs.AnimationConfig.properties.preset;
     expect(preset.type).toBe("string");
     expect([...preset.enum].sort()).toEqual([...PRESET_NAMES].sort());
-    expect(preset.enum).toHaveLength(27);
+    expect(preset.enum).toHaveLength(17);
   });
 
   it("carries the numeric constraints", () => {

@@ -424,10 +424,10 @@ describe("reduced motion (§12)", () => {
 });
 
 describe("directional fades unchanged", () => {
-  it.each(["fade-up", "fade-down", "fade-left", "fade-right"])(
-    "%s is still opacity + translate, no mask",
-    (preset) => {
-      const c = compile({ preset }, resolvePreset);
+  it.each(["top", "bottom", "left", "right"])(
+    "fade direction %s is still opacity + translate, no mask",
+    (direction) => {
+      const c = compile({ preset: "fade", direction }, resolvePreset);
       expect(c.keyframes.every((k) => k.maskImage === undefined)).toBe(true);
       expect(c.keyframes.some((k) => k.transform !== undefined)).toBe(true);
       expect(c.keyframes.map((k) => k.opacity)).toEqual([0, 1]);
