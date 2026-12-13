@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-19930%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-20209%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -38,8 +38,8 @@ part of every example below, not an optional extra:
 import { animin } from "@samirdamle/animin";
 import "@samirdamle/animin/presets";
 
-animin(".hero-title", { preset: "fade-up" });
-animin(".hero-title", { preset: "fade-up", mode: "out" }); // the same preset, reversed (Rule M)
+animin(".hero-title", { preset: "fade", direction: "top" });
+animin(".hero-title", { preset: "fade", direction: "top", mode: "out" }); // the same preset, reversed (Rule M)
 ```
 
 Need one preset only? Import it by name and the rest tree-shakes away
@@ -47,9 +47,9 @@ Need one preset only? Import it by name and the rest tree-shakes away
 
 ```ts
 import { animin } from "@samirdamle/animin";
-import { fadeUp } from "@samirdamle/animin/presets";
+import { fade } from "@samirdamle/animin/presets";
 
-animin(".hero-title", { preset: "fade-up" });
+animin(".hero-title", { preset: "fade", direction: "top" });
 ```
 
 The same config in markup — `scan()` wires it, no build step:
@@ -61,8 +61,8 @@ The same config in markup — `scan()` wires it, no build step:
   scan();
 </script>
 
-<div data-animin="fade-up" data-animin-trigger="in-view">…</div>
-<div class="an-fade-up">…</div>
+<div data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view">…</div>
+<div class="an-fade">…</div>
 ```
 
 `scan()` is explicit in bundled apps (the ESM build does not
@@ -77,7 +77,7 @@ A whole sequence fits in one attribute too — `+` runs in parallel,
 (`dur:`/`del:`/`eas:`/`dir:`/`dist:`/`ang:`/`per:`/`dep:`/`soft:`, flags `ent`/`out`):
 
 ```html
-<div data-animin="(wipe-in dir:u dur:2s eas:s ent + zoom-in dur:4s) | fade-out dur:4s del:1s"></div>
+<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade Exit dur:4s del:1s"></div>
 ```
 
 ## API
@@ -94,7 +94,7 @@ import { animin } from "@samirdamle/animin";
 import "@samirdamle/animin/presets";
 
 // A preset, with overrides — duration/easing always win over the preset's.
-animin(".card", { preset: "fade-up", duration: 800, easing: "smooth" });
+animin(".card", { preset: "fade", direction: "top", duration: 800, easing: "smooth" });
 
 // A custom effect, no preset: translate + fade, from explicit stops.
 animin(".card", {
@@ -112,14 +112,14 @@ perspective → translate3d → rotateX → rotateY → rotate → scale
 (`perspective()` only when `tilt` is used). Every preset works in both directions via
 `mode: "in" | "out"` (Rule M): the duration default follows the
 effective mode (in 600 ms / out 400 ms), and there are no mirrored
-preset names. Direction-neutral presets (emphasis, loop, `assemble`) reject `mode` instead of ignoring it. `distance` tunes travel/amplitude where a preset has one — the directional fades and `rise-out` (24), `slide-out` (64), `float` (10), `shake` (8, peak), `bounce` (12), and `assemble` (24, forwarded to each child); presets without travel (`ken-burns` pan and `marquee` are fixed/structural) reject it. `gradient-fade` is the stationary counterpart of the
-directional fades: a soft mask front travels through the element
+preset names. Direction-neutral presets (emphasis, loop, `assemble`) reject `mode` instead of ignoring it. `distance` tunes travel/amplitude where a preset has one — directional `fade` (24), `float` (10), `shake` (8, peak), `bounce` (12), and `assemble` (24, forwarded to each child); presets without travel (`ken-burns` pan and `marquee` are fixed/structural) reject it. `gradient-fade` is the stationary counterpart of
+directional `fade`: a soft mask front travels through the element
 (`direction` names travel — `"bottom"` reveals top → bottom;
 `softness` 0–1, default 0.35) with no movement and no whole-element
 opacity; Exit removes behind a front travelling the same direction.
 A mask can clip the element's own focus outline — on a focusable
 masked element, draw the focus indicator on a parent. See [docs/presets.md](docs/presets.md) for the full
-catalogue — 27 presets, each with its config, CSS-variable form, and
+catalogue — 17 presets, each with its config, CSS-variable form, and
 rendered result — or read it as data in
 [`presets.json`](presets.json).
 
@@ -141,8 +141,8 @@ import "@samirdamle/animin/presets";
 const tl = sequence(
   [
     { target: ".eyebrow", config: { preset: "fade", duration: 500 } },
-    { target: ".headline", config: { preset: "fade-up" } },
-    { target: ".subcopy", config: { preset: "fade-up", delay: 100 } },
+    { target: ".headline", config: { preset: "fade", direction: "top" } },
+    { target: ".subcopy", config: { preset: "fade", direction: "top", delay: 100 } },
   ],
   { mode: "serial" },
 );
@@ -218,8 +218,8 @@ once, `manual` only when the caller starts it:
 | `event` | On a DOM event named by `name`, with `event.detail.animin` merged as validated per-run overrides |
 
 ```ts
-animin(".card", { preset: "fade-up", trigger: { type: "in-view" } });
-animin(".card", { preset: "fade-up", trigger: { type: "hover" } });
+animin(".card", { preset: "fade", direction: "top", trigger: { type: "in-view" } });
+animin(".card", { preset: "fade", direction: "top", trigger: { type: "hover" } });
 ```
 
 ### Reduced motion
@@ -242,7 +242,7 @@ ships the degraded form under
 
 SVG targets get fill-box + centred origin by default (`origin` overrides
 it), `draw-in` measures the path with `getTotalLength()` at play time,
-and `assemble` expands a container into a parallel `fade-up` stagger
+and `assemble` expands a container into a parallel `directional fade` stagger
 over its element children:
 
 ```ts
@@ -260,13 +260,13 @@ config's or sequence's duration without playing it:
 ```ts
 import { validate, totalDuration, AniminError } from "@samirdamle/animin";
 
-const result = validate({ preset: "fade-up", duration: 800 });
+const result = validate({ preset: "fade", direction: "top", duration: 800 });
 // { valid: true, errors: [] }
 
-const bad = validate({ preset: "fade-upp" });
-// { valid: false, errors: [AniminError: preset: ... Did you mean "fade-up"?] }
+const bad = validate({ preset: "fadee" });
+// { valid: false, errors: [AniminError: preset: ... Did you mean "fade"?] }
 
-totalDuration({ steps: [{ config: { preset: "fade-up" } }, { config: { preset: "fade-out" } }] });
+totalDuration({ steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }] });
 // 1000
 ```
 
@@ -306,7 +306,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 57688 | 19930 | 2026-12-12 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 58674 | 20209 | 2026-12-13 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -323,7 +323,7 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 19,930 bytes gzipped** (minified 57,688 bytes), measured 2026-12-12
+- **Core: 20,209 bytes gzipped** (minified 58,674 bytes), measured 2026-12-13
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 20,480 bytes gzipped** (spec §13; extended 2026-12-12 for the mask primitive, #146). The harness fails
   the build over budget; raising the budget is a spec change, never a

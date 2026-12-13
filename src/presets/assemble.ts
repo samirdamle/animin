@@ -1,6 +1,6 @@
 // assemble — SVG preset (spec §8.5, §11, #121). Composition, not a
-// primitive: a stagger of fade-up over the target's element children
-// (gap default 80, child `distance` default 24 forwarded to fade-up). It has no effects of its own — `animin()` expands it (§11) and
+// primitive: a stagger of directional fade (direction: "top") over the target's element children
+// (gap default 80, child `distance` default 24 forwarded). It has no effects of its own — `animin()` expands it (§11) and
 // the compiler refuses to compile it (ANIMIN_UNSUPPORTED). The
 // definition exists so the catalogue, `preset()`, and `presets.json`
 // can name it like every other preset.
@@ -10,7 +10,7 @@ import type { PresetDefinition } from "../types";
 export const assemble: PresetDefinition = {
   name: "assemble",
   family: "svg",
-  description: "Stagger fade-up over a container's children.",
+  description: "Stagger directional fade over a container's children.",
   effects: [],
   defaults: { duration: 600, easing: "smooth", gap: 80, distance: 24 },
 };

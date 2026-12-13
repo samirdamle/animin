@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Animin — Mighty Tiny Animation Library</title>
-  <meta name="description" content="Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 27 presets.">
+  <meta name="description" content="Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 17 presets.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -55,7 +55,7 @@
         <div class="hero-copy">
           <h1 id="hero-headline"><span class="word">Animin</span><br><span class="word">Mighty</span> <span class="word">Tiny</span> <span class="word">Animation</span> <span class="word">Library</span></h1>
           <p id="hero-eyebrow" class="eyebrow">V{{ANIMIN_VERSION}}</p>
-          <p id="hero-subcopy">Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 27 presets.</p>
+          <p id="hero-subcopy">Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 17 presets.</p>
           <p id="hero-ctas" class="ctas">
             <a class="button primary" href="#gallery">See it move</a>
             <button type="button" class="button secondary" data-copy-text="npm i @samirdamle/animin">npm i @samirdamle/animin</button>
@@ -64,7 +64,7 @@
         <div class="hero-side">
           <div id="hero-card" class="featured-card">
             <pre><code>import { animin } from "@samirdamle/animin";
-animin(el, { preset: "fade-up" });</code></pre>
+animin(el, { preset: "fade", direction: "top" });</code></pre>
             <p><span class="size-badge" id="hero-badge">core — {{ANIMIN_SIZE}} B gzipped</span></p>
           </div>
           <figure class="hero-image-wrap">
@@ -90,7 +90,7 @@ animin(el, { preset: "fade-up" });</code></pre>
          placeholder is replaced by scripts/build-demo.mjs. -->
     <section id="gallery" aria-labelledby="gallery-heading">
       <h2 id="gallery-heading">Preset gallery</h2>
-      <p>All 27 presets on 23 tiles, with the panel defaults applied — duration 4000 ms, distance 100 px, stagger gap 320 ms where they apply. One panel, one set of values — but not every control applies to every tile: Duration, Delay, Easing, and Loop apply to all 23; Mode (Enter/Exit) to 13; Direction to 8 (three of those Left/Right only); Distance to 7; Stagger gap to 1 (Assemble). Turn Loop on and all 23 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs and the source of truth: it follows the panel where a control applies, and stays put where it doesn&rsquo;t.</p>
+      <p>All 17 presets on 18 tiles, with the panel defaults applied — duration 4000 ms, distance 100 px, stagger gap 320 ms where they apply. One panel, one set of values — but not every control applies to every tile: Duration, Delay, Easing, and Loop apply to all 18; Mode (Enter/Exit) to 8; Direction to 7 (two of those Left/Right only); Distance to 5; Stagger gap to 1 (Assemble). Turn Loop on and all 18 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs and the source of truth: it follows the panel where a control applies, and stays put where it doesn&rsquo;t.</p>
       <p class="motion-note" data-motion-note hidden>Reduced motion is on — gallery animations jump to the end state instead of playing at the duration you pick, and Loop and Play are off while it is on. Turn off Reduce motion above to preview them at full duration.</p>
       {{GALLERY}}
     </section>
@@ -235,23 +235,23 @@ animin(el, { preset: "fade-up" });</code></pre>
             <div class="kb-clip">
               <img src="https://picsum.photos/id/1015/1200/675" alt="River at dawn" width="1200" height="675" loading="lazy" data-animin="ken-burns" data-animin-duration="5000" data-animin-scale="1.3" data-animin-trigger="in-view" data-animin-once="true">
             </div>
-            <figcaption data-animin="fade-up" data-animin-trigger="in-view">The first light finds the river before the streets do.</figcaption>
+            <figcaption data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view">The first light finds the river before the streets do.</figcaption>
           </figure>
-          <h3 data-animin="wipe-in" data-animin-trigger="in-view">Morning — the city wakes</h3>
+          <h3 data-animin="wipe" data-animin-trigger="in-view">Morning — the city wakes</h3>
           <figure class="story-chapter">
             <div class="kb-clip">
               <img src="https://picsum.photos/id/1029/1200/675" alt="The city at midday" width="1200" height="675" loading="lazy" data-animin="ken-burns" data-animin-duration="5000" data-animin-scale="1.3" data-animin-trigger="in-view" data-animin-once="true">
             </div>
-            <figcaption data-animin="fade-up" data-animin-trigger="in-view">By noon the city is all motion: hands, wheels, windows, weather.</figcaption>
+            <figcaption data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view">By noon the city is all motion: hands, wheels, windows, weather.</figcaption>
           </figure>
-          <h3 data-animin="wipe-in" data-animin-trigger="in-view">Midday — the work</h3>
+          <h3 data-animin="wipe" data-animin-trigger="in-view">Midday — the work</h3>
           <figure class="story-chapter">
             <div class="kb-clip">
               <img src="https://picsum.photos/id/1018/1200/675" alt="Mountain lake at dusk" width="1200" height="675" loading="lazy" data-animin="ken-burns" data-animin-duration="5000" data-animin-scale="1.3" data-animin-trigger="in-view" data-animin-once="true">
             </div>
-            <figcaption data-animin="fade-up" data-animin-trigger="in-view">The light goes gold, the streets slow down, and the day files itself away.</figcaption>
+            <figcaption data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view">The light goes gold, the streets slow down, and the day files itself away.</figcaption>
           </figure>
-          <h3 data-animin="wipe-in" data-animin-trigger="in-view">Evening — the return</h3>
+          <h3 data-animin="wipe" data-animin-trigger="in-view">Evening — the return</h3>
         </div>
         <p class="scene-actions">
           <button type="button" id="story-replay">Replay</button>
@@ -289,7 +289,7 @@ animin(el, { preset: "fade-up" });</code></pre>
               <button type="button" id="ui-toast-dismiss" hidden>Dismiss</button>
             </p>
             <p class="toast" id="ui-toast" role="status" hidden>Saved — your changes are in.</p>
-            <code>enter { "preset": "fade-down", "duration": 400 } · exit { "preset": "rise-out", "mode": "out", "duration": 400 }</code>
+            <code>enter { "preset": "fade", "direction": "bottom", "duration": 400 } · exit { "preset": "fade", "mode": "out", "direction": "top", "duration": 400 }</code>
             <p class="interrupt-toggle">
               <label><input type="radio" name="ui-interrupt" value="cancel" checked> interrupt: cancel</label>
               <label><input type="radio" name="ui-interrupt" value="finish"> interrupt: finish</label>
@@ -342,7 +342,7 @@ animin(el, { preset: "fade-up" });</code></pre>
       <div class="playground-grid">
         <div class="playground-editor">
           <label for="pg-editor">Config (JSON)</label>
-          <textarea id="pg-editor" spellcheck="false" rows="8">{ "preset": "fade-up", "duration": 600, "distance": 32 }</textarea>
+          <textarea id="pg-editor" spellcheck="false" rows="8">{ "preset": "fade", "direction": "top", "duration": 600, "distance": 32 }</textarea>
           <p class="playground-actions">
             <button type="button" id="pg-run">Run</button>
             <button type="button" id="pg-reset">Reset preview</button>
@@ -351,14 +351,14 @@ animin(el, { preset: "fade-up" });</code></pre>
           </p>
           <p id="pg-error" class="pg-error" role="alert" hidden></p>
           <p id="pg-custom-note" hidden>Custom effects — the attribute form uses <code>data-animin="custom"</code> with JSON-encoded effects. The JS API is the recommended path for custom effects (library §10.2).</p>
-          <p>Or declare a whole sequence in one attribute (library §10.4) — <code>+</code> parallel, <code>|</code> series, parentheses group. The card on the right runs this string when it scrolls into view: <code>data-animin="(fade-up dist:24 dur:600ms eas:s ent + wipe-in dir:u dur:600ms) | zoom-in dur:400ms del:200ms out | fade-up dur:400ms ent"</code></p>
+          <p>Or declare a whole sequence in one attribute (library §10.4) — <code>+</code> parallel, <code>|</code> series, parentheses group. The card on the right runs this string when it scrolls into view: <code>data-animin="(fade dir:u dist:24 dur:600ms eas:s ent + wipe dir:u dur:600ms) | zoom dur:400ms del:200ms out | fade dir:u dur:400ms ent"</code></p>
         </div>
         <div class="playground-preview">
           <div class="preview-card" id="pg-preview">
             <p class="preview-headline">Preview headline</p>
             <p>This is what your config does.</p>
           </div>
-          <div class="preview-card" id="pg-sequence" data-animin="(fade-up dist:24 dur:600ms eas:s ent + wipe-in dir:u dur:600ms) | zoom-in dur:400ms del:200ms out | fade-up dur:400ms ent" data-animin-trigger="in-view" data-animin-once="true">
+          <div class="preview-card" id="pg-sequence" data-animin="(fade dir:u dist:24 dur:600ms eas:s ent + wipe dir:u dur:600ms) | zoom dur:400ms del:200ms out | fade dir:u dur:400ms ent" data-animin-trigger="in-view" data-animin-once="true">
             <span class="preview-headline">Sequence string</span>
             <span>One attribute, a whole sequence.</span>
           </div>
@@ -387,7 +387,7 @@ animin(el, { preset: "fade-up" });</code></pre>
           <g id="e60-config">
             <rect x="40" y="90" width="220" height="150" rx="12" class="node-box" />
             <text x="150" y="130" text-anchor="middle" class="node-title">Config</text>
-            <text x="60" y="165" class="json-line">{ "preset": "fade-up",</text>
+            <text x="60" y="165" class="json-line">{ "preset": "fade", "direction": "top",</text>
             <text x="60" y="190" class="json-line">  "duration": 600,</text>
             <text x="60" y="215" class="json-line">  "trigger": "in-view" }</text>
           </g>

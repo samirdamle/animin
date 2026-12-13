@@ -357,14 +357,14 @@ describe("event", () => {
     // covered above. (Step 9: preset configs do run through `animin()`
     // now — the resolver is wired in — but the merge itself is what
     // this test pins.)
-    const base = { preset: "fade-up", duration: 600 };
+    const base = { preset: "fade", direction: "top", duration: 600 };
     const merged = mergeEventOverrides(base, { distance: "40px" });
     expect(merged).toEqual({
-      preset: "fade-up",
+      preset: "fade", direction: "top",
       duration: 600,
       distance: "40px",
     });
-    expect(base).toEqual({ preset: "fade-up", duration: 600 });
+    expect(base).toEqual({ preset: "fade", direction: "top", duration: 600 });
   });
 
   it("an unknown override key is ignored with a console.warn", () => {

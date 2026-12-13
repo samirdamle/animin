@@ -1,7 +1,7 @@
 // Gallery runtime wiring (demo spec §3.2, §6.1; step D4; #91 single panel).
 //
 // The tiles are server-rendered by scripts/gallery.mjs from
-// presets.json. One shared panel drives all 23 tiles: the panel is a
+// presets.json. One shared panel drives all 18 tiles: the panel is a
 // single DOM node that lives in the left column at ≥ 1100 px and in
 // the bottom sheet below it — reparented by matchMedia, so there is
 // exactly one panel and one shared state, never two copies that could
@@ -16,7 +16,7 @@
 // Shared control state (#86, moved into the panel by #91): duration,
 // distance, stagger gap, delay, easing, Mode, and Direction are ONE
 // state for the whole gallery. Changing any of them in the panel
-// writes the shared state first, then re-renders all 23 tiles (shown
+// writes the shared state first, then re-renders all 18 tiles (shown
 // code; Direction also swaps the Directional fade tile's preset /
 // sets the Wipe edge / Shake axis). The panel defaults are applied
 // on load (#134): the shared state starts at duration 4000 ms,
@@ -33,7 +33,7 @@
 // running loops and the tiles return to rest.
 //
 // Auto-play (#100, reversing #91's "sliders never replay"): every panel
-// change replays all 23 tiles. Sliders replay on release (the `change`
+// change replays all 18 tiles. Sliders replay on release (the `change`
 // event) — the shown code still updates live on `input` while dragging,
 // but the motion waits for the thumb to lift, so a drag does not fire
 // dozens of runs. Push buttons (easing, Mode, Direction) replay
@@ -50,15 +50,14 @@
 // only above 0, `mode` only when
 // flipped from the tile's natural direction (rendered as
 // `data-natural` on the tile). Direction is a defaults key on "key"
-// tiles (Wipe, gradient-fade, slide-out, page-turn, shake), so returning to the
+// tiles (Directional fade, Wipe, gradient-fade, page-turn, shake), so returning to the
 // starting direction
 // restores the default value instead of deleting the key.
 //
-// 23 tiles for 27 presets (#68, #110, #146): the four fade directions share one
-// Directional fade tile (Direction swaps the preset) and wipe-in/out
-// share one Wipe tile (Direction sets the `direction` key). Page-turn
-// (#110) is its own tile; Direction sets its hinge edge (left/right
-// only, up/down ignored like slide-out). Shake (#115) follows all
+// 18 tiles for 17 presets (#150): plain Fade and Directional fade are
+// separate tiles over `fade`; Direction sets the `direction` key.
+// Page-turn (#110) Direction sets its hinge edge (left/right only,
+// up/down ignored). Shake (#115) follows all
 // four directions: Up/Down shake vertically, Left/Right horizontally.
 
 import {
@@ -70,17 +69,17 @@ import {
 // the package declares "sideEffects": false, so esbuild silently drops
 // `import "@samirdamle/animin/presets"` and the bundle then throws
 // "expected a known preset name" on the first preset call — caught by
-// scripts/smoke-demo.mjs. Importing the catalogue array pulls all 27
+// scripts/smoke-demo.mjs. Importing the catalogue array pulls all 17
 // preset modules into the graph, and each self-registers on import.
 import { PRESETS } from "@samirdamle/animin/presets";
 import { isDebug, isReducedMotion, motionConfig } from "./chrome";
 import { degraded, staggerOffset, totalDuration } from "./timing";
 
-/** The gallery card count (demo spec §3.2, #68, #110, #146): 27 presets − 3
- *  folded fade directions − 1 folded wipe-out = 23 cards. test/demo.test.ts
+/** The gallery card count (demo spec §3.2, #150): 17 presets + 1
+ *  Directional fade tile = 18 cards. test/demo.test.ts
  *  cross-checks this against `renderGallery`, so drift fails loudly
  *  instead of shipping a short gallery. */
-export const GALLERY_CARD_COUNT = 23;
+export const GALLERY_CARD_COUNT = 18;
 
 /** Cascade between tile starts on a Play / Loop-on replay (§6.1, #91):
  *  40 ms is a feel judgement — a one-line change if Samir's eye
@@ -238,8 +237,7 @@ function applySharedKey(
     writeShownConfig(card, shown);
     return;
   }
-  // direction — a missing key or an explicit null (slide-out's and
-  // page-turn's up/down) means the direction is unsupported: the
+  // direction — a missing key or an explicit null (page-turn's up/down) means the direction is unsupported: the
   // tap leaves the tile's config untouched.
   const dir = shared.direction;
   if (dir === undefined) return;
@@ -255,17 +253,7 @@ function applySharedKey(
   }
   const value = map?.[dir];
   if (value === undefined || value === null) return;
-  if (kind === "preset") {
-    shown.preset = value;
-    (card as HTMLElement).dataset.preset = value;
-    const def = PRESETS.find((p) => p.name === value);
-    const description = card.querySelector(".description");
-    if (def?.description && description) {
-      description.textContent = def.description;
-    }
-  } else {
-    shown.direction = value;
-  }
+  shown.direction = value;
   writeShownConfig(card, shown);
 }
 

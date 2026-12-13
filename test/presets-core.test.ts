@@ -40,10 +40,10 @@ beforeEach(() => {
 
 describe("core alone resolves no preset names", () => {
   it("preset() throws ANIMIN_UNKNOWN_PRESET for a built-in name", () => {
-    expect(isRegisteredPreset("fade-up")).toBe(false);
+    expect(isRegisteredPreset("fade")).toBe(false);
     let error: unknown;
     try {
-      preset("fade-up");
+      preset("fade");
     } catch (e) {
       error = e;
     }
@@ -52,7 +52,7 @@ describe("core alone resolves no preset names", () => {
   });
 
   it("compile() without a resolver throws for a built-in name", () => {
-    expect(errorCode(() => compile({ preset: "fade-up" }))).toBe(
+    expect(errorCode(() => compile({ preset: "fade", direction: "top" }))).toBe(
       "ANIMIN_UNKNOWN_PRESET",
     );
   });
@@ -60,12 +60,12 @@ describe("core alone resolves no preset names", () => {
   it("animin() throws for a built-in name", () => {
     const el = document.createElement("div");
     document.body.append(el);
-    expect(errorCode(() => animin(el, { preset: "fade-up" }))).toBe(
+    expect(errorCode(() => animin(el, { preset: "fade", direction: "top" }))).toBe(
       "ANIMIN_UNKNOWN_PRESET",
     );
   });
 
-  it("assemble throws too — its children are the fade-up preset", () => {
+  it("assemble throws too — its children are directional fade", () => {
     const wrap = document.createElement("div");
     wrap.innerHTML = "<span>one</span><span>two</span>";
     document.body.append(wrap);
@@ -75,7 +75,7 @@ describe("core alone resolves no preset names", () => {
   });
 
   it("validate() still accepts built-in names — validation is name-based, not registry-based", () => {
-    expect(validate({ preset: "fade-up" }).valid).toBe(true);
+    expect(validate({ preset: "fade", direction: "top" }).valid).toBe(true);
   });
 });
 

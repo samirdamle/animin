@@ -18,7 +18,7 @@
 // `assemble` (§11), which expands over the target's children, which
 // only playback sees. Presets resolve through the registry (step 9):
 // `makeAnim` passes its `resolvePreset` into the compiler, and
-// `assemble` expands through the `fade-up` preset by name, not an
+// `assemble` expands through the `directional fade` preset by name, not an
 // inlined copy of its definition.
 
 import { AniminError } from "./errors";
@@ -388,7 +388,7 @@ function finishedStub(): Animation {
 
 /**
  * The child config an assemble expansion plays on each child (§11,
- * §8.5): the `fade-up` preset by name, with the assemble config's
+ * §8.5): the `directional fade` preset by name, with the assemble config's
  * timing overrides passed through (Rule E) and `gap` as the stagger.
  * Shared by `assembleOn` (`animin()`) and `scheduleSteps`
  * (`sequence()`) so the two paths cannot drift. `mode` never reaches here (validate rejects it, #120):
@@ -396,7 +396,7 @@ function finishedStub(): Animation {
  * `origin` IS forwarded (Rule N) — the children are the animations
  * of an assemble, so an explicit origin means it for them; before
  * #49 assemble validated `origin` but silently dropped it. `distance`
- * (#121) forwards the same way to each child's fade-up; unspecified
+ * (#121) forwards the same way to each child's directional fade; unspecified
  * keeps the child default (24).
  */
 function assembleChildConfig(config: AnimationConfig): AnimationConfig {
@@ -404,7 +404,8 @@ function assembleChildConfig(config: AnimationConfig): AnimationConfig {
   // honest about what the author asked for (same rule as `sequence()`'s
   // config building).
   const childCfg: AnimationConfig = {
-    preset: "fade-up",
+    preset: "fade",
+    direction: "top",
     duration: config.duration ?? 600,
     easing: config.easing ?? "smooth",
   };
@@ -435,12 +436,12 @@ function isAssembleStep(cfg: AnimationConfig): boolean {
 
 /**
  * Assemble (§11, §8.5): `preset: "assemble"` on a container expands to
- * a parallel stagger of `fade-up` over the container's element children
+ * a parallel stagger of `directional fade` over the container's element children
  * (document order — `.children` is exactly the element children, so
  * non-element children are skipped by construction), each starting
  * `i × gap` after the previous (gap default 80). The child config is
- * the `fade-up` preset by name (§8.1), resolved through the registry
- * at compile time — the definition lives in `src/presets/fade-up.ts`,
+ * the `directional fade` preset by name (§8.1), resolved through the registry
+ * at compile time — the definition lives in `src/presets/fade.ts`,
  * not here (step 9 replaced the inline copy that used to live in this
  * function). The assemble config's timing overrides pass through
  * (Rule E) and `gap` is the stagger. `mode` never reaches here (validate rejects it, #120):
@@ -535,7 +536,7 @@ function assembleOn(
  * that never fires must not cancel a running animation.
  *
  * `preset: "assemble"` (§11) expands instead: the target is a container
- * and its element children each get `fade-up` in a parallel stagger
+ * and its element children each get `directional fade` in a parallel stagger
  * (see `assembleOn`); the return is still the first child's Animation.
  *
  * Returns the native WAAPI `Animation` for a single target, or the
@@ -657,7 +658,7 @@ export function animin(
 
 /**
  * Expand one assemble step inside a sequence (§11, #49): the same
- * parallel `fade-up` stagger `assembleOn` applies (gap 80, over the
+ * parallel `directional fade` stagger `assembleOn` applies (gap 80, over the
  * container's element children) — the step's target resolves to
  * container(s), and each container's children become leaf animations
  * owned by the sequence, so the sequence trigger (or `tl.play()`)

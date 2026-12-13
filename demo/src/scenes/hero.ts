@@ -36,22 +36,22 @@ export const HERO_TIMELINE: TimelineJson = {
       config: staggerSteps(
         "#hero-headline .word",
         5,
-        { preset: "fade-up", duration: 600 },
+        { preset: "fade", direction: "top", duration: 600 },
         80,
       ),
     },
     { target: "#hero-eyebrow", config: { preset: "fade", duration: 500 } },
     {
       target: "#hero-subcopy",
-      config: { preset: "fade-up", duration: 600, delay: 100 },
+      config: { preset: "fade", direction: "top", duration: 600, delay: 100 },
     },
     {
       target: "#hero-ctas",
-      config: { preset: "fade-up", duration: 600, delay: 150 },
+      config: { preset: "fade", direction: "top", duration: 600, delay: 150 },
     },
     {
       target: "#hero-card",
-      config: { preset: "zoom-in", duration: 600, delay: 200 },
+      config: { preset: "zoom", duration: 600, delay: 200 },
     },
     {
       target: "#hero-badge",
@@ -98,27 +98,27 @@ export const SCENE_A_TIMELINE: TimelineJson = {
       config: staggerSteps(
         "#scene-hero .headline .word",
         7,
-        { preset: "fade-up", duration: 600 },
+        { preset: "fade", direction: "top", duration: 600 },
         70,
       ),
     },
     {
       target: "#scene-hero .subcopy",
-      config: { preset: "fade-up", duration: 600, delay: 100 },
+      config: { preset: "fade", direction: "top", duration: 600, delay: 100 },
     },
     {
       target: "#scene-hero .ctas",
-      config: { preset: "fade-up", duration: 600, delay: 150 },
+      config: { preset: "fade", direction: "top", duration: 600, delay: 150 },
     },
     {
       target: "#scene-hero .card",
-      config: { preset: "zoom-in", duration: 600, delay: 200 },
+      config: { preset: "zoom", duration: 600, delay: 200 },
     },
     {
       config: staggerSteps(
         "#scene-hero .card .row",
         3,
-        { preset: "fade-up", duration: 500 },
+        { preset: "fade", direction: "top", duration: 500 },
         90,
         2,
       ),

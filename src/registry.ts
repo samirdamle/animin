@@ -1,7 +1,7 @@
 // Animin — preset registry (spec §8, §9.3).
 //
 // The registry is the map, not the catalogue: it holds name → definition
-// and knows nothing about the 27 built-ins except the direction mapping
+// and knows nothing about the 17 built-ins except the direction mapping
 // below. The built-in definitions live in `src/presets/` as data and
 // register themselves on import, so the core bundle (`src/index.ts` →
 // `dist/animin.min.js`) carries the registry but not the catalogue data
@@ -12,8 +12,8 @@
 // module) must be imported first. Step 12's README must lead with that
 // import; the demo gallery (D3/D4) imports the entry.
 //
-// Direction mapping (spec §8): `direction` on wipe-in / wipe-out /
-// slide-out / page-turn / shake / spin / bounce is a preset *parameter*
+// Direction mapping (spec §8): `direction` on fade / wipe /
+// page-turn / shake / spin / bounce is a preset *parameter*
 // (an edge), not the timing field —
 // the validator already keeps the two value sets apart (§3.1). A bare
 // scalar substitution cannot select an inset edge, so the registry
@@ -23,7 +23,7 @@
 // with `registerPreset` do not get this treatment — their effects are
 // used exactly as given (bare-string params still substitute).
 import { AniminError, closestMatch } from "./errors";
-import { PRESET_NAMES } from "./preset-meta";
+import { PRESET_NAMES, REMOVED_PRESETS } from "./preset-meta";
 import type { AnimationConfig, PresetDefinition } from "./types";
 
 const NAME_RE = /^[a-z][a-z0-9-]*$/;
@@ -70,15 +70,18 @@ export function registerPreset(
 export function preset(name: string): PresetDefinition {
   const def = registry.get(name);
   if (def !== undefined) return def;
+  const removed = REMOVED_PRESETS[name];
   const suggestion = closestMatch(name, PRESET_NAMES);
   throw new AniminError({
     code: "ANIMIN_UNKNOWN_PRESET",
     field: "preset",
     received: name,
     expected: "a known preset name",
-    fix: suggestion
-      ? `Did you mean "${suggestion}"?`
-      : "Use a preset from the §8 catalogue.",
+    fix: removed
+      ? `"${name}" was removed in the 17-preset consolidation (#150) — use ${removed}.`
+      : suggestion
+        ? `Did you mean "${suggestion}"?`
+        : "Use a preset from the §8 catalogue.",
   });
 }
 
@@ -159,15 +162,6 @@ function withClip(
   };
 }
 
-function withSlideTo(def: PresetDefinition, x: number | string): PresetDefinition {
-  return {
-    ...def,
-    effects: def.effects.map((p) =>
-      p.name === "translate" ? { ...p, to: { x, y: 0 } } : p,
-    ),
-  };
-}
-
 /** A finite-number param override, else the definition default. */
 function numParam(
   config: AnimationConfig | undefined,
@@ -177,6 +171,44 @@ function numParam(
 ): number {
   const v = config?.[key] ?? def.defaults[key];
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+
+/**
+ * Directional fade (#150): `direction` names travel (top = up).
+ * Enter starts opposite travel and arrives at rest; Exit leaves
+ * toward travel. The compiler inverts stops for `mode: "out"`
+ * (Rule M), so the Exit pre-inversion form starts at the travel
+ * offset — inversion then yields rest → travel offset. No edge
+ * direction = plain opacity, definition untouched.
+ */
+function withFade(
+  def: PresetDefinition,
+  config: AnimationConfig | undefined,
+): PresetDefinition {
+  const v = config?.direction;
+  if (typeof v !== "string" || !EDGES4.includes(v)) return def;
+  const d = distanceParam(config, def, 24);
+  const travel: { x: number | string; y: number | string } =
+    v === "top" ? { x: 0, y: negLength(d) }
+    : v === "bottom" ? { x: 0, y: d }
+    : v === "left" ? { x: negLength(d), y: 0 }
+    : { x: d, y: 0 };
+  const opposite =
+    v === "top" ? { x: 0, y: d }
+    : v === "bottom" ? { x: 0, y: negLength(d) }
+    : v === "left" ? { x: d, y: 0 }
+    : { x: negLength(d), y: 0 };
+  const from = config?.mode === "out" ? travel : opposite;
+  return {
+    ...def,
+    // Surface the effective distance so --an-distance rides along,
+    // as it did on the old directional presets.
+    defaults: { ...def.defaults, distance: d },
+    effects: [
+      ...def.effects,
+      { name: "translate" as const, from, to: { x: 0, y: 0 } },
+    ],
+  };
 }
 
 /**
@@ -318,28 +350,14 @@ export function resolvePreset(
 ): PresetDefinition | undefined {
   const def = registry.get(name);
   if (def === undefined) return undefined;
-  if (name === "wipe-in" || name === "wipe-out") {
+  if (name === "fade") return withFade(def, config);
+  if (name === "wipe") {
     const edge = effectiveEdge(
       config,
       EDGES4,
       def.defaults.direction ?? "bottom",
     );
-    const hidden = WIPE_INSETS[edge];
-    return name === "wipe-in"
-      ? withClip(def, hidden, "inset(0)")
-      : withClip(def, "inset(0)", hidden);
-  }
-  if (name === "slide-out") {
-    const edge = effectiveEdge(
-      config,
-      EDGES2,
-      def.defaults.direction ?? "left",
-    );
-    // Left is the definition's `-distance` form (compiler
-    // substitution, #121); right needs the positive spelling.
-    return edge === "left"
-      ? def
-      : withSlideTo(def, distanceParam(config, def, 64));
+    return withClip(def, WIPE_INSETS[edge], "inset(0)");
   }
   if (name === "page-turn") return withPageTurn(def, config);
   if (name === "shake") return withShake(def, config);

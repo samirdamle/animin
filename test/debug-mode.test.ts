@@ -215,7 +215,7 @@ describe("gallery debug blocks (#125, #131)", () => {
   it("debug off: every block hidden; on via ?debug=true: visible below code, not run yet", () => {
     mountGalleryWithDebug("/");
     const blocks = Array.from(document.querySelectorAll(".card-debug"));
-    expect(blocks).toHaveLength(23);
+    expect(blocks).toHaveLength(18);
     expect(blocks.every((b) => (b as HTMLElement).hidden)).toBe(true);
 
     mountGalleryWithDebug("/?debug=true");
@@ -229,7 +229,7 @@ describe("gallery debug blocks (#125, #131)", () => {
     expect(debugText("fade")).not.toContain("resolvedConfig");
   });
 
-  it("fade + zoom-in at 8000ms: verify lines pass, effective CSS matches live run, no JSON", () => {
+  it("fade + zoom at 8000ms: verify lines pass, effective CSS matches live run, no JSON", () => {
     vi.useFakeTimers();
     mountGalleryWithDebug("/?debug=true");
     // Run fade at the applied 4000 ms panel default (#134) first,
@@ -247,7 +247,7 @@ describe("gallery debug blocks (#125, #131)", () => {
     slider.dispatchEvent(new Event("change", { bubbles: true }));
     vi.advanceTimersByTime(22 * 40);
 
-    for (const preset of ["fade", "zoom-in"]) {
+    for (const preset of ["fade", "zoom"]) {
       const text = debugText(preset);
       // Verification first: every field passes against the live run.
       expect(text).toContain("Debug — verify config → live");
@@ -285,8 +285,8 @@ describe("gallery debug blocks (#125, #131)", () => {
       );
     }
     // Zoom-in's two beats are visible in stops and rendered keyframes.
-    expect(debugText("zoom-in")).toContain("keyframes 3 stops @ 0% 50% 100%");
-    expect(debugText("zoom-in")).toContain("50% {");
+    expect(debugText("zoom")).toContain("keyframes 3 stops @ 0% 50% 100%");
+    expect(debugText("zoom")).toContain("50% {");
     expect(debugText("fade")).toContain("0% { opacity: 0;");
   });
 

@@ -37,7 +37,7 @@ import {
   compile,
   type CompiledAnimation,
 } from "./compile";
-import { PRESET_META, PRESET_NAMES } from "./preset-meta";
+import { PRESET_META, PRESET_NAMES, REMOVED_PRESETS } from "./preset-meta";
 import { animin, sequence } from "./playback";
 import { resolvePreset } from "./registry";
 import { wireTrigger } from "./triggers";
@@ -82,7 +82,7 @@ function parseValue(raw: string): unknown {
   return raw;
 }
 
-/** `<div data-animin="fade-up">` — what a warning names (§10.2). */
+/** `<div data-animin="fade">` — what a warning names (§10.2). */
 function describe(el: Element): string {
   const preset = el.getAttribute("data-animin");
   const cls = el.getAttribute("class");
@@ -259,9 +259,12 @@ export function parseSequenceString(value: string): SequenceStringParse {
       fail(`empty group near "${peek() || "end of string"}" — add a preset name`);
     }
     if (!PRESET_NAMES.includes(name)) {
+      const removed = REMOVED_PRESETS[name];
       const hint = suggestion(name, PRESET_NAMES);
       fail(
-        `unknown preset "${name}"${hint ? ` — did you mean "${hint}"?` : ""}`,
+        removed
+          ? `unknown preset "${name}" — removed in the 17-preset consolidation (#150); use ${removed}`
+          : `unknown preset "${name}"${hint ? ` — did you mean "${hint}"?` : ""}`,
       );
     }
     const cfg: AnimationConfig = { preset: name };
@@ -537,7 +540,7 @@ const iter = (t: CompiledAnimation["timing"]): string =>
  * author's inline `transform-origin` still wins over the rule.
  * Transform animations additionally get an SVG-scoped rule carrying
  * the §11 `transform-box:fill-box` + origin (centre unless compiled
- * otherwise), so `.an-zoom-in` on a `<path>` scales around the shape
+ * otherwise), so `.an-zoom` on a `<path>` scales around the shape
  * like `animin()` does; HTML targets keep their sane defaults.
  */
 function classRule(selector: string, c: CompiledAnimation): string {
@@ -797,7 +800,7 @@ export function scan(root?: Element | Document): void {
   const scope: Element | Document =
     node?.nodeType === 1 ? (node as Element) : doc;
 
-  // Preset classes (§10.3): one query for all 27 names; each distinct
+  // Preset classes (§10.3): one query for all 17 names; each distinct
   // preset compiles once with defaults and its class rule is injected.
   // `draw-in` / `assemble` cannot live in a stylesheet — they go
   // through `animin()`, as §10.3 requires for draw-in.

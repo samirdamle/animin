@@ -23,7 +23,7 @@
 // - Rule A: when `effects` wins, the preset (name and parameters) is
 //   ignored entirely — no error, including no unknown-preset error.
 // - `effects: []` counts as absent (no effects); `effects: "x"` errors.
-// - The `direction` name overlap (timing field vs wipe/slide-out preset
+// - The `direction` name overlap (timing field vs fade/wipe preset
 //   parameter, spec §8) is resolved by value: timing values
 //   (normal/reverse/...) are the timing field; edge values
 //   (top/bottom/left/right) are the preset parameter. The sets are
@@ -41,7 +41,7 @@ import {
   isRegisteredEasing,
   STEPS_RE,
 } from "./easings";
-import { PRESET_META, PRESET_NAMES } from "./preset-meta";
+import { PRESET_META, PRESET_NAMES, REMOVED_PRESETS } from "./preset-meta";
 import type {
   AniminErrorCode,
   AnimationConfig,
@@ -490,15 +490,18 @@ function validateAnimation(
     });
   } else if (hasPreset && isStr(cfg.preset)) {
     if (meta === undefined) {
+      const removed = REMOVED_PRESETS[cfg.preset];
       const suggestion = closestMatch(cfg.preset, PRESET_NAMES);
       fail(
         errors,
         j(path, "preset"),
         cfg.preset,
         "a known preset name",
-        suggestion
-          ? `Did you mean "${suggestion}"?`
-          : `Valid presets are: ${PRESET_NAMES.join(", ")}.`,
+        removed
+          ? `"${cfg.preset}" was removed in the 17-preset consolidation (#150) — use ${removed}.`
+          : suggestion
+            ? `Did you mean "${suggestion}"?`
+            : `Valid presets are: ${PRESET_NAMES.join(", ")}.`,
         undefined,
         "ANIMIN_UNKNOWN_PRESET",
       );
@@ -510,14 +513,14 @@ function validateAnimation(
       }
     }
   } else if (hasPreset) {
-    fail(errors, j(path, "preset"), cfg.preset, "a preset name string", `Use preset: "fade-up".`);
+    fail(errors, j(path, "preset"), cfg.preset, "a preset name string", `Use preset: "fade".`);
   } else if (!hasEffects || (Array.isArray(cfg.effects) && cfg.effects.length === 0)) {
     fail(
       errors,
       "preset|effects",
       { preset: cfg.preset ?? null, effects: cfg.effects ?? null },
       'one of "preset" or "effects"',
-      'Add preset: "fade-up", or effects: [{ name: "opacity", from: 0, to: 1 }]',
+      'Add preset: "fade", or effects: [{ name: "opacity", from: 0, to: 1 }]',
       'one of "preset" or "effects" is required',
     );
   }
@@ -540,7 +543,7 @@ function validateAnimation(
   chk(cfg, "iterations", path, errors, (v) => v === "infinite" || (isNum(v) && v >= 1), 'a number ≥ 1 or "infinite"', "Use iterations: 1.");
 
   // `direction`: the timing field, unless the value is a preset edge
-  // (wipe-in/out, slide-out, page-turn) — the two value sets are disjoint.
+  // (fade, wipe, page-turn) — the two value sets are disjoint.
   if ("direction" in cfg) {
     const v = cfg.direction;
     const edgeKind = meta !== undefined ? meta[2].direction : undefined;
@@ -557,7 +560,7 @@ function validateAnimation(
           : edgeKind !== undefined
             ? `one of: ${quoted(TIMING_DIRECTIONS)}, or a preset direction`
             : `one of: ${quoted(TIMING_DIRECTIONS)}`,
-        // Page-turn / slide-out edges are left/right only (#110):
+        // Page-turn edges are left/right only (#110):
         // up/down get the concrete fix, not the timing default.
         edgeKind === "e2"
           ? `Use direction: "left" or "right".`
@@ -585,6 +588,22 @@ function validateAnimation(
       "Remove mode.",
     );
   }
+  // Directional fade (#150): distance only means something with a
+  // travel direction — reject instead of silently ignoring.
+  if (
+    !effectsWin &&
+    presetName === "fade" &&
+    "distance" in cfg &&
+    !(typeof cfg.direction === "string" && EDGES4.includes(cfg.direction))
+  ) {
+    fail(
+      errors,
+      j(path, "distance"),
+      cfg.distance,
+      "a direction to travel in",
+      'Add direction: "top" (or bottom/left/right), or remove distance.',
+    );
+  }
   checkEnum(cfg, "interrupt", ["cancel", "finish"], path, errors);
   checkEnum(cfg, "reducedMotion", ["auto", "opacity", "instant", "off"], path, errors);
   checkTarget(cfg, path, errors);
@@ -599,7 +618,7 @@ function validateStep(
   errors: AniminError[],
 ): void {
   if (!isRecord(step)) {
-    fail(errors, path, step, "a step object", `Use { config: { preset: "fade-up" } }.`);
+    fail(errors, path, step, "a step object", `Use { config: { preset: "fade" } }.`);
     return;
   }
   checkUnknownFields(step, STEP_FIELDS, path, errors);
@@ -607,7 +626,7 @@ function validateStep(
   checkTarget(step, path, errors);
   const config = step.config;
   if (!("config" in step) || !isRecord(config)) {
-    fail(errors, j(path, "config"), "config" in step ? config : undefined, "a config object", `Use config: { preset: "fade-up" }.`);
+    fail(errors, j(path, "config"), "config" in step ? config : undefined, "a config object", `Use config: { preset: "fade" }.`);
     return;
   }
   if ("steps" in config) validateSequence(config, j(path, "config"), opts, errors);
@@ -696,7 +715,7 @@ export function validate(config: unknown): ValidationResult {
         "config",
         config,
         "a config object",
-        'Pass an object like { preset: "fade-up" }.',
+        'Pass an object like { preset: "fade" }.',
       );
       return { valid: false, errors };
     }
