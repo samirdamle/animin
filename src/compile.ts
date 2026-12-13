@@ -24,7 +24,7 @@
 // WAAPI-only (§4.3).
 //
 // Presets resolve through the injected `resolvePreset` (the registry,
-// step 9 — `src/registry.ts`, with the 26 definitions in
+// step 9 — `src/registry.ts`, with the 27 definitions in
 // `src/presets/`). The compiler never imports the catalogue itself:
 // the data stays out of the core bundle (spec §13). Without a
 // resolver, any preset throws `ANIMIN_UNKNOWN_PRESET`.
@@ -35,15 +35,17 @@ import { PRESET_META, PRESET_NAMES } from "./preset-meta";
 import {
   PRIMITIVES,
   TRANSFORM_DEFS,
+  cssProperty,
   len,
+  maskProps,
   primitiveByCss,
-  primitiveByWaapi,
   renderTiltTransform,
 } from "./primitives";
 import type {
   AnimationConfig,
   KeyframeEntry,
   Length,
+  MaskValue,
   PresetDefinition,
   PrimitiveConfig,
   PrimitiveName,
@@ -375,7 +377,17 @@ function primStops(p: PrimitiveConfig, inverted: boolean): PrimStops {
       },
     ];
   }
-  if (inverted) {
+  if (inverted && p.name === "mask") {
+    // Rule M for mask (#146): inversion toggles reveal ↔ hide and
+    // keeps the front travelling the same direction — Exit removes
+    // behind the front (top first for direction "bottom"), it does
+    // not retreat the reveal. A plain from ↔ to swap would shrink
+    // the visible region from the far edge instead.
+    stops = stops.map((s) => ({
+      offset: s.offset,
+      value: { ...(s.value as MaskValue), hide: !(s.value as MaskValue).hide },
+    }));
+  } else if (inverted) {
     // Rule M: from ↔ to swap, keyframe arrays reverse (offsets mirror).
     stops = stops
       .map((s) => ({ offset: 1 - s.offset, value: s.value }))
@@ -426,7 +438,7 @@ function mergeStops(prims: PrimStops[]): Keyframe[] {
     tilt?.stops
       .map((s) => (s.value as TiltValue).perspective)
       .find((v) => v !== undefined) ?? 1000;
-  return offsets.map((offset) => {
+  const merged = offsets.map((offset) => {
     const kf: Record<string, string | number> = { offset };
     if (tilt !== undefined) {
       // Locked 3D order (#108): perspective, translate3d, rotateX,
@@ -458,6 +470,19 @@ function mergeStops(prims: PrimStops[]): Keyframe[] {
     }
     return kf as Keyframe;
   });
+  // Mask companions (#146): size/repeat/position ride with the
+  // gradient — position carries the motion (gradients themselves
+  // do not interpolate), and `-webkit-mask-image` covers Safari.
+  const mask = prims.find((p) => p.name === "mask");
+  if (mask !== undefined) {
+    merged.forEach((kf, i) => {
+      Object.assign(
+        kf,
+        maskProps(valueAt(mask.stops, offsets[i]) as MaskValue),
+      );
+    });
+  }
+  return merged;
 }
 
 /**
@@ -516,7 +541,7 @@ function renderCssText(name: string, keyframes: Keyframe[], primNames: ReadonlyS
         }
         // The CSS property name comes from the primitive table, not
         // the WAAPI camelCase key (step 3's `clipPath` bug).
-        const prop = primitiveByWaapi(k)?.css ?? k;
+        const prop = cssProperty(k);
         return `${prop}:${cssValue(prop, String(v), kf.offset as number, primNames)}`;
       })
       .join(";");
@@ -687,7 +712,24 @@ export function compile(
       // held by the default `both` fill); an animation with no
       // opacity primitive degrades to no keyframes at all — its end
       // state is its natural state.
+      const maskPrim = prims.find((p) => p.name === "mask");
       prims = prims.filter((p) => p.name === "opacity");
+      if (prims.length === 0 && maskPrim !== undefined) {
+        // Gradient-fade (#146) has no opacity primitive, but its
+        // reduced form is a plain opacity fade (≤ 200 ms via
+        // `degraded()`), not a static end state: enter fades in,
+        // exit (mask hide) fades out.
+        const hide = (valueAt(maskPrim.stops, 1) as MaskValue).hide === true;
+        prims = [
+          {
+            name: "opacity",
+            stops: [
+              { offset: 0, value: hide ? 1 : 0 },
+              { offset: 1, value: hide ? 0 : 1 },
+            ],
+          },
+        ];
+      }
     }
   }
 

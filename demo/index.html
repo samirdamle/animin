@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Animin — Mighty Tiny Animation Library</title>
-  <meta name="description" content="Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 26 presets.">
+  <meta name="description" content="Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 27 presets.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -55,7 +55,7 @@
         <div class="hero-copy">
           <h1 id="hero-headline"><span class="word">Animin</span><br><span class="word">Mighty</span> <span class="word">Tiny</span> <span class="word">Animation</span> <span class="word">Library</span></h1>
           <p id="hero-eyebrow" class="eyebrow">V{{ANIMIN_VERSION}}</p>
-          <p id="hero-subcopy">Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 26 presets.</p>
+          <p id="hero-subcopy">Animin is the most versatile animation library on the web. And the smallest. Zero dependencies. Add motion to your apps with 27 presets.</p>
           <p id="hero-ctas" class="ctas">
             <a class="button primary" href="#gallery">See it move</a>
             <button type="button" class="button secondary" data-copy-text="npm i @samirdamle/animin">npm i @samirdamle/animin</button>
@@ -90,7 +90,7 @@ animin(el, { preset: "fade-up" });</code></pre>
          placeholder is replaced by scripts/build-demo.mjs. -->
     <section id="gallery" aria-labelledby="gallery-heading">
       <h2 id="gallery-heading">Preset gallery</h2>
-      <p>All 26 presets on 22 tiles, with the panel defaults applied — duration 4000 ms, distance 100 px, stagger gap 320 ms where they apply. One panel, one set of values — but not every control applies to every tile: Duration, Delay, Easing, and Loop apply to all 22; Mode (Enter/Exit) to 12; Direction to 7 (three of those Left/Right only); Distance to 7; Stagger gap to 1 (Assemble). Turn Loop on and all 22 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs and the source of truth: it follows the panel where a control applies, and stays put where it doesn&rsquo;t.</p>
+      <p>All 27 presets on 23 tiles, with the panel defaults applied — duration 4000 ms, distance 100 px, stagger gap 320 ms where they apply. One panel, one set of values — but not every control applies to every tile: Duration, Delay, Easing, and Loop apply to all 23; Mode (Enter/Exit) to 13; Direction to 8 (three of those Left/Right only); Distance to 7; Stagger gap to 1 (Assemble). Turn Loop on and all 23 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs and the source of truth: it follows the panel where a control applies, and stays put where it doesn&rsquo;t.</p>
       <p class="motion-note" data-motion-note hidden>Reduced motion is on — gallery animations jump to the end state instead of playing at the duration you pick, and Loop and Play are off while it is on. Turn off Reduce motion above to preview them at full duration.</p>
       {{GALLERY}}
     </section>
@@ -159,11 +159,11 @@ animin(el, { preset: "fade-up" });</code></pre>
             </div>
             <div class="panel">
               <p class="panel-title">Size is a feature</p>
-              <p>19,456 bytes, enforced by a test. Every byte earns its place.</p>
+              <p>20,480 bytes, enforced by a test. Every byte earns its place.</p>
             </div>
           </div>
           <div class="deck-screen" id="deck-s3" hidden>
-            <p class="bignum">19 kB</p>
+            <p class="bignum">20 kB</p>
             <p class="headline">The smallest big animation library.</p>
             <p class="subcopy">npm i @samirdamle/animin</p>
           </div>
@@ -445,7 +445,7 @@ animin(el, { preset: "fade-up" });</code></pre>
 
       <h3>Size</h3>
       <p><span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span></p>
-      <p>Core ≤ 19,456 bytes gzipped. Measured on every change; a stale figure is a bug.</p>
+      <p>Core ≤ 20,480 bytes gzipped. Measured on every change; a stale figure is a bug.</p>
 
       <h3>Determinism</h3>
       <p>Same config, same motion, every time. No counters, no randomness, no time-of-day dependence. The two squares below run one config on two elements, in sync.</p>

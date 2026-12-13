@@ -23,7 +23,7 @@
 
 import { AniminError } from "./errors";
 import { compile } from "./compile";
-import { primitiveByWaapi } from "./primitives";
+import { cssProperty } from "./primitives";
 import { resolvePreset } from "./registry";
 import {
   mergeEventOverrides,
@@ -208,7 +208,7 @@ function fallbackAnim(
   const snap: Array<[string, string]> = [];
   for (const [k, v] of Object.entries(last)) {
     if (k === "offset" || k === "easing") continue;
-    const css = primitiveByWaapi(k)?.css ?? k;
+    const css = cssProperty(k);
     snap.push([css, style.getPropertyValue(css)]);
     style.setProperty(css, String(v));
   }

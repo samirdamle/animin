@@ -111,6 +111,34 @@
       },
       "additionalProperties": false
     },
+    "MaskValue": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        },
+        "softness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "hide": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "KeyframeEntry": {
       "type": "object",
       "properties": {
@@ -136,6 +164,9 @@
             },
             {
               "$ref": "#/$defs/TiltValue"
+            },
+            {
+              "$ref": "#/$defs/MaskValue"
             }
           ]
         },
@@ -162,7 +193,8 @@
             "filter",
             "clip-path",
             "stroke-dashoffset",
-            "tilt"
+            "tilt",
+            "mask"
           ]
         },
         "from": {
@@ -187,6 +219,9 @@
             },
             {
               "$ref": "#/$defs/TiltValue"
+            },
+            {
+              "$ref": "#/$defs/MaskValue"
             }
           ]
         },
@@ -212,6 +247,9 @@
             },
             {
               "$ref": "#/$defs/TiltValue"
+            },
+            {
+              "$ref": "#/$defs/MaskValue"
             }
           ]
         },
@@ -241,6 +279,9 @@
                   },
                   {
                     "$ref": "#/$defs/TiltValue"
+                  },
+                  {
+                    "$ref": "#/$defs/MaskValue"
                   }
                 ]
               },
@@ -316,6 +357,7 @@
             "zoom-in",
             "blur-in",
             "wipe-in",
+            "gradient-fade",
             "page-turn",
             "fade-out",
             "rise-out",
@@ -486,6 +528,11 @@
           "type": "number",
           "minimum": -2000,
           "maximum": 2000
+        },
+        "softness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       },
       "additionalProperties": false

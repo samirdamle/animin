@@ -404,6 +404,60 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="wipe-in"`.
 
+### `gradient-fade`
+
+Reveal with a soft travelling gradient fade.
+
+Natural direction: `in` — `{ preset: "gradient-fade", mode: "out" }` inverts it at compile time (Rule M).
+
+Config (as the demo gallery card runs it):
+
+```json
+{
+  "preset": "gradient-fade",
+  "duration": 600,
+  "easing": "smooth",
+  "direction": "bottom",
+  "softness": 0.35
+}
+```
+
+Compiled keyframes (`an-b12240`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+
+```json
+[
+  {
+    "offset": 0,
+    "maskImage": "linear-gradient(to bottom, black 74.074074%, transparent 100%)",
+    "webkitMaskImage": "linear-gradient(to bottom, black 74.074074%, transparent 100%)",
+    "maskSize": "100% 135%",
+    "maskRepeat": "no-repeat",
+    "maskPosition": "0 385.714286%",
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+  },
+  {
+    "offset": 1,
+    "maskImage": "linear-gradient(to bottom, black 74.074074%, transparent 100%)",
+    "webkitMaskImage": "linear-gradient(to bottom, black 74.074074%, transparent 100%)",
+    "maskSize": "100% 135%",
+    "maskRepeat": "no-repeat",
+    "maskPosition": "0 0%"
+  }
+]
+```
+
+CSS-variable form — write these on the element and the generated `@keyframes` rule reads them (§4.2, §10.3):
+
+```css
+  --an-duration: 600ms;
+  --an-delay: 0ms;
+  --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
+  --an-iterations: 1;
+  --an-mask: linear-gradient(to bottom, black 74.074074%, transparent 100%);
+```
+
+Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="gradient-fade"`.
+
 ### `page-turn`
 
 Turn like a page, hinged at the left or right edge.

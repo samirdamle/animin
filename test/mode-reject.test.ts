@@ -35,7 +35,7 @@ describe("mode reject on direction-neutral presets (#120)", () => {
       "pulse", "shake", "bounce", "wiggle", "heartbeat",
       "float", "spin", "marquee", "ken-burns", "assemble",
     ]);
-    expect(DIRECTIONAL).toHaveLength(16);
+    expect(DIRECTIONAL).toHaveLength(17);
   });
 
   it("JS config: every neutral preset × mode rejects with field/expected/fix", () => {

@@ -283,8 +283,8 @@ export function parseSequenceString(value: string): SequenceStringParse {
       }
       const key = tok.slice(0, colon);
       const raw = tok.slice(colon + 1);
-      if (!["dur", "del", "eas", "dir", "dist", "ang", "per", "dep"].includes(key)) {
-        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist", "ang", "per", "dep"]);
+      if (!["dur", "del", "eas", "dir", "dist", "ang", "per", "dep", "soft"].includes(key)) {
+        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist", "ang", "per", "dep", "soft"]);
         fail(
           `unknown option "${tok}"${hint ? ` — did you mean "${hint}:"?` : ""}`,
         );
@@ -328,6 +328,16 @@ export function parseSequenceString(value: string): SequenceStringParse {
           fail(`"${tok}" does not apply to preset "${name}"`);
         }
         cfg.direction = edge as AnimationConfig["direction"];
+      } else if (key === "soft") {
+        // Gradient-fade softness (#146): a bare 0–1 number; the
+        // range check rides validate() at the end, so an
+        // out-of-range value fails the whole string.
+        const m = /^(-?\d+(?:\.\d+)?)$/.exec(raw);
+        if (!m) fail(`bad softness "${tok}" — use e.g. "soft:0.35"`);
+        if (PRESET_META[name][2].softness === undefined) {
+          fail(`"${tok}" does not apply to preset "${name}"`);
+        }
+        cfg.softness = Number((m as RegExpExecArray)[1]);
       } else if (key === "dist") {
         const m = /^(-?\d+(?:\.\d+)?)(px)?$/.exec(raw);
         if (!m) fail(`bad distance "${tok}" — use e.g. "dist:24" or "dist:48px"`);
@@ -787,7 +797,7 @@ export function scan(root?: Element | Document): void {
   const scope: Element | Document =
     node?.nodeType === 1 ? (node as Element) : doc;
 
-  // Preset classes (§10.3): one query for all 26 names; each distinct
+  // Preset classes (§10.3): one query for all 27 names; each distinct
   // preset compiles once with defaults and its class rule is injected.
   // `draw-in` / `assemble` cannot live in a stylesheet — they go
   // through `animin()`, as §10.3 requires for draw-in.

@@ -1,4 +1,4 @@
-// Animin — the eight primitives (spec §4.1; tilt = 3D perspective, #108).
+// Animin — the nine primitives (spec §4.1; tilt #108, mask #146).
 //
 // One table, both paths. Each primitive's CSS property name, WAAPI
 // property name, `--an-*` variable(s), identity default (Rule F),
@@ -10,6 +10,7 @@
 import type {
   FilterValue,
   Length,
+  MaskValue,
   PrimitiveName,
   PrimitiveValue,
   ScaleValue,
@@ -182,7 +183,81 @@ export const PRIMITIVES: Record<PrimitiveName, PrimitiveDef> = {
     varRef: (s) => tiltVarRef(s, "from"),
     varRefTo: (s) => tiltVarRef(s, "to"),
   },
+  mask: {
+    css: "mask-image",
+    waapi: "maskImage",
+    vars: ["--an-mask"],
+    identity: { at: 1 },
+    render: (v) => renderMask(v as MaskValue),
+    varValues: (v) => [renderMask(v as MaskValue)],
+    varRef: wholeVar("--an-mask"),
+  },
 };
+
+/**
+ * The travelling mask (spec §4.1, #146). Direction names travel:
+ * `"bottom"` runs the front top → bottom, revealing behind it
+ * (black = visible, transparent = hidden). Browsers do not
+ * interpolate `mask-image` gradients (the change is discrete), so
+ * the gradient is fixed and `mask-position` carries the motion:
+ * the mask image is `1 + softness` of the element along the travel
+ * axis — a fully-visible segment plus the feather — and its offset
+ * moves the front across. `hide` swaps the gradient stops
+ * (transparent behind the front, black ahead) so removal travels
+ * the same direction. No translation of the element, no opacity:
+ * only the mask moves.
+ */
+export function renderMask(v: MaskValue): string {
+  const dir = v.direction ?? "bottom";
+  const soft = v.softness ?? 0.35;
+  return v.hide
+    ? `linear-gradient(to ${dir}, transparent 0%, black ${fmt((soft / (1 + soft)) * 100)}%)`
+    : `linear-gradient(to ${dir}, black ${fmt(100 / (1 + soft))}%, transparent 100%)`;
+}
+
+/** The full mask keyframe properties for one mask value (#146). */
+export function maskProps(v: MaskValue): Record<string, string> {
+  const dir = v.direction ?? "bottom";
+  // A zero feather still needs a hair of oversize: mask-position
+  // percentages align against (element − image), which is zero
+  // when the image is exactly the element's size.
+  const soft = Math.max(v.softness ?? 0.35, 0.001);
+  const at = v.at ?? 1;
+  const size = 1 + soft;
+  const vertical = dir === "bottom" || dir === "top";
+  // Image offset along the travel axis, as a fraction of the
+  // element. Reveal: the leading edge starts at the near edge and
+  // travels `size` across. Hide: the trailing edge does the same,
+  // shifted by the feather so the element starts fully visible.
+  const offset = v.hide
+    ? dir === "bottom" || dir === "right"
+      ? -soft + at * size
+      : -at * size
+    : dir === "bottom" || dir === "right"
+      ? -(1 - at) * size
+      : (1 - at) * size;
+  // mask-position % aligns that % point of the image with that %
+  // point of the element: offset = (1 − size) × P.
+  const pos = `${fmt((offset / (1 - size)) * 100)}%`;
+  return {
+    maskImage: renderMask(v),
+    webkitMaskImage: renderMask(v),
+    maskSize: vertical
+      ? `100% ${fmt(size * 100)}%`
+      : `${fmt(size * 100)}% 100%`,
+    maskRepeat: "no-repeat",
+    maskPosition: vertical ? `0 ${pos}` : `${pos} 0`,
+  };
+}
+
+/** WAAPI property → CSS property, incl. the mask companions (#146). */
+export function cssProperty(waapi: string): string {
+  if (waapi === "webkitMaskImage") return "-webkit-mask-image";
+  if (waapi.startsWith("mask")) {
+    return waapi.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  }
+  return primitiveByWaapi(waapi)?.css ?? waapi;
+}
 
 /** Transform primitives in the locked order (spec §4.1): tilt, translate, rotate, scale. */
 export const TRANSFORM_DEFS = [

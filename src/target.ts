@@ -92,8 +92,9 @@ export function resolveOrigins(
  *   transform/opacity back.
  * - `restore()` puts back the pre-run inline values of exactly
  *   the properties this module wrote: `transform-box`,
- *   `transform-origin`, `stroke-dasharray`, and — only when
- *   `frozen` was given — `transform` and `opacity`. Without
+ *   `transform-origin`, `stroke-dasharray`, the author's
+ *   `mask-image` when the run animates a mask (#146), and — only
+ *   when `frozen` was given — `transform` and `opacity`. Without
  *   `frozen` it never touches transform/opacity, so a host's own
  *   mid-run inline changes are not clobbered. Calling it twice
  *   is the same as calling it once, and it is safe on a detached
@@ -108,16 +109,19 @@ export function applyTargetEffect(
   // Exactly the properties this call may write — transform/opacity
   // only for a freeze, so a plain run's restore cannot clobber a
   // host's own mid-run inline changes to them.
-  const props =
-    frozen === undefined
-      ? ["transform-box", "transform-origin", "stroke-dasharray"]
-      : [
-          "transform-box",
-          "transform-origin",
-          "stroke-dasharray",
-          "transform",
-          "opacity",
-        ];
+  const hasMask = compiled.keyframes.some((kf) => kf.maskImage !== undefined);
+  const props = [
+    "transform-box",
+    "transform-origin",
+    "stroke-dasharray",
+    // Author mask (#146): snapshotted only when the run animates a
+    // mask, restored exactly on cancel/remove — the animation
+    // overrides it while running, never permanently.
+    ...(hasMask
+      ? ["mask-image", "-webkit-mask-image", "mask-size", "mask-position", "mask-repeat"]
+      : []),
+    ...(frozen === undefined ? [] : ["transform", "opacity"]),
+  ];
   const prev = props.map((p) => style.getPropertyValue(p));
   const restore = (): void => {
     props.forEach((p, i) => style.setProperty(p, prev[i]));

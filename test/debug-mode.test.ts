@@ -215,7 +215,7 @@ describe("gallery debug blocks (#125, #131)", () => {
   it("debug off: every block hidden; on via ?debug=true: visible below code, not run yet", () => {
     mountGalleryWithDebug("/");
     const blocks = Array.from(document.querySelectorAll(".card-debug"));
-    expect(blocks).toHaveLength(22);
+    expect(blocks).toHaveLength(23);
     expect(blocks.every((b) => (b as HTMLElement).hidden)).toBe(true);
 
     mountGalleryWithDebug("/?debug=true");
@@ -245,7 +245,7 @@ describe("gallery debug blocks (#125, #131)", () => {
     slider.dispatchEvent(new Event("input", { bubbles: true }));
     expect(debugText("fade")).toContain("✗ duration 8000ms → 4000ms");
     slider.dispatchEvent(new Event("change", { bubbles: true }));
-    vi.advanceTimersByTime(21 * 40);
+    vi.advanceTimersByTime(22 * 40);
 
     for (const preset of ["fade", "zoom-in"]) {
       const text = debugText(preset);
@@ -341,7 +341,7 @@ describe("gallery debug blocks (#125, #131)", () => {
     document
       .querySelector<HTMLButtonElement>("[data-panel-loop]")!
       .click();
-    vi.advanceTimersByTime(21 * 40);
+    vi.advanceTimersByTime(22 * 40);
     const text = debugText("spin");
     expect(text).toContain("✓ iterations infinite → infinite");
     expect(text).toContain("animation-iteration-count: infinite;");
@@ -352,7 +352,7 @@ describe("gallery debug blocks (#125, #131)", () => {
     vi.useFakeTimers();
     mountGalleryWithDebug("/?debug=true");
     document.querySelector<HTMLButtonElement>("[data-panel-play]")!.click();
-    vi.advanceTimersByTime(21 * 40);
+    vi.advanceTimersByTime(22 * 40);
     for (const block of Array.from(document.querySelectorAll(".card-debug"))) {
       const preset = block.closest(".gallery-card")?.getAttribute("data-preset");
       expect(block.textContent, preset ?? "?").not.toContain("✗");

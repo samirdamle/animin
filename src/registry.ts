@@ -1,7 +1,7 @@
 // Animin — preset registry (spec §8, §9.3).
 //
 // The registry is the map, not the catalogue: it holds name → definition
-// and knows nothing about the 26 built-ins except the direction mapping
+// and knows nothing about the 27 built-ins except the direction mapping
 // below. The built-in definitions live in `src/presets/` as data and
 // register themselves on import, so the core bundle (`src/index.ts` →
 // `dist/animin.min.js`) carries the registry but not the catalogue data

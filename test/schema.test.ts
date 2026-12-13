@@ -37,6 +37,7 @@ describe("schema invariants", () => {
       "ClipPathValue",
       "FilterValue",
       "KeyframeEntry",
+      "MaskValue",
       "PrimitiveConfig",
       "ScaleValue",
       "SequenceConfig",
@@ -56,11 +57,11 @@ describe("schema invariants", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("carries the full 26-preset enum", () => {
+  it("carries the full 27-preset enum", () => {
     const preset = schema.$defs.AnimationConfig.properties.preset;
     expect(preset.type).toBe("string");
     expect([...preset.enum].sort()).toEqual([...PRESET_NAMES].sort());
-    expect(preset.enum).toHaveLength(26);
+    expect(preset.enum).toHaveLength(27);
   });
 
   it("carries the numeric constraints", () => {
