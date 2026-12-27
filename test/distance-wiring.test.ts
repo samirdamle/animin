@@ -231,7 +231,7 @@ describe("distance wiring (#121)", () => {
       expect(parsed.errors, preset).toEqual([]);
       expect(parsed.config.distance, preset).toBe(40);
       expect(compile(parsed.config, resolvePreset).name, preset).toBe(js.name);
-      const str = parseSequenceString(`${preset} dist:40`);
+      const str = parseSequenceString(`${preset} dst:40`);
       expect(str.error, preset).toBeUndefined();
       const leaf = (str.config as { steps?: Array<{ config: AnimationConfig }> })
         .steps
@@ -247,9 +247,9 @@ describe("distance wiring (#121)", () => {
       `<div data-animin="assemble" data-animin-distance="48"><span></span></div>`,
     );
     expect(parseAttributes(node).config.distance).toBe(48);
-    expect(parseSequenceString("assemble dist:48").error).toBeUndefined();
-    // String dist: on a non-distance preset fails the whole string.
-    const bad = parseSequenceString("ken-burns dist:10");
+    expect(parseSequenceString("assemble dst:48").error).toBeUndefined();
+    // String dst: on a non-distance preset fails the whole string.
+    const bad = parseSequenceString("ken-burns dst:10");
     expect(bad.config).toBeUndefined();
     expect(bad.error).toContain('does not apply to preset "ken-burns"');
   });

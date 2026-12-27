@@ -112,7 +112,7 @@ describe("validation + surfaces", () => {
     expect(validate({ preset: "fade", direction: "BR" as never }).valid).toBe(true); // uppercase accepted
   });
   it("sequence string dir:/org: incl uppercase; mc/org errors strict", () => {
-    const ok = parseSequenceString("zoom ent org:BR + fade dir:br dist:24");
+    const ok = parseSequenceString("zoom ent org:BR + fade dir:br dst:24");
     expect(ok.error).toBeUndefined();
     expect(JSON.stringify(ok.config)).toContain('"origin":"br"');
     expect(parseSequenceString("fade dir:mc").error).toContain("mc = no travel");

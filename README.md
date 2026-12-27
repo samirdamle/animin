@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-20761%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-22784%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -74,7 +74,7 @@ recommended path for custom effects.
 
 A whole sequence fits in one attribute too — `+` runs in parallel,
 `|` in series, parentheses group, options ride along
-(`dur:`/`del:`/`eas:`/`dir:`/`dist:`/`ang:`/`per:`/`dep:`/`soft:`, flags `ent`/`out`):
+(`dur:`/`del:`/`eas:`/`dir:`/`dst:`/`ang:`/`per:`/`dep:`/`sft:`, flags `ent`/`out`):
 
 ```html
 <div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade Exit dur:4s del:1s"></div>
@@ -210,6 +210,25 @@ in a sequence string. `bounce` bounces toward its `direction`
 anticlockwise — e.g. `{ preset: "spin", direction: "left" }` or
 `spin dir:l`.
 
+### Effect-ID string
+
+One string identifies a fully configured effect. Every option has a
+three-letter code; omitted options take the preset's smart defaults.
+
+```js
+animin(el, "zoom dur:2000 scl:0.5 org:br eas:s");
+parseEffect("fade out dir:br dst:40 rpt:3 swg");
+stringifyEffect({ preset: "zoom", duration: 2000, scale: 0.5, origin: "br" });
+// "zoom dur:2000 org:br scl:0.5" — canonical: fixed order, defaults omitted
+```
+
+Codes: `dur del eas org dir dst scl blr gap sft ang per dep rpt swg
+fil int rdm trg once thr rev ent out`. `rpt:` is total plays
+(`rpt:inf` = forever); `swg` swings back instead of jump-restarting.
+The same string works in `data-animin="..."`, sequences included
+(`"fade | zoom + blur"`). Strict errors with did-you-mean; triggers
+parse but are excluded from the canonical ID. Custom effects stay JSON.
+
 ### Triggers
 
 A config with a trigger does not play immediately — `load` plays at
@@ -236,7 +255,7 @@ animation run, so a mid-session OS toggle applies to the next run:
 
 | `reducedMotion` | Behaviour when the user prefers reduced motion |
 |---|---|
-| `auto` (default) / `opacity` | Drop all primitives except `opacity`; force `duration = min(duration, 200)`; force `iterations = 1` |
+| `auto` (default) / `opacity` | Drop all primitives except `opacity`; force `duration = min(duration, 200)`; force `repeat = 1`, `swing = false` |
 | `instant` | Jump to the end state immediately — no animation at all |
 | `off` | Ignore the preference entirely (discouraged — only for motion that *is* the content) |
 
@@ -295,7 +314,7 @@ through, and `registerEasing()` adds names of your own.
 Honest gaps, not hidden ones — each awaits a ruling, and the docs
 describe the current behaviour as it is:
 
-- **`totalDuration()` does not reflect reduced-motion degradation, preset default iterations/durations, or an `assemble` step's children.** A 5 s timeline under `auto`
+- **`totalDuration()` does not reflect reduced-motion degradation, preset default repeat/durations, or an `assemble` step's children.** A 5 s timeline under `auto`
   reduced motion finishes in ≤ 200 ms per step, and `pulse ×2` /
   `float ∞` count as their configured durations. An `assemble` step
   counts as its one-child floor (600 ms) — the children are only known
@@ -313,7 +332,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 60001 | 20761 | 2026-12-27 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 65491 | 22784 | 2026-12-27 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -330,7 +349,7 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 20,761 bytes gzipped** (minified 60,001 bytes), measured 2026-12-27
+- **Core: 22,784 bytes gzipped** (minified 65,491 bytes), measured 2026-12-27
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 24,576 bytes gzipped** (spec §13; extended 2026-12-12 for the mask primitive, #146). The harness fails
   the build over budget; raising the budget is a spec change, never a

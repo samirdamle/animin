@@ -97,7 +97,7 @@ const fadeUp = (extra?: Record<string, unknown>) => ({
 const spin = (extra?: Record<string, unknown>) => ({
   effects: [{ name: "rotate", from: 0, to: 360 }],
   duration: 2000,
-  iterations: "infinite",
+  repeat: "forever",
   ...extra,
 });
 
@@ -136,7 +136,7 @@ describe("prefersReducedMotion probe (§12, §9.4)", () => {
 describe("compile() degradation — auto / opacity (§12)", () => {
   it("drops every primitive except opacity, caps duration at 200, forces iterations 1", () => {
     setReducedMotion(true);
-    const c = compile(fadeUp({ iterations: 3 }) as never);
+    const c = compile(fadeUp({ repeat: 3 }) as never);
     expect(c.keyframes).toEqual([
       { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 1 },
@@ -154,7 +154,7 @@ describe("compile() degradation — auto / opacity (§12)", () => {
 
   it("does nothing when the user does not prefer reduced motion", () => {
     setReducedMotion(false);
-    const c = compile(fadeUp({ iterations: 3 }) as never);
+    const c = compile(fadeUp({ repeat: 3 }) as never);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -169,7 +169,7 @@ describe("compile() degradation — auto / opacity (§12)", () => {
   });
 
   it("does nothing when there is no matchMedia probe at all", () => {
-    const c = compile(fadeUp({ iterations: 3 }) as never);
+    const c = compile(fadeUp({ repeat: 3 }) as never);
     expect(c.keyframes).toHaveLength(2);
     expect(c.keyframes[0]).toHaveProperty("transform");
     expect(c.timing.duration).toBe(600);
@@ -204,7 +204,7 @@ describe("compile() degradation — auto / opacity (§12)", () => {
         },
       ],
       duration: 1200,
-      iterations: "infinite",
+      repeat: "forever",
     } as never);
     expect(c.keyframes).toEqual([
       { offset: 0, opacity: 1, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
@@ -291,7 +291,7 @@ describe("compile() degradation — instant (§12)", () => {
 describe("compile() degradation — off (§12)", () => {
   it("ignores the preference entirely and animates as configured", () => {
     setReducedMotion(true);
-    const c = compile(fadeUp({ reducedMotion: "off", iterations: 3 }) as never);
+    const c = compile(fadeUp({ reducedMotion: "off", repeat: 3 }) as never);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -332,7 +332,7 @@ describe("animin() under reduced motion (§12, §9.1)", () => {
   it("auto: the WAAPI call carries opacity-only keyframes, duration 200, once", () => {
     setReducedMotion(true);
     const el = div("a");
-    animin(el, fadeUp({ iterations: 3 }) as never);
+    animin(el, fadeUp({ repeat: 3 }) as never);
     expect(animateCalls).toHaveLength(1);
     expect(animateCalls[0].keyframes).toEqual([
       { offset: 0, opacity: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
@@ -437,7 +437,7 @@ describe("sequence() under reduced motion (§12, §9.2)", () => {
     const b = div("b");
     sequence(
       [
-        { target: "#a", config: fadeUp({ iterations: 3 }) as never },
+        { target: "#a", config: fadeUp({ repeat: 3 }) as never },
         { target: "#b", config: fadeUp({ reducedMotion: "off" }) as never },
       ],
       { target: document.body } as never,

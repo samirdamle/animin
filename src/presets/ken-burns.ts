@@ -17,8 +17,8 @@ export const kenBurns: PresetDefinition = {
   defaults: {
     duration: 12000,
     easing: "ease-in-out",
-    direction: "alternate",
-    iterations: "infinite",
+    swing: true,
+    repeat: "forever",
     scale: 1.15,
   },
 };

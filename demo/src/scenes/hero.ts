@@ -55,7 +55,7 @@ export const HERO_TIMELINE: TimelineJson = {
     },
     {
       target: "#hero-badge",
-      config: { preset: "pulse", duration: 500, iterations: 1, delay: 400 },
+      config: { preset: "pulse", duration: 500, repeat: 1, delay: 400 },
     },
   ],
 };
@@ -125,7 +125,7 @@ export const SCENE_A_TIMELINE: TimelineJson = {
     },
     {
       target: "#scene-hero .badge",
-      config: { preset: "pulse", duration: 500, iterations: 1, delay: 300 },
+      config: { preset: "pulse", duration: 500, repeat: 1, delay: 300 },
     },
     {
       target: "#scene-hero .image",

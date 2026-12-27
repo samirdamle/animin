@@ -68,7 +68,7 @@ describe("schema invariants", () => {
     const anim = schema.$defs.AnimationConfig.properties;
     expect(anim.duration).toEqual(expect.objectContaining({ minimum: 0, maximum: 60000 }));
     expect(anim.delay).toEqual(expect.objectContaining({ minimum: 0, maximum: 60000 }));
-    expect(anim.iterations).toEqual(expect.objectContaining({ minimum: 1 }));
+    expect(anim.repeat).toEqual(expect.objectContaining({ exclusiveMinimum: 0 }));
     expect(schema.$defs.PrimitiveConfig.properties.keyframes).toEqual(
       expect.objectContaining({ minItems: 2 }),
     );

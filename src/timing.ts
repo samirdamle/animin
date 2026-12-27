@@ -71,10 +71,10 @@ function animationMs(cfg: Rec): number {
   const d = parseTime(cfg.duration);
   const duration = d !== null && d >= 0 && d <= TIME_MAX ? d : defaultDuration(cfg);
   const iterations =
-    cfg.iterations === "infinite"
+    cfg.repeat === "forever"
       ? Number.POSITIVE_INFINITY
-      : isNum(cfg.iterations)
-        ? cfg.iterations
+      : isNum(cfg.repeat)
+        ? cfg.repeat
         : 1;
   const delay = parseTime(cfg.delay) ?? 0;
   return duration * iterations + delay;
@@ -205,12 +205,10 @@ export function degraded(
   return {
     ...(cfg as unknown as AnimationConfig),
     duration,
-    iterations: 1,
-    ...(mode === "instant"
-      ? {
-          direction: "normal",
-          ...(cfg.fill === "none" ? { fill: "forwards" as const } : {}),
-        }
+    repeat: 1,
+    swing: false,
+    ...(mode === "instant" && cfg.fill === "none"
+      ? { fill: "forwards" as const }
       : {}),
   };
 }

@@ -352,7 +352,7 @@ describe("direction presets (§8.1 wipe, §8.2 directional fade Exit)", () => {
   });
 
   it("a timing direction on a direction preset is timing, not the edge", () => {
-    const c = compile({ preset: "wipe", direction: "alternate" }, resolvePreset);
+    const c = compile({ preset: "wipe", swing: true }, resolvePreset);
     expect(c.timing.direction).toBe("alternate");
     // The wipe still uses the default bottom edge — not "alternate".
     expect(c.keyframes[0]).toMatchObject({
@@ -443,14 +443,14 @@ describe("preset timing defaults (§8.3–§8.5)", () => {
 
   it("a config override always wins over a preset timing default", () => {
     expect(
-      compile({ preset: "float", iterations: 1 }, resolvePreset).timing.iterations,
+      compile({ preset: "float", repeat: 1 }, resolvePreset).timing.iterations,
     ).toBe(1);
     expect(
-      compile({ preset: "float", direction: "normal" }, resolvePreset).timing
+      compile({ preset: "float", swing: false }, resolvePreset).timing
         .direction,
     ).toBe("normal");
     expect(
-      compile({ preset: "pulse", iterations: 1 }, resolvePreset).timing.iterations,
+      compile({ preset: "pulse", repeat: 1 }, resolvePreset).timing.iterations,
     ).toBe(1);
   });
 
@@ -548,7 +548,7 @@ describe("registry contract (§9.3)", () => {
     // bottom edge stays put even under a timing direction. (An edge
     // value here would be a validation error: the validator only
     // accepts edges for the three built-ins — see `meta[2].direction`.)
-    const c = compile({ preset: "my-wipe", direction: "alternate" }, resolvePreset);
+    const c = compile({ preset: "my-wipe", swing: true }, resolvePreset);
     expect(c.timing.direction).toBe("alternate");
     expect(c.keyframes[0]).toMatchObject({ clipPath: "inset(0 0 100% 0)" });
   });

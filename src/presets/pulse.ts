@@ -10,7 +10,7 @@ export const pulse: PresetDefinition = {
   family: "emphasis",
   description: "A gentle scale pulse, twice.",
   effects: [{ name: "scale", keyframes: [1, 1.12, 1] }],
-  defaults: { duration: 500, easing: "smooth", iterations: 2 },
+  defaults: { duration: 500, easing: "smooth", repeat: 2 },
 };
 
 // Self-registration (spec §15): importing this module registers the

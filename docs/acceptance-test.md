@@ -30,7 +30,7 @@ it — both recorded here rather than silently worked around:
    plainly, so the next agent does not have to discover it.
 2. **Loop presets must be bounded.** `ken-burns` defaults to infinite
    iterations, so an unbounded step makes `totalDuration()` Infinity.
-   Both ken-burns steps set `iterations: 1` explicitly — the same
+   Both ken-burns steps set `repeat: 1` explicitly — the same
    bounding the demo applies to `float`.
 
 ## Checks (13/13 pass, 2026-12-04)

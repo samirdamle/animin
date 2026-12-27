@@ -103,3 +103,38 @@ export const REMOVED_PRESETS: Record<string, string> = {
 };
 
 export const PRESET_NAMES = Object.keys(PRESET_META);
+
+/**
+ * Smart defaults per preset (#156): the value every omitted option
+ * takes — valid for that preset and renders as designed. The
+ * canonical effect-ID serializer omits options equal to these; the
+ * defaults table in docs/presets.md + presets.json publishes them.
+ * Duration lives in PRESET_META (Rule M adjusts it by mode); delay 0,
+ * origin mc, fill both, interrupt cancel, reducedMotion auto are the
+ * shared defaults for every preset.
+ */
+export interface PresetDefaults {
+  easing: string;
+  repeat?: number | "forever";
+  swing?: boolean;
+  [param: string]: unknown;
+}
+export const PRESET_DEFAULTS: Record<string, PresetDefaults> = {
+  fade: { easing: "smooth" },
+  zoom: { easing: "smooth", scale: 0.8 },
+  blur: { easing: "smooth", blur: 8 },
+  wipe: { easing: "smooth", direction: "bottom" },
+  "gradient-fade": { easing: "smooth", direction: "bottom", softness: 0.35 },
+  "page-turn": { easing: "smooth", direction: "left", angle: 90, perspective: 1000, depth: 0 },
+  pulse: { easing: "smooth", repeat: 2 },
+  shake: { easing: "smooth", direction: "left", distance: 8 },
+  bounce: { easing: "smooth", direction: "top", distance: 12 },
+  wiggle: { easing: "smooth" },
+  heartbeat: { easing: "smooth" },
+  float: { easing: "ease-in-out", direction: "top", distance: 10, repeat: "forever", swing: true },
+  spin: { easing: "linear", direction: "right", repeat: "forever" },
+  marquee: { easing: "linear", repeat: "forever" },
+  "ken-burns": { easing: "ease-in-out", scale: 1.15, repeat: "forever", swing: true },
+  "draw-in": { easing: "ease-in-out" },
+  assemble: { easing: "smooth", gap: 80, distance: 24 },
+};

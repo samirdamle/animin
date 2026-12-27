@@ -15,7 +15,7 @@ export const spin: PresetDefinition = {
   defaults: {
     duration: 2000,
     easing: "linear",
-    iterations: "infinite",
+    repeat: "forever",
     direction: "right",
   },
 };

@@ -106,17 +106,17 @@ describe("Rule B: time values", () => {
   });
 });
 
-describe("Rule C: iterations", () => {
+describe("Rule C: repeat (#156)", () => {
   it("rejects 0", () => {
-    const err = oneError({ preset: "fade", iterations: 0 });
-    expect(err.field).toBe("iterations");
-    expect(err.expected).toBe('a number ≥ 1 or "infinite"');
+    const err = oneError({ preset: "fade", repeat: 0 });
+    expect(err.field).toBe("repeat");
   });
 
-  it("accepts fractional and infinite", () => {
-    expect(validate({ preset: "fade", iterations: 1.5 }).valid).toBe(true);
-    expect(validate({ preset: "spin", iterations: "infinite" }).valid).toBe(true);
-    expect(validate({ preset: "fade", iterations: "forever" }).valid).toBe(false);
+  it("accepts fractional and forever; iterations is gone", () => {
+    expect(validate({ preset: "fade", repeat: 1.5 }).valid).toBe(true);
+    expect(validate({ preset: "spin", repeat: "forever" }).valid).toBe(true);
+    expect(validate({ preset: "fade", iterations: 2 } as never).valid).toBe(false);
+    expect(validate({ preset: "fade", swing: "yes" } as never).valid).toBe(false);
   });
 });
 
@@ -163,9 +163,9 @@ describe("Rule E: preset parameters", () => {
     expect(err.fix).toBe('Remove "distance".');
   });
 
-  it("resolves the direction overlap by value", () => {
-    // Timing value on a wipe preset: the timing field.
-    expect(validate({ preset: "wipe", direction: "reverse" }).valid).toBe(true);
+  it("direction is spatial only; playback values removed (#156)", () => {
+    expect(validate({ preset: "wipe", direction: "reverse" }).valid).toBe(false);
+    expect(validate({ preset: "wipe", swing: true }).valid).toBe(true);
     // Edge value on a wipe preset: the preset parameter.
     expect(validate({ preset: "wipe", direction: "left" }).valid).toBe(true);
     // Edge value on a preset without a direction parameter: an error.
@@ -372,8 +372,8 @@ describe("Enums and targets", () => {
   });
 
   it("collects multiple errors at once", () => {
-    const { errors } = validate({ preset: "fade", duration: -1, iterations: 0 });
+    const { errors } = validate({ preset: "fade", duration: -1, repeat: 0 });
     expect(errors.length).toBe(2);
-    expect(errors.map((e) => e.field)).toEqual(["duration", "iterations"]);
+    expect(errors.map((e) => e.field)).toEqual(["duration", "repeat"]);
   });
 });

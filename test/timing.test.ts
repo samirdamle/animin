@@ -97,16 +97,16 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
     expect(
       totalDuration({ preset: "fade", direction: "top", duration: 800, delay: 100 }),
     ).toBe(900);
-    expect(totalDuration({ preset: "fade", direction: "top", iterations: 2 })).toBe(1200);
+    expect(totalDuration({ preset: "fade", direction: "top", repeat: 2 })).toBe(1200);
     expect(
       totalDuration({
         preset: "fade", direction: "top",
         duration: 200,
         delay: 50,
-        iterations: 3,
+        repeat: 3,
       }),
     ).toBe(650);
-    expect(totalDuration({ preset: "spin", iterations: "infinite" })).toBe(
+    expect(totalDuration({ preset: "spin", repeat: "forever" })).toBe(
       Infinity,
     );
   });
@@ -324,20 +324,21 @@ describe("staggerOffset", () => {
 describe("degraded", () => {
   it("instant: duration 0, delay survives, iterations forced to 1", () => {
     const out = degraded(
-      { preset: "fade", direction: "top", duration: 600, delay: 100, iterations: 4 },
+      { preset: "fade", direction: "top", duration: 600, delay: 100, repeat: 4 },
       "instant",
     ) as AnimationConfig;
     expect(out.duration).toBe(0);
     expect(out.delay).toBe(100);
-    expect(out.iterations).toBe(1);
+    expect(out.repeat).toBe(1);
   });
 
-  it("instant: direction forced normal, none fill becomes forwards", () => {
+  it("instant: swing forced off, spatial direction kept, none fill becomes forwards", () => {
     const out = degraded(
-      { preset: "fade", direction: "top", direction: "reverse", fill: "none" } as AnimationConfig,
+      { preset: "fade", direction: "top", swing: true, fill: "none" } as AnimationConfig,
       "instant",
     ) as AnimationConfig;
-    expect(out.direction).toBe("normal");
+    expect(out.direction).toBe("top");
+    expect(out.swing).toBe(false);
     expect(out.fill).toBe("forwards");
     const kept = degraded(
       { preset: "fade", direction: "top", fill: "backwards" } as AnimationConfig,
@@ -349,11 +350,11 @@ describe("degraded", () => {
   it("auto/opacity: duration capped at 200 ms, iterations forced to 1", () => {
     for (const mode of ["auto", "opacity"] as const) {
       const out = degraded(
-        { preset: "float", duration: 3000, iterations: 4 },
+        { preset: "float", duration: 3000, repeat: 4 },
         mode,
       ) as AnimationConfig;
       expect(out.duration).toBe(200);
-      expect(out.iterations).toBe(1);
+      expect(out.repeat).toBe(1);
     }
     const small = degraded(
       { preset: "fade", direction: "top", duration: 100 },
@@ -366,11 +367,11 @@ describe("degraded", () => {
     const out = degraded({ preset: "float" }, "auto") as AnimationConfig;
     expect(out.duration).toBe(200);
     const loop = degraded(
-      { preset: "spin", iterations: "infinite" },
+      { preset: "spin", repeat: "forever" },
       "auto",
     ) as AnimationConfig;
     expect(loop.duration).toBe(200);
-    expect(loop.iterations).toBe(1);
+    expect(loop.repeat).toBe(1);
   });
 
   it("degrades a sequence step by step, preserving at, mode, stagger", () => {
@@ -379,7 +380,7 @@ describe("degraded", () => {
       stagger: { gap: 80 },
       steps: [
         { config: { preset: "fade", direction: "top", duration: 600 }, at: 0 },
-        { config: { preset: "float", duration: 3000, iterations: 4 } },
+        { config: { preset: "float", duration: 3000, repeat: 4 } },
       ],
     };
     const out = degraded(seq, "auto") as SequenceConfig;
@@ -388,7 +389,7 @@ describe("degraded", () => {
     expect(out.steps[0]?.at).toBe(0);
     expect((out.steps[0]?.config as AnimationConfig).duration).toBe(200);
     expect((out.steps[1]?.config as AnimationConfig).duration).toBe(200);
-    expect((out.steps[1]?.config as AnimationConfig).iterations).toBe(1);
+    expect((out.steps[1]?.config as AnimationConfig).repeat).toBe(1);
   });
 
   it("degrades nested sequences recursively", () => {
@@ -408,10 +409,10 @@ describe("degraded", () => {
   });
 
   it("does not mutate its input", () => {
-    const cfg = { preset: "fade", direction: "top", duration: 600, iterations: 4 };
+    const cfg = { preset: "fade", direction: "top", duration: 600, repeat: 4 };
     degraded(cfg, "auto");
     expect(cfg.duration).toBe(600);
-    expect(cfg.iterations).toBe(4);
+    expect(cfg.repeat).toBe(4);
     const seq: SequenceConfig = {
       steps: [{ config: { preset: "fade", direction: "top", duration: 600 } }],
     };
@@ -429,7 +430,7 @@ describe("degraded", () => {
 
   it("a degraded infinite loop is finite", () => {
     expect(
-      totalDuration(degraded({ preset: "spin", iterations: "infinite" }, "auto")),
+      totalDuration(degraded({ preset: "spin", repeat: "forever" }, "auto")),
     ).toBe(200);
   });
 });
@@ -441,24 +442,23 @@ describe("compile() agrees with degraded()", () => {
 
   it("auto: compiled timing equals degraded timing, opacity only", () => {
     const compiled = compile(
-      { preset: "fade", direction: "top", duration: 600, iterations: 4 },
+      { preset: "fade", direction: "top", duration: 600, repeat: 4 },
       resolvePreset,
       true,
     );
     const deg = degraded(
-      { preset: "fade", direction: "top", duration: 600, iterations: 4 },
+      { preset: "fade", direction: "top", duration: 600, repeat: 4 },
       "auto",
     ) as AnimationConfig;
     expect(compiled.timing.duration).toBe(deg.duration);
-    expect(compiled.timing.iterations).toBe(deg.iterations);
+    expect(compiled.timing.iterations).toBe(deg.repeat === "forever" ? "infinite" : deg.repeat);
     expect(compiled.keyframes.every((kf) => !("transform" in kf))).toBe(true);
   });
 
   it("instant: compiled timing equals degraded timing", () => {
     const compiled = compile(
       {
-        preset: "fade", direction: "top",
-        direction: "reverse",
+        preset: "fade", direction: "top", swing: true,
         fill: "none",
         reducedMotion: "instant",
       },
@@ -467,17 +467,17 @@ describe("compile() agrees with degraded()", () => {
     );
     const deg = degraded(
       {
-        preset: "fade", direction: "top",
-        direction: "reverse",
+        preset: "fade", direction: "top", swing: true,
         fill: "none",
         reducedMotion: "instant",
       },
       "instant",
     ) as AnimationConfig;
     expect(compiled.timing.duration).toBe(deg.duration);
-    expect(compiled.timing.direction).toBe(deg.direction);
+    expect(compiled.timing.direction).toBe(deg.swing ? "alternate" : "normal");
+    expect(deg.direction).toBe("top"); // spatial direction survives degradation
     expect(compiled.timing.fill).toBe(deg.fill);
-    expect(compiled.timing.iterations).toBe(deg.iterations);
+    expect(compiled.timing.iterations).toBe(deg.repeat === "forever" ? "infinite" : deg.repeat);
   });
 
   it("auto: a runtime preset's declared sub-200 ms duration survives the cap", () => {
@@ -514,7 +514,7 @@ describe("library totalDuration agrees with the demo module", () => {
     { preset: "fade" },
     { preset: "pulse", mode: "out" },
     { preset: "assemble" },
-    { preset: "float", iterations: 4 },
+    { preset: "float", repeat: 4 },
     { preset: "fade", direction: "top", duration: "1.5s", delay: "100ms" },
     {
       steps: [
