@@ -124,12 +124,12 @@ describe("spin direction (§8.4, #116)", () => {
     }
   });
 
-  it("timing direction still works and keeps clockwise", () => {
+  it("swing still works and keeps clockwise (#156)", () => {
     const c = compile(
-      { preset: "spin", direction: "reverse" },
+      { preset: "spin", swing: true },
       resolvePreset,
     );
-    expect(c.timing.direction).toBe("reverse");
+    expect(c.timing.direction).toBe("alternate");
     expect(c.keyframes.map((k) => k.transform)).toEqual(CLOCKWISE);
   });
 });
@@ -159,10 +159,9 @@ describe("spin validation (§3.4)", () => {
     expect(r.errors.find((e) => e.field === "direction")).toBeDefined();
   });
 
-  it("timing directions still validate (disjoint value sets)", () => {
-    expect(validate({ preset: "spin", direction: "alternate" }).valid).toBe(
-      true,
-    );
+  it("playback direction values are removed (#156)", () => {
+    expect(validate({ preset: "spin", direction: "alternate" } as never).valid).toBe(false);
+    expect(validate({ preset: "spin", swing: true }).valid).toBe(true);
   });
 });
 
@@ -220,12 +219,12 @@ describe("bounce direction (§8.3, #116)", () => {
     }
   });
 
-  it("timing direction still works and keeps the up bounce", () => {
+  it("swing still works and keeps the up bounce (#156)", () => {
     const c = compile(
-      { preset: "bounce", direction: "reverse" },
+      { preset: "bounce", swing: true, repeat: 2 },
       resolvePreset,
     );
-    expect(c.timing.direction).toBe("reverse");
+    expect(c.timing.direction).toBe("alternate");
     expect(c.keyframes.map((k) => k.transform)).toEqual(BOUNCE.top);
   });
 });
@@ -248,7 +247,7 @@ describe("bounce validation (§3.4)", () => {
       const err = r.errors.find((e) => e.field === "direction");
       expect(err).toBeDefined();
       expect(err?.received).toBe(direction);
-      expect(err?.expected).toContain("preset direction");
+      expect(err?.expected).toContain("travel direction");
       expect(err?.fix).toBeTruthy();
     },
   );

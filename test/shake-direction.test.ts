@@ -127,9 +127,9 @@ describe("shake direction matrix (§8.3, #115)", () => {
     }
   });
 
-  it("timing direction still works and keeps the horizontal axis", () => {
-    const c = compile({ preset: "shake", direction: "reverse" }, resolvePreset);
-    expect(c.timing.direction).toBe("reverse");
+  it("swing still works and keeps the horizontal axis (#156)", () => {
+    const c = compile({ preset: "shake", swing: true, repeat: 2 }, resolvePreset);
+    expect(c.timing.direction).toBe("alternate");
     expect(c.keyframes.map((k) => k.transform)).toEqual(HORIZONTAL);
   });
 });
@@ -152,15 +152,14 @@ describe("shake validation (§3.4)", () => {
       const err = r.errors.find((e) => e.field === "direction");
       expect(err).toBeDefined();
       expect(err?.received).toBe(direction);
-      expect(err?.expected).toContain("preset direction");
+      expect(err?.expected).toContain("travel direction");
       expect(err?.fix).toBeTruthy();
     },
   );
 
-  it("timing directions still validate (disjoint value sets)", () => {
-    expect(validate({ preset: "shake", direction: "alternate" }).valid).toBe(
-      true,
-    );
+  it("playback direction values are removed (#156)", () => {
+    expect(validate({ preset: "shake", direction: "alternate" } as never).valid).toBe(false);
+    expect(validate({ preset: "shake", swing: true }).valid).toBe(true);
   });
 });
 

@@ -268,7 +268,7 @@ describe("compiler integration", () => {
       "--an-duration",
       "--an-delay",
       "--an-easing",
-      "--an-iterations",
+      "--an-repeat",
     ]);
   });
 });

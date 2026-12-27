@@ -34,7 +34,8 @@ export {
   resolveEasing,
 } from "./easings";
 export { AniminError } from "./errors";
-export { PRESET_META, PRESET_NAMES } from "./preset-meta";
+export { PRESET_DEFAULTS, PRESET_META, PRESET_NAMES } from "./preset-meta";
+export type { PresetDefaults } from "./preset-meta";
 export type { PresetFamily, PresetMeta, PresetParamKind } from "./preset-meta";
 export { PRIMITIVES, TRANSFORM_DEFS } from "./primitives";
 export type { PrimitiveDef } from "./primitives";
@@ -49,6 +50,7 @@ export type { Timeline } from "./playback";
 export { coverflow } from "./coverflow";
 export type { CoverflowHandle, CoverflowOptions } from "./coverflow";
 export { scan } from "./scan";
+export { parseEffect, stringifyEffect } from "./effect-string";
 export { totalDuration } from "./timing";
 export { validate } from "./validate";
 export type {

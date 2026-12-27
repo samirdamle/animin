@@ -434,24 +434,27 @@
             }
           ]
         },
-        "iterations": {
+        "repeat": {
           "anyOf": [
             {
               "type": "number"
             },
             {
-              "const": "infinite"
+              "const": "forever"
             }
           ],
-          "minimum": 1
+          "exclusiveMinimum": 0
+        },
+        "swing": {
+          "type": "boolean"
         },
         "direction": {
           "type": "string",
           "enum": [
-            "normal",
-            "reverse",
-            "alternate",
-            "alternate-reverse",
+            "top",
+            "bottom",
+            "left",
+            "right",
             "top",
             "bottom",
             "left",

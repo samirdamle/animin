@@ -137,7 +137,7 @@ function presetDocSection(record) {
       .map(([key, value]) => `  ${key}: ${value};`)
       .join("\n");
     compiledBlock = [
-      "Compiled keyframes (`" + compiled.name + "`, `" + compiled.timing.duration + " ms, easing `" + compiled.timing.easing + "`, iterations " + compiled.timing.iterations + "`):",
+      "Compiled keyframes (`" + compiled.name + "`, `" + compiled.timing.duration + " ms, easing `" + compiled.timing.easing + "`, repeat " + compiled.timing.iterations + "`):",
       "",
       "```json",
       JSON.stringify(compiled.keyframes, null, 2),
@@ -199,6 +199,14 @@ const docText = [
   "",
   'animin(".hero-title", { preset: "fade", direction: "top" });',
   "```",
+  "",
+  "## Smart defaults (effect-ID string, #156)",
+  "",
+  "Omitted options in an effect-ID string take these defaults. Shared: delay 0, origin `mc` (page-turn hinge follows `dir`), fill `both`, interrupt `cancel`, reduced-motion `auto`, repeat 1, swing false — unless the preset states its own below. Canonical IDs omit default-equal options.",
+  "",
+  "| Preset | Defaults |",
+  "|---|---|",
+  ...presets.map((r) => `| \`${r.name}\` | ${Object.entries(r.defaults ?? {}).map(([k, v]) => `\`${k}: ${JSON.stringify(v)}\``).join(", ") || "—"} |`),
   "",
   ...FAMILIES.flatMap((family) => [
     `## ${family[0].toUpperCase()}${family.slice(1)}`,

@@ -41,6 +41,7 @@ import type {
 import { parseTime, staggerOffset, totalDuration } from "./timing";
 import { applyTargetEffect, hasPerspectiveTransform } from "./target";
 import { validate } from "./validate";
+import { parseEffect } from "./effect-string";
 
 /** The one custom object in the API (spec §9.2). */
 export interface Timeline {
@@ -410,9 +411,8 @@ function assembleChildConfig(config: AnimationConfig): AnimationConfig {
     easing: config.easing ?? "smooth",
   };
   if (config.delay !== undefined) childCfg.delay = config.delay;
-  if (config.iterations !== undefined)
-    childCfg.iterations = config.iterations;
-  if (config.direction !== undefined) childCfg.direction = config.direction;
+  if (config.repeat !== undefined) childCfg.repeat = config.repeat;
+  if (config.swing !== undefined) childCfg.swing = config.swing;
   if (config.fill !== undefined) childCfg.fill = config.fill;
   if (config.interrupt !== undefined) childCfg.interrupt = config.interrupt;
   // Reduced motion (§12) is a property of the animation, not of the
@@ -549,7 +549,29 @@ function assembleOn(
 export function animin(
   target: Element | Element[] | NodeListOf<Element> | string,
   config: AnimationConfig,
-): Animation {
+): Animation;
+export function animin(
+  target: Element | Element[] | NodeListOf<Element> | string,
+  config: string,
+): Animation | Timeline;
+export function animin(
+  target: Element | Element[] | NodeListOf<Element> | string,
+  config: AnimationConfig | string,
+): Animation | Timeline {
+  // Effect-ID string (#156): parse to the same config; a sequence
+  // string plays through sequence() and returns its Timeline.
+  if (typeof config === "string") {
+    const parsed = parseEffect(config);
+    if ("steps" in parsed) {
+      const seq = parsed as SequenceConfig;
+      return sequence(seq.steps, {
+        mode: seq.mode,
+        target: target as Element | string,
+        trigger: seq.trigger,
+      });
+    }
+    config = parsed;
+  }
   if (
     typeof config === "object" &&
     config !== null &&

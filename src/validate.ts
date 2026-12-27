@@ -58,14 +58,13 @@ const TIME_RANGE = `a number of ms, 0–${TIME_MAX}`;
 // module (§6), which needs to tell a config field from a preset
 // parameter when merging per-run event overrides.
 export const ANIMATION_FIELDS = [
-  "preset", "effects", "duration", "delay", "easing", "origin", "iterations",
+  "preset", "effects", "duration", "delay", "easing", "origin", "repeat", "swing",
   "direction", "fill", "trigger", "mode", "interrupt", "reducedMotion", "target",
 ];
 const PRIMITIVE_FIELDS = ["name", "from", "to", "keyframes"];
 const SEQUENCE_FIELDS = ["steps", "mode", "stagger", "trigger"];
 const STEP_FIELDS = ["target", "config", "at"];
 const STAGGER_FIELDS = ["gap", "from"];
-const TIMING_DIRECTIONS = ["normal", "reverse", "alternate", "alternate-reverse"];
 const TRIGGER_TYPES = ["load", "in-view", "hover", "focus", "click", "event", "manual"];
 const TRIGGER_PARAMS: Record<string, string[]> = {
   load: [],
@@ -541,31 +540,25 @@ function validateAnimation(
     "a CSS transform-origin value",
     'Use origin: "50% 50%".',
   );
-  chk(cfg, "iterations", path, errors, (v) => v === "infinite" || (isNum(v) && v >= 1), 'a number ≥ 1 or "infinite"', "Use iterations: 1.");
+  chk(cfg, "repeat", path, errors, (v) => v === "forever" || (isNum(v) && v > 0), 'a number > 0 (total plays) or "forever"', "Use repeat: 1, or repeat: \"forever\" to loop.");
+  chk(cfg, "swing", path, errors, isBool, "a boolean", "Use swing: true to swing back each leg.");
 
-  // `direction`: the timing field, unless the value is a preset edge
-  // (fade, wipe, page-turn) — the two value sets are disjoint.
+  // `direction`: spatial travel only (#156 — playback values removed;
+  // swing carries back-and-forth). Presets without a direction param
+  // reject it instead of silently ignoring.
   if ("direction" in cfg) {
     const v = cfg.direction;
     const edgeKind = meta !== undefined ? meta[2].direction : undefined;
-    const ok =
-      (isStr(v) && TIMING_DIRECTIONS.includes(v)) ||
-      (edgeKind === "e8" ? isTravel(v) : isStr(v) && edgeKind === "e2" && EDGES2.includes(v));
+    const ok = edgeKind === "e8" ? isTravel(v) : edgeKind === "e2" && isStr(v) && EDGES2.includes(v);
     if (!ok) {
       fail(
         errors,
         j(path, "direction"),
         v,
-        edgeKind === "e2"
-          ? `one of: ${quoted(TIMING_DIRECTIONS)}, "left", "right"`
-          : edgeKind !== undefined
-            ? `one of: ${quoted(TIMING_DIRECTIONS)}, or a preset direction`
-            : `one of: ${quoted(TIMING_DIRECTIONS)}`,
-        // Page-turn edges are left/right only (#110):
-        // up/down get the concrete fix, not the timing default.
-        edgeKind === "e2"
-          ? `Use direction: "left" or "right".`
-          : `Use direction: "normal".`,
+        edgeKind === "e2" ? '"left" or "right"' : edgeKind !== undefined ? "a travel direction: tl/tc/tr/ml/mr/bl/bc/br or top/bottom/left/right" : `no direction ("${presetName ?? "custom effects"}" takes none)`,
+        ["normal", "reverse", "alternate", "alternate-reverse"].includes(v as string)
+          ? "Playback direction values are removed (#156); use swing: true for back-and-forth."
+          : edgeKind === "e2" ? `Use direction: "left" or "right".` : edgeKind !== undefined ? `Use direction: "br".` : "Remove direction; use swing: true for back-and-forth.",
       );
     }
   }

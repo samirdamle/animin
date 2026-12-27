@@ -32,7 +32,8 @@ interface AnimationConfig {
   delay?: number | string;                // default: 0 (ms)
   easing?: EasingName | string;           // default: "smooth"
   origin?: string;                        // default: none — SVG centre (fill-box) / HTML browser default (Rule N)
-  iterations?: number | "infinite";       // default: 1
+  repeat?: number | "forever";           // total plays, default 1 (#156)
+  swing?: boolean;                       // back-and-forth, default false (#156)
   direction?: "normal" | "reverse"        // default: "normal"
     | "alternate" | "alternate-reverse";
   fill?: "none" | "forwards" | "backwards" | "both"; // default: "both"
@@ -46,10 +47,10 @@ interface AnimationConfig {
 
 - **Rule A (preset vs effects):** exactly one of `preset` / `effects` must be present. If both are present, `effects` wins and `preset` is ignored (no error — explicit beats named). If neither is present, validation fails: `preset|effects: one of "preset" or "effects" is required. Add preset: "fade", direction: "top", or effects: [{ name: "opacity", from: 0, to: 1 }].`
 - **Rule B (time values):** `duration` / `delay` accept a number (milliseconds) or a CSS time string (`"600ms"`, `"0.6s"`). Canonical form is a number of ms. Range: `0 ≤ value ≤ 60000`. A value outside the range fails validation (durations above 60 s are a sequence's job, not one animation's).
-- **Rule C (iterations):** a number `≥ 1` (fractional values allowed, e.g. `1.5`) or `"infinite"`. `0` fails validation.
+- **Rule C (repeat/swing, #156):** `repeat` is total plays — a number `> 0` (fractional allowed, e.g. `1.5`; `1` = play once) or `"forever"`. `0` fails. `swing: true` plays forward then back (WAAPI `alternate`); default `false` loops by jumping to the start. `iterations` and playback `direction` values (`normal`/`reverse`/`alternate`) are removed, no aliases — `direction` is spatial travel only.
 - **Rule D (unknown fields):** any field not in the schema fails validation with the full allowed-field list (§3.4). There is no silent ignoring of typos — a mistyped `durration` must not silently animate at the default.
-- **Rule E (preset parameters):** a preset use may override any timing field (`duration`, `delay`, `easing`, `iterations`, `direction`, `fill`) and any of the preset's named parameters (e.g. `distance` for `directional fade`, §8). Overrides are plain fields on the same config object: `{ preset: "fade", direction: "top", duration: 800, distance: 32 }`. An override naming a parameter the preset does not have fails validation (e.g. `distance` on `spin`).
-- **Rule M (mode — every preset works in both directions):** `mode` inverts a preset (or a custom effect) at compile time: `from` ↔ `to` swap, keyframe arrays reverse. `mode: "in"` is the natural Enter direction; `mode: "out"` is Exit. The duration default follows the *effective* mode, not the preset's family: effective `in` → 600 ms, effective `out` → 400 ms — unless `duration` is set explicitly, which always wins. Examples: `{ preset: "zoom", mode: "out" }` is the zoom exit; directional `fade` Exit travels toward its `direction` (#150), so `{ preset: "fade", mode: "out", direction: "top" }` rises while fading. `mode` is semantic inversion at compile time; `direction: "reverse"` is low-level playback reversal (§5.3) — the two compose, and using both together returns to the natural direction. `mode` is what authors and agents use; `direction` is the escape hatch. Direction-neutral presets (emphasis, loop, `assemble` — natural direction null, §8) take no `mode`: passing one is a validation error (`mode: expected no mode ("pulse" is direction-neutral), got "out". Remove mode.`), on every surface — JS config, `data-animin-mode`, and the sequence-string `ent`/`out` flags (whole-string failure, §10.4). Custom `effects` keep `mode` (it inverts them), including when effects win over a neutral preset name (Rule A). (#120)
+- **Rule E (preset parameters):** a preset use may override any timing field (`duration`, `delay`, `easing`, `repeat`, `swing`, `direction`, `fill`) and any of the preset's named parameters (e.g. `distance` for `directional fade`, §8). Overrides are plain fields on the same config object: `{ preset: "fade", direction: "top", duration: 800, distance: 32 }`. An override naming a parameter the preset does not have fails validation (e.g. `distance` on `spin`).
+- **Rule M (mode — every preset works in both directions):** `mode` inverts a preset (or a custom effect) at compile time: `from` ↔ `to` swap, keyframe arrays reverse. `mode: "in"` is the natural Enter direction; `mode: "out"` is Exit. The duration default follows the *effective* mode, not the preset's family: effective `in` → 600 ms, effective `out` → 400 ms — unless `duration` is set explicitly, which always wins. Examples: `{ preset: "zoom", mode: "out" }` is the zoom exit; directional `fade` Exit travels toward its `direction` (#150), so `{ preset: "fade", mode: "out", direction: "top" }` rises while fading. `mode` is semantic inversion at compile time; `swing` (#156) is back-and-forth playback. `direction` is spatial travel only — playback direction values are removed. Direction-neutral presets (emphasis, loop, `assemble` — natural direction null, §8) take no `mode`: passing one is a validation error (`mode: expected no mode ("pulse" is direction-neutral), got "out". Remove mode.`), on every surface — JS config, `data-animin-mode`, and the sequence-string `ent`/`out` flags (whole-string failure, §10.4). Custom `effects` keep `mode` (it inverts them), including when effects win over a neutral preset name (Rule A). (#120)
 
 - **Rule N (origin):** `origin` is a CSS `transform-origin` value — keywords, lengths, or percentages, e.g. `"50% 100%"` (a gauge needle pivoting from its base), `"left top"`, `"10px 20px"`. It overrides the default in both paths: for SVG targets the fill-box + `center` normalisation (§11), for HTML targets the browser default. It applies to the whole animation, never per effect, and is direction-independent: `mode` does not affect it. Validation is a non-empty string only — full grammar checking would cost bytes for a value CSS itself ignores silently when invalid; a non-string or empty value fails validation with the `AniminError` shape (§3.4, field `"origin"`). The `data-animin-origin` attribute mapping belongs to the step-10 attribute surface (§10), not to this field.
 
@@ -143,7 +144,8 @@ Published at `schema/animin.schema.json` in the repo and shipped in the npm pack
     "delay": { "type": ["number", "string"], "minimum": 0, "maximum": 60000 },
     "easing": { "type": "string" },
     "origin": { "type": "string" },
-    "iterations": { "type": ["number", "string"], "minimum": 1 },
+    "repeat": { "type": ["number", "string"], "exclusiveMinimum": 0 },
+    "swing": { "type": "boolean" },
     "direction": { "enum": ["normal", "reverse", "alternate", "alternate-reverse"] },
     "fill": { "enum": ["none", "forwards", "backwards", "both"] },
     "trigger": { "$ref": "#/$defs/trigger" },
@@ -211,7 +213,7 @@ Eight atoms. Every preset in §8 is data over these; no preset has code of its o
 | `--an-duration` | duration (ms) | `600ms` |
 | `--an-delay` | delay before start (ms) | `0ms` |
 | `--an-easing` | easing — per-keyframe timing functions (§4.3) | `cubic-bezier(0.22,1,0.36,1)` |
-| `--an-iterations` | iteration count | `1` |
+| `--an-repeat` | repeat count | `1` |
 | `--an-distance` | translate distance for directional presets (px) | `24px` |
 | `--an-x`, `--an-y` | translate from-values | `0px`, `24px` |
 | `--an-scale` | scale from-value | `0.9` |
@@ -244,7 +246,7 @@ The compiler produces a **compiled keyframe set**: `{ keyframes: Keyframe[], tim
 
 ### 5.1 Sequence
 
-- **Serial (default):** step *n+1* starts when step *n* finishes — its `duration × iterations + delay`, plus stagger offset if any, **plus its within-step span**: a multi-target step finishes when its last element finishes (element offsets, §5.2), and an `assemble` step finishes when its last child finishes (`(n−1) × gap + child duration`, §11). A step's own `delay` counts inside its slot.
+- **Serial (default):** step *n+1* starts when step *n* finishes — its `duration × repeat + delay`, plus stagger offset if any, **plus its within-step span**: a multi-target step finishes when its last element finishes (element offsets, §5.2), and an `assemble` step finishes when its last child finishes (`(n−1) × gap + child duration`, §11). A step's own `delay` counts inside its slot.
 - **Parallel:** all steps start at the sequence start (plus stagger offsets / `at`).
 - **`at` (absolute offset):** a step with `at: 400` starts 400 ms after the sequence start regardless of mode. `at` composes with the sequence's `stagger`: the step's stagger offset (`i × gap`, §3.3 Rule K) adds to `at` — serial: `max(previous step's finish, sequence start + at) + i × gap`; parallel: `at + i × gap`. A step never carries its own `stagger` (§3.3).
 - **Total duration** is computed per §3.3 Rule L and exposed as `timeline.totalDuration` (ms). Duration is computed, never declared: a sequence has no `duration` field (§3.3 Rule J). The Timeline's value is the scheduled end (Rule L) — it counts within-step stagger spans and assemble expansions once targets resolve, where the pure `totalDuration()` counts step-level stagger only.
@@ -325,17 +327,17 @@ Default easing for every animation and preset is `smooth`, unless a preset overr
 | slide out | `{ preset: "fade", mode: "out", direction: "left", distance: 64 }` |
 | zoom / blur / wipe out | `{ preset: "zoom" \| "blur" \| "wipe", mode: "out" }` |
 
-### 8.3 Emphasis (duration 500, easing smooth, iterations 1 unless stated)
+### 8.3 Emphasis (duration 500, easing smooth, repeat 1 unless stated)
 
 | Preset | Primitives | Notes |
 |---|---|---|
-| `pulse` | scale keyframes `[1, 1.12, 1]` | iterations default `2`. 1.12, not 1.05 (#59): at 1.05 the swell is ~3 px on a 64 px sample and reads as nothing happening; 1.12 matches heartbeat's peak |
+| `pulse` | scale keyframes `[1, 1.12, 1]` | repeat default `2`. 1.12, not 1.05 (#59): at 1.05 the swell is ~3 px on a 64 px sample and reads as nothing happening; 1.12 matches heartbeat's peak |
 | `shake` | translate keyframes `[0, -8, 8, -6, 6, 0]` (px) | `direction` param (#115): `left` default / `right` shake horizontally (translate-x); `top` / `bottom` shake vertically (translate-y, same amplitudes and sign order). `distance` param (#121, default `8`) is the peak amplitude; inner stops scale at 0.75×. Unspecified keeps the horizontal form byte-identical |
 | `bounce` | translate keyframes `[0, -12, 0]` (px) toward the edge | `direction` param (#116): `top` default (translate-y up); `bottom` down, `left` / `right` on translate-x. `distance` param (#121, default `12`) is the bounce amplitude toward the edge. Unspecified keeps the up form byte-identical |
 | `wiggle` | rotate keyframes `[-6, 6, -4, 4, 0]` (deg) | ±6°, not ±3° (#59): at ±3° the sample's edges move under 2 px; ±6° moves them ~5 px — clearly visible without turning the wiggle into a wobble |
 | `heartbeat` | scale keyframes `[1, 1.12, 1, 1.08, 1]` | two-beat feel; duration default `700` |
 
-### 8.4 Loop (iterations infinite unless stated)
+### 8.4 Loop (repeat forever unless stated; float/ken-burns swing)
 
 | Preset | Primitives | Defaults |
 |---|---|---|
@@ -496,7 +498,7 @@ interface CoverflowHandle {
 ```
 
 - `data-animin="<preset>"` is required on an annotated element; it is the preset name (§8). For a custom (non-preset) animation, `data-animin="custom"` with `data-animin-effects` holding a JSON-encoded `PrimitiveConfig[]`. This is the documented escape hatch for one-off custom effects in markup — JSON in an attribute is ugly and untyped, so the JS API is the recommended path for custom effects, but the attribute form works and is supported.
-- Attribute → config mapping is one-to-one with §3.1 field names, lowercased after the `data-animin-` prefix: `duration`, `delay`, `easing`, `origin`, `iterations`, `direction`, `fill`, `trigger`, `mode`, `interrupt`, `reduced-motion` (→ `reducedMotion`), `distance`, `angle`, `perspective`, `depth`, `softness`, `once`, `threshold`, `root-margin` (→ `rootMargin`), `reverse`, `name` (event trigger). Numbers parse as ms; `"true"`/`"false"` parse as booleans. An unparsable value is a validation error surfaced as a `console.warn` naming the element and attribute (attributes cannot throw — the page must keep rendering).
+- Attribute → config mapping is one-to-one with §3.1 field names, lowercased after the `data-animin-` prefix: `duration`, `delay`, `easing`, `origin`, `repeat`, `swing`, `direction`, `fill`, `trigger`, `mode`, `interrupt`, `reduced-motion` (→ `reducedMotion`), `distance`, `scale`, `blur`, `gap`, `angle`, `perspective`, `depth`, `softness`, `once`, `threshold`, `root-margin` (→ `rootMargin`), `reverse`, `name` (event trigger). Numbers parse as ms; `"true"`/`"false"` parse as booleans. An unparsable value is a validation error surfaced as a `console.warn` naming the element and attribute (attributes cannot throw — the page must keep rendering).
 - `data-animin-stagger` / `data-animin-stagger-from` are grouping attributes, not config fields: `stagger` is not an `AnimationConfig` field (§3.1, §5.2), so these two never enter the config. The scanner groups elements sharing one config and one stagger value and offsets each element's delay in document order (re-sorted by `from`) — the same scheduling as a multi-target step (§5.2).
 - **Activation:** `animin.scan(root = document)` wires every `[data-animin]` element under `root`. The CDN global build calls `scan()` automatically on `DOMContentLoaded`; the ESM build does not auto-scan (explicit is better in bundled apps — the author calls `scan()` once). Re-scanning is safe: already-wired elements are skipped (marked with `data-animin-wired`).
 - **Equivalence rule (tested, §16):** an attribute set and the JS config with the same fields must compile to the identical keyframe set and name (§4.3). The attribute surface is a spelling of the config, not a second implementation. A drift between them is a bug.
@@ -508,22 +510,26 @@ interface CoverflowHandle {
 - **Plain CSS variables:** any author stylesheet may set `--an-*` variables (§4.2) on an element; the next run of its animation picks them up. This is how themes and media queries retune motion without touching JS.
 - **Draw-in exception:** `stroke-dashoffset` (§11) cannot run through the pure-CSS path (it needs a runtime length), so `.an-draw-in` and `data-animin="draw-in"` are handled by the scanner via `animin()` (§4.3). An author using the raw class without the scanner gets no animation and a `console.warn` on scan-less pages is impossible — so the docs state plainly: `draw-in` requires the JS runtime; the class alone is inert.
 
-### 10.4 Sequence string
+### 10.4 Effect-ID string (#156)
 
-One string in `data-animin` declares a whole sequence — parallel and serial animations with their options — instead of one preset plus a spray of `data-animin-*` attributes. Attribute-only in v1: there is no JS API string form (`animin(el, "(...)")` is a possible follow-up), no new `data-animin-*` attributes, and no JSON-schema change.
+One short string identifies a fully configured effect — every option, to the last detail — and the same string works in `data-animin`, in `animin(el, string)`, and round-trips through `parseEffect` / `stringifyEffect` to one canonical ID.
 
 ```html
-<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade out dur:4s del:1s"></div>
+<div data-animin="zoom dur:2000 scl:0.5 org:br eas:s"></div>
 ```
 
-Reads as: wipe in over 2s (smooth, entering) in parallel with zoom over 4s — then fade Exit over 4s, starting 1s after the group finishes.
+```js
+animin(el, "zoom dur:2000 scl:0.5 org:br eas:s");
+stringifyEffect({ preset: "zoom", duration: 2000, scale: 0.5, origin: "br" });
+// "zoom dur:2000 org:br scl:0.5"  (canonical: fixed order, defaults omitted)
+```
 
-- **Grammar:** `sequence := group ("|" group)*`; `group := term ("+" term)*`; `term := animation | "(" sequence ")"`; `animation := preset-name (option | flag)*`. Whitespace is free around operators and tokens. `+` = parallel (terms start together at the group's start); `|` = series (the next group starts when the previous finishes); parentheses group a sequence as one term. Options/flags may appear in any order after the preset name. Preset names are the 27 catalogue names (§8); anything else is a parse error.
-- **Timing:** one animation's run length is `delay + duration` (delay relative to its group's start); a parallel group's length is the max of its terms; a serial sequence's length is the sum of its groups. A `del:` on a serial term delays it relative to its own group's start — after the previous group finished. The string compiles to the same `SequenceConfig`/Timeline the JS API builds (one compiler, §10.2 equivalence), via a hand-written recursive-descent parser in `src/scan.ts`.
-- **Options (v1, minimal):** `dur:` / `del:` — time (`2s`, `500ms`, bare number = ms); `eas:` — short code (`l` linear, `e` ease, `ei` ease-in, `eo` ease-out, `eio` ease-in-out, `s` smooth, `o` overshoot) or full name, registered custom easings by full name, raw `cubic-bezier(...)`/`steps(...)` not accepted; `dir:` — nine-point travel code (`tl`…`br`, not `mc`), `u`/`d`/`l`/`r`, or full word (#155); `org:` — nine-point origin code; `dist:` — px (bare number = px, `px` suffix allowed, only where the preset takes `distance`); `ang:` — degrees (bare number or `deg` suffix, −180–180, only where the preset takes `angle` — `page-turn`); `per:` — perspective px (bare or `px`, > 0, `page-turn`); `dep:` — depth px (bare or `px`, −2000–2000, `page-turn`), e.g. `page-turn dir:l ang:90 dur:800ms`; `soft:` — softness 0–1 (bare number, only where the preset takes `softness` — `gradient-fade`), e.g. `gradient-fade dir:d soft:0.5`. Flags: `ent` = mode in, `out` = mode out; no flag = the preset's natural direction (Rule M inversion applies). `in` is not a flag. A duplicate key/flag on one animation is a parse error.
-- **Coexistence:** when a sequence string is present, `data-animin-*` animation fields are ignored (one `console.warn` naming them) — the string is the whole declaration. Trigger params (`trigger`, `once`, `threshold`, `rootMargin`, `reverse`, `name`, `target`) still apply: they say *when* it runs, not *what* runs. No trigger means `load`.
-- **Errors (§10.2 — attributes never throw):** any parse error (unknown preset/key/easing/direction, bad time/distance/angle/perspective/depth, out-of-range 3D option, duplicate key, unbalanced parenthesis, empty group, an option the preset does not take) → `console.warn` naming the element and the offending token, element left unwired. Whole-string fail: one bad token ignores the entire attribute — never run half the declared sequence. A suggestion is offered only for an exact-prefix/edit-distance-1 near miss with exactly one candidate.
-- **Out of v1 (explicit):** stagger/`gap:`, repetition (`inf`/`xN` — preset iteration defaults apply), triggers inside the string, JS API strings, custom effects (`custom` stays the path).
+- **Grammar:** `sequence := group ("|" group)*`; `group := term ("+" term)*`; `term := animation | "(" sequence ")"`; `animation := preset-name (option | flag)*`. `+` = parallel, `|` = series, parentheses group. A single animation parses to an `AnimationConfig`; a sequence to a `SequenceConfig` — the same configs the JS API takes (one compiler, §10.2 equivalence). Parser: `src/effect-string.ts`, shared by scan, `animin(string)`, and `parseEffect`.
+- **Codes (all three letters, no aliases — `dist:`/`soft:` are errors):** `dur:` `del:` time (`2s`/`500ms`/bare ms, ≤ 60000); `eas:` short code (`l e ei eo eio s o`) or full/registered name, raw `cubic-bezier(...)` rejected; `org:` nine-point origin (`tl tc tr ml mc mr bl bc br`); `dir:` nine-point travel (not `mc`), `u/d/l/r`, or word; preset params `dst:` px, `scl:`, `blr:` px, `gap:` time, `sft:` 0–1, `ang:` deg, `per:`/`dep:` px — each only where the preset takes it; `rpt:` total plays or `rpt:inf`; `fil:none/fwd/bck/both`; `int:cancel/finish`; `rdm:auto/opacity/instant/off`; trigger `trg:load/view/hover/focus/click/event/manual`, `thr:` threshold. Flags: `ent`/`out` (mode), `swg` (swing; `swg:0` turns a swinging default off), `once`, `rev`.
+- **Smart defaults:** omitted options take the preset's defaults (`PRESET_DEFAULTS`, audited against the preset definitions; table in `docs/presets.md` / `presets.json`). Shared defaults: delay 0, origin `mc` (page-turn hinge follows `dir`), fill `both`, interrupt `cancel`, reduced-motion `auto`, repeat 1, swing false — unless the preset states its own (pulse repeat 2; float/ken-burns repeat forever + swing; spin/marquee repeat forever).
+- **Canonical ID:** fixed code order, lowercase, ms / bare px, default-equal options omitted — equal-after-defaults configs share one ID, and `stringifyEffect(parseEffect(id)) === id`. Triggers and targets are excluded (when/where, not what) though trigger codes parse. Custom primitive effects stay JSON (`stringifyEffect` throws `ANIMIN_UNSUPPORTED`); non-nine-point origins likewise.
+- **Errors:** whole-or-nothing — unknown/duplicate/inapplicable option, bad value, unbalanced group fails the whole string, naming the token, with did-you-mean for near misses. In attributes: `console.warn`, element unwired (§10.2). In `animin(el, string)` / `parseEffect`: throws `AniminError`.
+- **Coexistence:** a plain preset name keeps the legacy attribute behaviour; when a string carries options/operators, `data-animin-*` animation fields are ignored (one warn), trigger params still apply.
 
 ## 11. SVG handling
 
@@ -539,13 +545,13 @@ Checked at run time via `matchMedia("(prefers-reduced-motion: reduce)")`.
 
 | `reducedMotion` value | Behaviour when the user prefers reduced motion |
 |---|---|
-| `auto` (default) | Drop all primitives except `opacity`; force `duration = min(duration, 200)`; force `iterations = 1`. Loops render their end state statically. In-view triggers still gate on visibility — the element appears (faded in, ≤ 200 ms) when it enters view, it just does not travel. |
+| `auto` (default) | Drop all primitives except `opacity`; force `duration = min(duration, 200)`; force `repeat = 1`, `swing = false`. Loops render their end state statically. In-view triggers still gate on visibility — the element appears (faded in, ≤ 200 ms) when it enters view, it just does not travel. |
 | `opacity` | Same as `auto`. (Two spellings for the same rule, so authors can be explicit.) |
 | `instant` | Jump to the end state immediately — no animation at all, no fade. Triggers still gate: an in-view element appears in its end state when it enters view. |
 | `off` | Ignore the preference entirely; animate as configured. Documented as discouraged — only for motion that *is* the content (e.g. a loading spinner whose absence would confuse). |
 
 Tilt rotation/depth drop under `auto`/`opacity` like every non-opacity primitive (#108), so `page-turn` degrades to a fade with no rotation (#110). Coverflow (§9.6) reads the preference itself: flat static layout, centre emphasised by opacity/scale only, no rotation/depth, active card always visible/operable (#109).
-Rules: the preference is read per animation run (a mid-session OS toggle applies to the next run, §9.4). The compiler — not each preset — applies the degradation, so a custom effect and a built-in preset degrade identically. The degradation's timing half lives in the timing module (`src/timing.ts`, #138): `degraded(config, mode)` is the single implementation of the §12 table's duration/iterations/direction/fill rules — the compiler calls it, then applies only the keyframe half (instant: [identity, end] stops; auto/opacity: opacity primitives only). The demo page has a reduced-motion toggle (§16) so the degradation can be seen without changing OS settings.
+Rules: the preference is read per animation run (a mid-session OS toggle applies to the next run, §9.4). The compiler — not each preset — applies the degradation, so a custom effect and a built-in preset degrade identically. The degradation's timing half lives in the timing module (`src/timing.ts`, #138): `degraded(config, mode)` is the single implementation of the §12 table's duration/repeat/swing/fill rules — the compiler calls it, then applies only the keyframe half (instant: [identity, end] stops; auto/opacity: opacity primitives only). The demo page has a reduced-motion toggle (§16) so the degradation can be seen without changing OS settings.
 
 ## 13. Size budget + harness
 
@@ -565,7 +571,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 60001 | 20761 | 2026-12-27 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 65491 | 22784 | 2026-12-27 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |

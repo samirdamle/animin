@@ -187,7 +187,7 @@ describe("gallery generation", () => {
       // `iterations` is the one key never shown (#91 — Loop owns
       // repetition): the loop presets carry it in presets.json, the
       // tile code does not.
-      const { iterations: _stripped, ...shownDefaults } =
+      const { repeat: _stripped, swing: _swing, ...shownDefaults } =
         effectiveDefaults(record);
       const expected: Record<string, unknown> = {
         preset: record.name,
@@ -197,7 +197,7 @@ describe("gallery generation", () => {
       if (usesDistance(record)) expected.distance = PANEL_DEFAULTS.distance;
       if (record.defaults.gap !== undefined)
         expected.gap = PANEL_DEFAULTS.gap;
-      expect(config?.iterations).toBeUndefined();
+      expect(config?.repeat).toBeUndefined();
       // At-rest identity (§6.1, #134): exactly the expected config —
       // no extra keys at rest.
       expect(config).toEqual(expected);
@@ -3035,7 +3035,6 @@ describe("ken-burns demo (issue #73)", () => {
       preset: "ken-burns",
       duration: 4000,
       easing: "ease-in-out",
-      direction: "alternate",
       scale: 1.3,
     });
     // No other card is touched by the override; every card carries

@@ -115,13 +115,14 @@ export function effectiveDefaults(record) {
  *  `iterations`, which the gallery never shows or runs from preset data
  *  (Loop owns repetition, demo spec §6.1, #91): a tile run with Loop
  *  off plays once, and with Loop on the panel adds
- *  `iterations: "infinite"` at run time. The preset data is untouched
+ *  `repeat: "forever"` at run time. The preset data is untouched
  *  — float / spin / marquee / ken-burns (and pulse) still carry
- *  `iterations: "infinite"` in presets.json; the gallery just does not
+ *  `repeat: "forever"` in presets.json; the gallery just does not
  *  surface it, so the shown config is exactly what a Loop-off run does. */
 export function cardConfig(record) {
   const shown = { preset: record.name, ...effectiveDefaults(record) };
-  delete shown.iterations;
+  delete shown.repeat;
+  delete shown.swing;
   // Panel defaults are applied on load (#134), not merely resting
   // slider positions: the shown config carries them wherever the
   // control applies, exactly as a slider move would write them.
@@ -434,7 +435,12 @@ export function renderPanel() {
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Origin">` +
     `<span class="control-label">Origin</span><span class="segmented segmented-easing">${nineGrid(originButton)}</span></div>` +
     `<div class="control-row control-buttons" role="group" aria-label="Loop">` +
-    `<span class="control-label">Loop</span><button type="button" data-panel-loop aria-pressed="false">Loop</button></div>` +
+    `<span class="control-label">Loop</span><button type="button" data-panel-loop aria-pressed="false">Loop</button>` +
+    `<button type="button" data-panel-swing aria-pressed="false">Swing</button></div>` +
+    `<div class="control-row control-buttons segmented-group" role="group" aria-label="Repeat">` +
+    `<span class="control-label">Repeat</span><span class="segmented">` +
+    [1, 2, 4].map((n) => `<button type="button" data-panel-repeat="${n}" aria-pressed="false">${n}</button>`).join("") +
+    `</span></div>` +
     `<div class="control-row"><button type="button" class="panel-play" data-panel-play>Play</button></div>` +
     `</div>`
   );
@@ -493,6 +499,7 @@ export function renderCard(record) {
     `<p class="card-actions">` +
     `<button type="button" data-code-toggle aria-expanded="false" aria-controls="${configId}">Show code</button>` +
     `<button type="button" data-copy-from="#${configId}">Copy</button>` +
+    `<button type="button" data-copy-id>Copy ID</button>` +
     `</p>` +
     `</article>`
   );

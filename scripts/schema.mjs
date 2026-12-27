@@ -39,7 +39,7 @@ const SCHEMA_PATH = join(ROOT, "schema", "animin.schema.json");
 const CONSTRAINTS = {
   "AnimationConfig.duration": { minimum: 0, maximum: 60000 },
   "AnimationConfig.delay": { minimum: 0, maximum: 60000 },
-  "AnimationConfig.iterations": { minimum: 1 },
+  "AnimationConfig.repeat": { exclusiveMinimum: 0 },
   "PrimitiveConfig.keyframes": { minItems: 2 },
   "SequenceConfig.steps": { minItems: 1 },
   "TriggerConfig.threshold": { minimum: 0, maximum: 1 },

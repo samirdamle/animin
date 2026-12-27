@@ -436,16 +436,16 @@ describe("mergeEventOverrides", () => {
   });
 
   it("keeps the valid keys when one key is dropped", () => {
-    const base = fade600({ iterations: 3 });
+    const base = fade600({ repeat: 3 });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const merged = mergeEventOverrides(base, {
       duration: 300,
-      iterations: -1,
+      repeat: -1,
     });
     expect(merged.duration).toBe(300);
     // The dropped override must not clobber the base's own value.
-    expect(merged.iterations).toBe(3);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("iterations"));
+    expect(merged.repeat).toBe(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("repeat"));
   });
 });
 

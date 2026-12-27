@@ -175,19 +175,19 @@ describe("parseAttributes — the §10.2 mapping", () => {
 
   it("parses booleans and numbers, keeps time strings and enums as strings", () => {
     const el = html(
-      `<div data-animin="pulse" data-animin-iterations="infinite" ` +
+      `<div data-animin="pulse" data-animin-repeat="forever" ` +
         `data-animin-delay="0.6s" data-animin-duration="600ms" ` +
-        `data-animin-direction="reverse" data-animin-trigger="hover" ` +
+        `data-animin-swing="true" data-animin-trigger="hover" ` +
         `data-animin-reverse="false"></div>`,
     );
     const parsed = parseAttributes(el);
     expect(parsed.errors).toEqual([]);
     expect(parsed.config).toEqual({
       preset: "pulse",
-      iterations: "infinite",
+      repeat: "forever",
       delay: "0.6s",
       duration: "600ms",
-      direction: "reverse",
+      swing: true,
       trigger: { type: "hover", reverse: false },
     });
   });
@@ -698,10 +698,10 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
     expect(leaves(ok("fade dir:u dur:500ms"))[0].duration).toBe(500);
     expect(leaves(ok("fade dir:u dur:250"))[0].duration).toBe(250);
     expect(leaves(ok("fade del:1.5s"))[0].delay).toBe(1500);
-    expect(leaves(ok("fade dir:u dist:24"))[0].distance).toBe(24);
-    expect(leaves(ok("fade dir:u dist:48px"))[0].distance).toBe(48);
+    expect(leaves(ok("fade dir:u dst:24"))[0].distance).toBe(24);
+    expect(leaves(ok("fade dir:u dst:48px"))[0].distance).toBe(48);
     // Options and flags may appear in any order.
-    expect(leaves(ok("fade dir:u ent dist:10 dur:100ms"))[0]).toEqual({
+    expect(leaves(ok("fade dir:u ent dst:10 dur:100ms"))[0]).toEqual({
       preset: "fade", direction: "top",
       mode: "in",
       distance: 10,
@@ -741,7 +741,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
     for (const [raw, edge] of Object.entries(dirs)) {
       expect(leaves(ok(`wipe dir:${raw}`))[0].direction).toBe(edge);
     }
-    expect(leaves(ok("fade dir:r out dist:64"))[0].direction).toBe("right");
+    expect(leaves(ok("fade dir:r out dst:64"))[0].direction).toBe("right");
   });
 
   it("ent/out set mode; no flag keeps the natural direction", () => {
@@ -759,19 +759,19 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
       ["fade)", /unexpected "\)"/],
       ["fadee dur:1s", /unknown preset "fadee" — did you mean "fade"\?/],
       ["slide dur:1s", /unknown preset "slide"/],
-      ["fade gap:80", /unknown option "gap:80"/],
+      ["fade gap:80", /does not apply to preset "fade"/],
       ["fade eas:zz", /unknown easing "eas:zz"/],
       ["fade eas:cubic-bezier(0,0,1,1)", /unknown easing/],
       ["+ fade", /empty group/],
       ["fade |", /empty group/],
       ["()", /empty group/],
       ["fade dir:u dur:soon", /bad time "dur:soon"/],
-      ["fade dir:u dist:wide", /bad distance "dist:wide"/],
+      ["fade dir:u dst:wide", /bad distance "dst:wide"/],
       ["fade dir:x", /unknown direction "dir:x"/],
       ["page-turn dir:u", /does not apply to preset "page-turn"/],
-      ["fade dist:10", /direction/],
+      ["fade dst:10", /direction/],
       ["fade in", /unknown flag "in"/],
-      ["", /empty sequence string/],
+      ["", /empty effect string/],
     ];
     for (const [value, pattern] of bad) {
       const parsed = parseSequenceString(value);
