@@ -12,12 +12,11 @@ orchestrates it. One declarative, JSON-able config animates HTML elements,
 SVG elements, and images — from JS, HTML attributes, CSS, or plain JSON,
 so human authors and AI coding agents target the same vocabulary.
 
-**Status: v0.1 in development — not yet published to npm.** The library
-(steps 2–10) and the demo page (step 11) are merged to `develop`; the
-docs and measured comparison table land in step 12. See the
+**v0.1.0 — 17 presets, nine-point directions, and a complete
+effect-ID string, in a 22,784 B gzipped core** (budget 24,576 B;
+1004 tests). Live demo: https://samirdamle.github.io/animin/ — see the
 [product brief](docs/prd/product-brief.md) for the goal and the
-[spec](docs/prd/spec.md) for the full API, the preset catalogue, and the
-build order.
+[spec](docs/prd/spec.md) for the full API and the preset catalogue.
 
 ## Install
 
@@ -25,8 +24,8 @@ build order.
 npm install @samirdamle/animin
 ```
 
-(Package name reserved by the project; no published version yet. Until
-the first release, work from a checkout: `pnpm install && pnpm build`.)
+ESM-only, zero runtime dependencies, Node ≥ 20 for development;
+the library itself runs in any modern browser.
 
 ## Quick start — presets first
 
