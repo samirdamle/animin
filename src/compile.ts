@@ -54,6 +54,7 @@ import type {
   TranslateValue,
 } from "./types";
 import { defaultDuration, degraded, parseTime } from "./timing";
+import { originCss } from "./nine";
 
 /** Resolved timing for one animation (spec §4.3). */
 export interface CompiledTiming {
@@ -632,7 +633,8 @@ export function compile(
     resolveEffects(config, resolvePreset);
   // Rule N explicit origin wins over a preset-declared origin
   // (page-turn's hinge, #110).
-  const origin = config.origin ?? presetOrigin;
+  const originRaw = config.origin ?? presetOrigin;
+  const origin = originRaw === undefined ? undefined : originCss(originRaw);
 
   // Rule M: `mode` inverts at compile time. The preset's natural
   // direction (or "in" for custom effects) is the un-inverted one;

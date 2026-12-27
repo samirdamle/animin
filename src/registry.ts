@@ -24,6 +24,7 @@
 // used exactly as given (bare-string params still substitute).
 import { AniminError, closestMatch } from "./errors";
 import { PRESET_NAMES, REMOVED_PRESETS } from "./preset-meta";
+import { NINE, nineCode, travelVector } from "./nine";
 import type { AnimationConfig, PresetDefinition } from "./types";
 
 const NAME_RE = /^[a-z][a-z0-9-]*$/;
@@ -92,7 +93,6 @@ export function isRegisteredPreset(name: string): boolean {
 
 // --- Direction presets (§8.2, §8.1 wipe rows) ---------------------------
 
-const EDGES4 = ["top", "bottom", "left", "right"];
 const EDGES2 = ["left", "right"];
 
 /** Wipe insets per edge: the hidden stop; the revealed stop is `inset(0)`. */
@@ -185,24 +185,14 @@ function withFade(
   def: PresetDefinition,
   config: AnimationConfig | undefined,
 ): PresetDefinition {
-  const v = config?.direction;
-  if (typeof v !== "string" || !EDGES4.includes(v)) return def;
+  const vec = travelVector(config?.direction);
+  if (vec === undefined) return def;
   const d = distanceParam(config, def, 24);
-  const travel: { x: number | string; y: number | string } =
-    v === "top" ? { x: 0, y: negLength(d) }
-    : v === "bottom" ? { x: 0, y: d }
-    : v === "left" ? { x: negLength(d), y: 0 }
-    : { x: d, y: 0 };
-  const opposite =
-    v === "top" ? { x: 0, y: d }
-    : v === "bottom" ? { x: 0, y: negLength(d) }
-    : v === "left" ? { x: d, y: 0 }
-    : { x: negLength(d), y: 0 };
+  const travel = { x: scaleLength(d, vec[0]), y: scaleLength(d, vec[1]) };
+  const opposite = { x: scaleLength(d, -vec[0]), y: scaleLength(d, -vec[1]) };
   const from = config?.mode === "out" ? travel : opposite;
   return {
     ...def,
-    // Surface the effective distance so --an-distance rides along,
-    // as it did on the old directional presets.
     defaults: { ...def.defaults, distance: d },
     effects: [
       ...def.effects,
@@ -264,20 +254,23 @@ function withShake(
   def: PresetDefinition,
   config: AnimationConfig | undefined,
 ): PresetDefinition {
-  const edge = effectiveEdge(config, EDGES4, def.defaults.direction ?? "left");
-  const vertical = edge === "top" || edge === "bottom";
-  if (!vertical && config?.distance === undefined) return def;
+  const vec = travelVector(config?.direction) ??
+    travelVector(def.defaults.direction ?? "left")!;
+  const diagonal = vec[0] !== 0 && vec[1] !== 0;
+  const vertical = vec[0] === 0;
+  if (!diagonal && !vertical && config?.distance === undefined) return def;
   const distance = distanceParam(config, def, 8);
-  const axis = vertical ? "y" : "x";
   return {
     ...def,
     effects: def.effects.map((p) =>
       p.name === "translate"
         ? {
             ...p,
-            keyframes: [0, -1, 1, -0.75, 0.75, 0].map((factor) => ({
-              [axis]: scaleLength(distance, factor),
-            })),
+            keyframes: [0, -1, 1, -0.75, 0.75, 0].map((factor) =>
+              diagonal
+                ? { x: scaleLength(distance, vec[0] * factor), y: scaleLength(distance, vec[1] * factor) }
+                : { [vertical ? "y" : "x"]: scaleLength(distance, factor) },
+            ),
           }
         : p,
     ),
@@ -317,22 +310,59 @@ function withBounce(
   def: PresetDefinition,
   config: AnimationConfig | undefined,
 ): PresetDefinition {
-  const edge = effectiveEdge(config, EDGES4, def.defaults.direction ?? "top");
-  if (edge === "top") return def;
+  const vec = travelVector(config?.direction) ??
+    travelVector(def.defaults.direction ?? "top")!;
+  if (vec[0] === 0 && vec[1] === -1) return def; // definition form; compiler substitutes -distance
   const distance = distanceParam(config, def, 12);
-  const peak =
-    edge === "bottom"
-      ? { y: distance }
-      : edge === "left"
-        ? { x: negLength(distance) }
-        : { x: distance };
-  const rest = edge === "bottom" ? { y: 0 } : { x: 0 };
+  const peak = { x: scaleLength(distance, vec[0]), y: scaleLength(distance, vec[1]) };
+  const rest = { x: 0, y: 0 };
   return {
     ...def,
     effects: def.effects.map((p) =>
       p.name === "translate" ? { ...p, keyframes: [rest, peak, rest] } : p,
     ),
   };
+}
+
+/** Float (#155): drift toward direction (default top) by distance. */
+function withFloat(
+  def: PresetDefinition,
+  config: AnimationConfig | undefined,
+): PresetDefinition {
+  const vec = travelVector(config?.direction);
+  if (vec === undefined) return def;
+  const distance = distanceParam(config, def, 10);
+  return {
+    ...def,
+    effects: def.effects.map((p) =>
+      p.name === "translate"
+        ? { ...p, from: { x: 0, y: 0 }, to: { x: scaleLength(distance, vec[0]), y: scaleLength(distance, vec[1]) } }
+        : p,
+    ),
+  };
+}
+
+/**
+ * Wipe (#155): cardinal = inset; diagonal = triangle clip polygon
+ * whose hypotenuse is the diagonal front. Travel br reveals from
+ * the tl corner: polygon(0% 0%,0% 0%,0% 0%) → (0% 0%,200% 0%,0% 200%).
+ */
+function withWipe(
+  def: PresetDefinition,
+  config: AnimationConfig | undefined,
+): PresetDefinition {
+  const code = nineCode(config?.direction) ??
+    nineCode(def.defaults.direction ?? "bottom")!;
+  const [x, y] = NINE[code];
+  if (x === 0 || y === 0) {
+    const edge = x === 0 ? (y < 0 ? "top" : "bottom") : x < 0 ? "left" : "right";
+    return withClip(def, WIPE_INSETS[edge], "inset(0)");
+  }
+  const ox = x < 0 ? 100 : 0;
+  const oy = y < 0 ? 100 : 0;
+  const from = `polygon(${ox}% ${oy}%, ${ox}% ${oy}%, ${ox}% ${oy}%)`;
+  const to = `polygon(${ox}% ${oy}%, ${ox + (ox === 0 ? 200 : -200)}% ${oy}%, ${ox}% ${oy + (oy === 0 ? 200 : -200)}%)`;
+  return withClip(def, from, to);
 }
 
 /**
@@ -351,14 +381,8 @@ export function resolvePreset(
   const def = registry.get(name);
   if (def === undefined) return undefined;
   if (name === "fade") return withFade(def, config);
-  if (name === "wipe") {
-    const edge = effectiveEdge(
-      config,
-      EDGES4,
-      def.defaults.direction ?? "bottom",
-    );
-    return withClip(def, WIPE_INSETS[edge], "inset(0)");
-  }
+  if (name === "wipe") return withWipe(def, config);
+  if (name === "float") return withFloat(def, config);
   if (name === "page-turn") return withPageTurn(def, config);
   if (name === "shake") return withShake(def, config);
   if (name === "spin") return withSpin(def, config);

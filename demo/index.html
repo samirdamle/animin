@@ -90,7 +90,7 @@ animin(el, { preset: "fade", direction: "top" });</code></pre>
          placeholder is replaced by scripts/build-demo.mjs. -->
     <section id="gallery" aria-labelledby="gallery-heading">
       <h2 id="gallery-heading">Preset gallery</h2>
-      <p>All 17 presets on 18 tiles, with the panel defaults applied — duration 4000 ms, distance 100 px, stagger gap 320 ms where they apply. One panel, one set of values — but not every control applies to every tile: Duration, Delay, Easing, and Loop apply to all 18; Mode (Enter/Exit) to 8; Direction to 7 (two of those Left/Right only); Distance to 5; Stagger gap to 1 (Assemble). Turn Loop on and all 18 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs and the source of truth: it follows the panel where a control applies, and stays put where it doesn&rsquo;t.</p>
+      <p>All 17 presets on 18 tiles, with the panel defaults applied — duration 4000 ms, distance 100 px, stagger gap 320 ms where they apply. One panel, one set of values — but not every control applies to every tile: Duration, Delay, Easing, and Loop apply to all 18; Mode (Enter/Exit) to 8; Direction to 8 (two of those Left/Right only); Origin to all 18; Distance to 5; Stagger gap to 1 (Assemble). Turn Loop on and all 18 play on repeat; with Loop off, press Play (or click any sample to replay just that one) and they run once each. The code under each sample is the config that runs and the source of truth: it follows the panel where a control applies, and stays put where it doesn&rsquo;t.</p>
       <p class="motion-note" data-motion-note hidden>Reduced motion is on — gallery animations jump to the end state instead of playing at the duration you pick, and Loop and Play are off while it is on. Turn off Reduce motion above to preview them at full duration.</p>
       {{GALLERY}}
     </section>
@@ -159,11 +159,11 @@ animin(el, { preset: "fade", direction: "top" });</code></pre>
             </div>
             <div class="panel">
               <p class="panel-title">Size is a feature</p>
-              <p>20,480 bytes, enforced by a test. Every byte earns its place.</p>
+              <p>24,576 bytes, enforced by a test. Every byte earns its place.</p>
             </div>
           </div>
           <div class="deck-screen" id="deck-s3" hidden>
-            <p class="bignum">20 kB</p>
+            <p class="bignum">24 kB</p>
             <p class="headline">The smallest big animation library.</p>
             <p class="subcopy">npm i @samirdamle/animin</p>
           </div>
@@ -445,7 +445,7 @@ animin(el, { preset: "fade", direction: "top" });</code></pre>
 
       <h3>Size</h3>
       <p><span class="size-badge">core — {{ANIMIN_SIZE}} B gzipped</span></p>
-      <p>Core ≤ 20,480 bytes gzipped. Measured on every change; a stale figure is a bug.</p>
+      <p>Core ≤ 24,576 bytes gzipped. Measured on every change; a stale figure is a bug.</p>
 
       <h3>Determinism</h3>
       <p>Same config, same motion, every time. No counters, no randomness, no time-of-day dependence. The two squares below run one config on two elements, in sync.</p>

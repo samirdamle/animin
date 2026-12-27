@@ -167,12 +167,14 @@ export function usesDistance(record) {
 }
 
 /** Direction buttons, in display order (demo spec §6.1, #68). */
-export const DIRECTIONS = ["up", "down", "left", "right"];
+export const DIRECTIONS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
 
 /** "up" -> "Up" (first letter only, like `labelCase`). */
 export function directionLabel(dir) {
-  return String(dir).charAt(0).toUpperCase() + String(dir).slice(1);
+  return String(dir).toUpperCase();
 }
+const E8_MAP = { tl: "tl", tc: "tc", tr: "tr", ml: "ml", mc: null, mr: "mr", bl: "bl", bc: "bc", br: "br" };
+const E2_MAP = { tl: null, tc: null, tr: null, ml: "left", mc: null, mr: "right", bl: null, bc: null, br: null };
 
 /**
  * Direction groups (#68, demo spec §3.2): preset records that collapse
@@ -198,8 +200,8 @@ export const DIRECTIONAL_FADE = {
   defaults: { duration: 600, easing: "smooth", direction: "top", distance: 24 },
   direction: {
     kind: "key",
-    map: { up: "top", down: "bottom", left: "left", right: "right" },
-    initial: "up",
+    map: E8_MAP,
+    initial: "tc",
   },
 };
 
@@ -217,33 +219,38 @@ export const DIRECTION_KEYS = {
   // `bottom` (front top → bottom), the preset default.
   "gradient-fade": {
     kind: "key",
-    map: { up: "top", down: "bottom", left: "left", right: "right" },
-    initial: "down",
+    map: E8_MAP,
+    initial: "bc",
   },
   wipe: {
     kind: "key",
-    map: { up: "top", down: "bottom", left: "left", right: "right" },
-    initial: "down",
+    map: E8_MAP,
+    initial: "bc",
   },
   "page-turn": {
     kind: "key",
-    map: { up: null, down: null, left: "left", right: "right" },
-    initial: "left",
+    map: E2_MAP,
+    initial: "ml",
   },
   shake: {
     kind: "key",
-    map: { up: "top", down: "bottom", left: "left", right: "right" },
-    initial: "left",
+    map: E8_MAP,
+    initial: "ml",
   },
   bounce: {
     kind: "key",
-    map: { up: "top", down: "bottom", left: "left", right: "right" },
-    initial: "up",
+    map: E8_MAP,
+    initial: "tc",
+  },
+  float: {
+    kind: "key",
+    map: E8_MAP,
+    initial: "tc",
   },
   spin: {
     kind: "key",
-    map: { up: null, down: null, left: "left", right: "right" },
-    initial: "right",
+    map: E2_MAP,
+    initial: "mr",
   },
 };
 
@@ -406,7 +413,11 @@ export function renderPanel() {
   const modeButton = (dir) =>
     `<button type="button" data-panel-mode="${dir}" aria-pressed="false">${dir === "in" ? "Enter" : "Exit"}</button>`;
   const directionButton = (dir) =>
-    `<button type="button" data-panel-direction="${dir}" aria-pressed="false">${escapeHtml(directionLabel(dir))}</button>`;
+    `<button type="button" data-panel-direction="${dir}" aria-pressed="false"${dir === "mc" ? " disabled" : ""}>${escapeHtml(directionLabel(dir))}</button>`;
+  const originButton = (dir) =>
+    `<button type="button" data-panel-origin="${dir}" aria-pressed="false">${escapeHtml(directionLabel(dir))}</button>`;
+  const nineGrid = (btn) =>
+    [0, 3, 6].map((i) => `<span class="segmented-row">${DIRECTIONS.slice(i, i + 3).map(btn).join("")}</span>`).join("");
   return (
     `<div class="gallery-panel" data-gallery-panel>` +
     `<h3>Controls</h3>` +
@@ -419,7 +430,9 @@ export function renderPanel() {
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Mode">` +
     `<span class="control-label">Mode</span><span class="segmented">${modeButton("in")}${modeButton("out")}</span></div>` +
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Direction">` +
-    `<span class="control-label">Direction</span><span class="segmented">${DIRECTIONS.map(directionButton).join("")}</span></div>` +
+    `<span class="control-label">Direction</span><span class="segmented segmented-easing">${nineGrid(directionButton)}</span></div>` +
+    `<div class="control-row control-buttons segmented-group" role="group" aria-label="Origin">` +
+    `<span class="control-label">Origin</span><span class="segmented segmented-easing">${nineGrid(originButton)}</span></div>` +
     `<div class="control-row control-buttons" role="group" aria-label="Loop">` +
     `<span class="control-label">Loop</span><button type="button" data-panel-loop aria-pressed="false">Loop</button></div>` +
     `<div class="control-row"><button type="button" class="panel-play" data-panel-play>Play</button></div>` +
