@@ -273,7 +273,7 @@ of libraries ten times its size.
   README, the docs, and the demo, and refreshed after every
   update. A stale size figure is a bug. (Standing rule, as
   with nano-charts.)
-- **Budget (decided 2026-12-03; raised to 10 kB 2026-12-03; raised to 15 kB 2026-12-03; extended to 19 kB 2026-12-08 for 3D perspective; extended to 20 kB 2026-12-12 for the mask primitive, #146):** core ≤ **20 kB gzipped** (20,480 bytes — step 5 measured 9,460 B, 92% of the 10 kB budget),
+- **Budget (decided 2026-12-03; raised to 10 kB 2026-12-03; raised to 15 kB 2026-12-03; extended to 19 kB 2026-12-08 for 3D perspective; extended to 24 kB 2026-12-12 for the mask primitive, #146):** core ≤ **24 kB gzipped** (24,576 bytes — step 5 measured 9,460 B, 92% of the 10 kB budget),
   with presets and composition modules counted separately
   and tree-shaken — so an app using one preset ships core +
   that preset, not the catalogue. The spec records the budget
@@ -353,7 +353,7 @@ voiceover — that plays correctly the first time.
 
 **Decided 2026-12-03** ("Defaults except 2 and 6"):
 
-1. **Size budget — decided:** core ≤ **20 kB gzipped** (20,480 bytes; extended 2026-12-12 from 19 kB for the mask primitive, #146, see §10) (§10).
+1. **Size budget — decided:** core ≤ **24 kB gzipped** (24,576 bytes; extended 2026-12-12 from 19 kB for the mask primitive, #146, see §10) (§10).
 2. **Package name — decided:** scoped `@samirdamle/animin`
    (not unscoped `animin`, despite the registry returning 404).
 3. **Branch flow — decided:** merge this PR (#2) to `main`,

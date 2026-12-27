@@ -12,6 +12,30 @@ import "@samirdamle/animin/presets";
 animin(".hero-title", { preset: "fade", direction: "top" });
 ```
 
+## Smart defaults (effect-ID string, #156)
+
+Omitted options in an effect-ID string take these defaults. Shared: delay 0, origin `mc` (page-turn hinge follows `dir`), fill `both`, interrupt `cancel`, reduced-motion `auto`, repeat 1, swing false — unless the preset states its own below. Canonical IDs omit default-equal options.
+
+| Preset | Defaults |
+|---|---|
+| `fade` | `duration: 600`, `easing: "smooth"` |
+| `zoom` | `duration: 600`, `easing: "smooth"`, `scale: 0.8` |
+| `blur` | `duration: 600`, `easing: "smooth"`, `blur: 8` |
+| `wipe` | `duration: 600`, `easing: "smooth"`, `direction: "bottom"` |
+| `gradient-fade` | `duration: 600`, `easing: "smooth"`, `direction: "bottom"`, `softness: 0.35` |
+| `page-turn` | `duration: 600`, `easing: "smooth"`, `direction: "left"`, `angle: 90`, `perspective: 1000`, `depth: 0` |
+| `pulse` | `duration: 500`, `easing: "smooth"`, `repeat: 2` |
+| `shake` | `duration: 500`, `easing: "smooth"`, `direction: "left"`, `distance: 8` |
+| `bounce` | `duration: 500`, `easing: "smooth"`, `direction: "top"`, `distance: 12` |
+| `wiggle` | `duration: 500`, `easing: "smooth"` |
+| `heartbeat` | `duration: 700`, `easing: "smooth"` |
+| `float` | `duration: 3000`, `easing: "ease-in-out"`, `swing: true`, `repeat: "forever"`, `distance: 10` |
+| `spin` | `duration: 2000`, `easing: "linear"`, `repeat: "forever"`, `direction: "right"` |
+| `marquee` | `duration: 8000`, `easing: "linear"`, `repeat: "forever"` |
+| `ken-burns` | `duration: 12000`, `easing: "ease-in-out"`, `swing: true`, `repeat: "forever"`, `scale: 1.15` |
+| `draw-in` | `duration: 1200`, `easing: "ease-in-out"` |
+| `assemble` | `duration: 600`, `easing: "smooth"`, `gap: 80`, `distance: 24` |
+
 ## Enter
 
 ### `fade`
@@ -30,7 +54,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-7c21e8`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-7c21e8`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -52,7 +76,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 600ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
 ```
 
 Rendered result: the demo gallery, Act 2 — [https://samirdamle.github.io/animin/#gallery-grid](https://samirdamle.github.io/animin/#gallery-grid), card `data-preset="fade"`.
@@ -74,7 +98,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-734424`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-734424`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -104,7 +128,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 600ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-scale: 0.8;
 ```
 
@@ -127,7 +151,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-3c6ab4`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-3c6ab4`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -157,7 +181,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 600ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-blur: 8px;
 ```
 
@@ -180,7 +204,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-c54627`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-c54627`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -202,7 +226,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 600ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-clip: inset(0 0 100% 0);
 ```
 
@@ -226,7 +250,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-b12240`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-b12240`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -256,7 +280,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 600ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-mask: linear-gradient(to bottom, black 74.074074%, transparent 100%);
 ```
 
@@ -282,7 +306,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-1defab`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-1defab`, `600 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -312,7 +336,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 600ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-from-tilt-x: 0deg;
   --an-to-tilt-x: 0deg;
   --an-from-tilt-y: -90deg;
@@ -341,11 +365,11 @@ Config (as the demo gallery card runs it):
   "preset": "pulse",
   "duration": 500,
   "easing": "smooth",
-  "iterations": 2
+  "repeat": 2
 }
 ```
 
-Compiled keyframes (`an-159240`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 2`):
+Compiled keyframes (`an-159240`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 2`):
 
 ```json
 [
@@ -372,7 +396,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 500ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 2;
+  --an-repeat: 2;
   --an-scale: 1;
 ```
 
@@ -396,7 +420,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-fc2906`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-fc2906`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -438,7 +462,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 500ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-x: 0px;
   --an-y: 0px;
   --an-distance: 8px;
@@ -464,7 +488,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-45ec7c`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-45ec7c`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -491,7 +515,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 500ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-x: 0px;
   --an-y: 0px;
   --an-distance: 12px;
@@ -515,7 +539,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-bd8f7f`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-bd8f7f`, `500 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -552,7 +576,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 500ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-rotate: -6deg;
 ```
 
@@ -574,7 +598,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-a6e21b`, `700 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, iterations 1`):
+Compiled keyframes (`an-a6e21b`, `700 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, repeat 1`):
 
 ```json
 [
@@ -611,7 +635,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 700ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-scale: 1;
 ```
 
@@ -632,13 +656,13 @@ Config (as the demo gallery card runs it):
   "preset": "float",
   "duration": 3000,
   "easing": "ease-in-out",
-  "direction": "alternate",
-  "iterations": "infinite",
+  "swing": true,
+  "repeat": "forever",
   "distance": 10
 }
 ```
 
-Compiled keyframes (`an-9d4e99`, `3000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations infinite`):
+Compiled keyframes (`an-9d4e99`, `3000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, repeat infinite`):
 
 ```json
 [
@@ -660,7 +684,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 3000ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.42, 0, 0.58, 1);
-  --an-iterations: infinite;
+  --an-repeat: infinite;
   --an-x: 0px;
   --an-y: 0px;
   --an-distance: 10px;
@@ -681,12 +705,12 @@ Config (as the demo gallery card runs it):
   "preset": "spin",
   "duration": 2000,
   "easing": "linear",
-  "iterations": "infinite",
+  "repeat": "forever",
   "direction": "right"
 }
 ```
 
-Compiled keyframes (`an-d82091`, `2000 ms, easing `linear`, iterations infinite`):
+Compiled keyframes (`an-d82091`, `2000 ms, easing `linear`, repeat infinite`):
 
 ```json
 [
@@ -708,7 +732,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 2000ms;
   --an-delay: 0ms;
   --an-easing: linear;
-  --an-iterations: infinite;
+  --an-repeat: infinite;
   --an-rotate: 0deg;
 ```
 
@@ -727,11 +751,11 @@ Config (as the demo gallery card runs it):
   "preset": "marquee",
   "duration": 8000,
   "easing": "linear",
-  "iterations": "infinite"
+  "repeat": "forever"
 }
 ```
 
-Compiled keyframes (`an-7aea3c`, `8000 ms, easing `linear`, iterations infinite`):
+Compiled keyframes (`an-7aea3c`, `8000 ms, easing `linear`, repeat infinite`):
 
 ```json
 [
@@ -753,7 +777,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 8000ms;
   --an-delay: 0ms;
   --an-easing: linear;
-  --an-iterations: infinite;
+  --an-repeat: infinite;
   --an-x: 0px;
   --an-y: 0px;
 ```
@@ -773,13 +797,13 @@ Config (as the demo gallery card runs it):
   "preset": "ken-burns",
   "duration": 12000,
   "easing": "ease-in-out",
-  "direction": "alternate",
-  "iterations": "infinite",
+  "swing": true,
+  "repeat": "forever",
   "scale": 1.15
 }
 ```
 
-Compiled keyframes (`an-8174da`, `12000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations infinite`):
+Compiled keyframes (`an-8174da`, `12000 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, repeat infinite`):
 
 ```json
 [
@@ -801,7 +825,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 12000ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.42, 0, 0.58, 1);
-  --an-iterations: infinite;
+  --an-repeat: infinite;
   --an-scale: 1;
   --an-x: 0px;
   --an-y: 0px;
@@ -827,7 +851,7 @@ Config (as the demo gallery card runs it):
 }
 ```
 
-Compiled keyframes (`an-5f2c7f`, `1200 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, iterations 1`):
+Compiled keyframes (`an-5f2c7f`, `1200 ms, easing `cubic-bezier(0.42, 0, 0.58, 1)`, repeat 1`):
 
 ```json
 [
@@ -849,7 +873,7 @@ CSS-variable form — write these on the element and the generated `@keyframes` 
   --an-duration: 1200ms;
   --an-delay: 0ms;
   --an-easing: cubic-bezier(0.42, 0, 0.58, 1);
-  --an-iterations: 1;
+  --an-repeat: 1;
   --an-dash: length;
 ```
 

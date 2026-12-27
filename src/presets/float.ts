@@ -13,8 +13,8 @@ export const float: PresetDefinition = {
   defaults: {
     duration: 3000,
     easing: "ease-in-out",
-    direction: "alternate",
-    iterations: "infinite",
+    swing: true,
+    repeat: "forever",
     distance: 10,
   },
 };

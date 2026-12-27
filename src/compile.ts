@@ -54,6 +54,7 @@ import type {
   TranslateValue,
 } from "./types";
 import { defaultDuration, degraded, parseTime } from "./timing";
+import { originCss } from "./nine";
 
 /** Resolved timing for one animation (spec §4.3). */
 export interface CompiledTiming {
@@ -238,16 +239,10 @@ interface ResolvedEffects {
   params: Record<string, unknown>;
   /** The preset's default easing, when a preset was resolved. */
   presetEasing?: string;
-  /** The preset's default iterations, when it sets one (loop/emphasis). */
-  presetIterations?: number | "infinite";
-  /**
-   * The preset's default playback direction, when it sets a *timing*
-   * direction (`alternate` for float/ken-burns). A direction *parameter*
-   * (fade/wipe edges) is not a timing direction and never lands
-   * here — the registry resolves it, and the timing direction stays
-   * `normal` unless the config sets one.
-   */
-  presetDirection?: "normal" | "reverse" | "alternate" | "alternate-reverse";
+  /** The preset's default repeat, when it sets one (loop/emphasis). */
+  presetRepeat?: number | "forever";
+  /** The preset's default swing (float/ken-burns swing back). */
+  presetSwing?: boolean;
   /**
    * The preset's declared default duration, when it sets one. Built-ins
    * never need it — their duration comes from the validation table via
@@ -311,8 +306,7 @@ function resolveEffects(
       }
     }
     const d = def.defaults;
-    const iterations = d.iterations;
-    const direction = d.direction;
+    const repeat = d.repeat;
     return {
       effects: def.effects.map((p) => substitutePrim(p, params)),
       params,
@@ -320,19 +314,11 @@ function resolveEffects(
         typeof def.defaults.easing === "string"
           ? def.defaults.easing
           : undefined,
-      presetIterations:
-        iterations === "infinite" ||
-        (typeof iterations === "number" && iterations >= 1)
-          ? iterations
+      presetRepeat:
+        repeat === "forever" || (typeof repeat === "number" && repeat > 0)
+          ? repeat
           : undefined,
-      presetDirection:
-        typeof direction === "string" &&
-        (direction === "normal" ||
-          direction === "reverse" ||
-          direction === "alternate" ||
-          direction === "alternate-reverse")
-          ? direction
-          : undefined,
+      presetSwing: typeof d.swing === "boolean" ? d.swing : undefined,
       presetDuration: parseTime(d.duration) ?? undefined,
       presetOrigin:
         typeof d.origin === "string" && d.origin !== "" ? d.origin : undefined,
@@ -563,7 +549,7 @@ function buildVariables(
     "--an-duration": `${timing.duration}ms`,
     "--an-delay": `${timing.delay}ms`,
     "--an-easing": timing.easing,
-    "--an-iterations":
+    "--an-repeat":
       timing.iterations === "infinite"
         ? "infinite"
         : String(timing.iterations),
@@ -628,11 +614,12 @@ export function compile(
    */
   forceReducedMotion = false,
 ): CompiledAnimation {
-  const { effects, params, presetEasing, presetIterations, presetDirection, presetDuration, presetOrigin } =
+  const { effects, params, presetEasing, presetRepeat, presetSwing, presetDuration, presetOrigin } =
     resolveEffects(config, resolvePreset);
   // Rule N explicit origin wins over a preset-declared origin
   // (page-turn's hinge, #110).
-  const origin = config.origin ?? presetOrigin;
+  const originRaw = config.origin ?? presetOrigin;
+  const origin = originRaw === undefined ? undefined : originCss(originRaw);
 
   // Rule M: `mode` inverts at compile time. The preset's natural
   // direction (or "in" for custom effects) is the un-inverted one;
@@ -677,19 +664,13 @@ export function compile(
       config.easing ?? presetEasing ?? DEFAULT_EASING,
     ),
     // Preset timing defaults (loop/emphasis): the config always wins.
-    // `direction` is the timing field only when its value is a timing
-    // direction — a preset edge (`left` on fade) belongs to the
-    // preset parameter, which the registry already resolved, so it must
-    // never leak into the playback direction.
-    iterations: eff.iterations ?? presetIterations ?? 1,
-    direction:
-      typeof eff.direction === "string" &&
-      (eff.direction === "normal" ||
-        eff.direction === "reverse" ||
-        eff.direction === "alternate" ||
-        eff.direction === "alternate-reverse")
-        ? eff.direction
-        : (presetDirection ?? "normal"),
+    // repeat/swing (#156) compile to WAAPI iterations/direction here —
+    // the only place the platform vocabulary appears.
+    iterations: (() => {
+      const r = eff.repeat ?? presetRepeat ?? 1;
+      return r === "forever" ? "infinite" : r;
+    })(),
+    direction: (eff.swing ?? presetSwing ?? false) ? "alternate" : "normal",
     fill: eff.fill ?? "both",
   };
 

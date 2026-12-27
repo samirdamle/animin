@@ -26,7 +26,7 @@
 //
 // Loop owns repetition (#91): in the gallery, no preset repeats on its
 // own. The tile code never carries `iterations` (scripts/gallery.mjs
-// strips it at render); a Loop-on run adds `iterations: "infinite"` at
+// strips it at render); a Loop-on run adds `repeat: "forever"` at
 // run time, a Loop-off run plays once. Turning Loop on starts all
 // tiles looping at once (there is no Play while Loop is on, so the
 // toggle is the only way to start them); turning it off cancels the
@@ -63,6 +63,7 @@
 import {
   animin,
   resolveEasing,
+  stringifyEffect,
   type AnimationConfig,
 } from "@samirdamle/animin";
 // PRESETS is imported as a USED value, not a bare side-effect import:
@@ -151,7 +152,8 @@ type SharedControlKey =
   | "delay"
   | "easing"
   | "mode"
-  | "direction";
+  | "direction"
+  | "origin";
 
 /** Slider keys of the shared state. */
 type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
@@ -176,8 +178,11 @@ type GallerySharedState = {
   delay?: number;
   easing?: string;
   mode?: "in" | "out";
-  direction?: "up" | "down" | "left" | "right";
+  direction?: string;
+  origin?: string;
   loop: boolean;
+  swing?: boolean;
+  repeat?: number;
 };
 
 /** Apply one shared key to one tile (#86, #91): write the value into
@@ -234,6 +239,12 @@ function applySharedKey(
     // The panel duration is always set (#134 applied default), so a
     // Mode flip never swaps it (#119's panel-set rule) — the flipped
     // tile runs at the panel duration. Shown code == run.
+    writeShownConfig(card, shown);
+    return;
+  }
+  if (key === "origin") {
+    if (shared.origin === undefined) return;
+    shown.origin = shared.origin;
     writeShownConfig(card, shown);
     return;
   }
@@ -302,8 +313,26 @@ function syncPanelPressed(
       String(button.dataset.panelDirection === shared.direction),
     );
   }
+  for (const button of Array.from(
+    panel.querySelectorAll<HTMLButtonElement>("[data-panel-origin]"),
+  )) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.panelOrigin === shared.origin),
+    );
+  }
   const loop = panel.querySelector<HTMLButtonElement>("[data-panel-loop]");
   loop?.setAttribute("aria-pressed", String(shared.loop));
+  const swing = panel.querySelector<HTMLButtonElement>("[data-panel-swing]");
+  swing?.setAttribute("aria-pressed", String(shared.swing === true));
+  for (const button of Array.from(
+    panel.querySelectorAll<HTMLButtonElement>("[data-panel-repeat]"),
+  )) {
+    button.setAttribute(
+      "aria-pressed",
+      String(Number(button.dataset.panelRepeat) === shared.repeat),
+    );
+  }
 }
 
 /** Play is visible only while Loop is off (§6.1, #91) — both the
@@ -340,7 +369,7 @@ function syncBarReadout(
 }
 
 /** Run one tile's shown config on its sample. Repetition is panel
- *  state, never preset data (#91): Loop on adds `iterations:
+ *  state, never preset data (#91): Loop on adds `repeat:
  *  "infinite"` at run time; Loop off bounds the presets whose
  *  defaults repeat forever (float / spin / marquee / ken-burns) to a
  *  single iteration — the shown config never carries `iterations`,
@@ -364,15 +393,18 @@ function resolvedRunConfig(
   const preset = PRESETS.find((p) => p.name === config.preset);
   const repeatsForever =
     (preset?.defaults as Record<string, unknown> | undefined)
-      ?.iterations === "infinite";
+      ?.repeat === "forever";
   return {
     ...config,
     ...motionConfig(),
+    ...(shared.swing !== undefined ? { swing: shared.swing } : {}),
     ...(shared.loop
-      ? { iterations: "infinite" as const }
-      : repeatsForever
-        ? { iterations: 1 as const }
-        : {}),
+      ? { repeat: "forever" as const }
+      : shared.repeat !== undefined
+        ? { repeat: shared.repeat }
+        : repeatsForever
+          ? { repeat: 1 as const }
+          : {}),
   };
 }
 
@@ -438,7 +470,7 @@ type ExpectedTiming = {
   delay: number;
   easingName: string;
   easing: string;
-  iterations: number | "infinite";
+  repeat: number | "infinite";
   direction: string;
   fill: string;
 };
@@ -472,22 +504,16 @@ function expectedTiming(
     ? (degraded(config, "instant") as AnimationConfig)
     : config;
   const direction =
-    typeof effective.direction === "string" &&
-    TIMING_DIRECTIONS.has(effective.direction)
-      ? effective.direction
-      : typeof defaults.direction === "string" &&
-          TIMING_DIRECTIONS.has(defaults.direction)
-        ? defaults.direction
-        : "normal";
+    (effective.swing ?? defaults.swing) === true ? "alternate" : "normal";
   const fill = String(effective.fill ?? "both");
   return {
-    duration: totalDuration({ ...effective, delay: 0, iterations: 1 }),
+    duration: totalDuration({ ...effective, delay: 0, repeat: 1 }),
     delay: (parseMs(effective.delay) ?? 0) + (assemble ? staggerOffset(index, gap) : 0),
     easingName,
     easing: resolveEasing(easingName),
-    iterations: (effective.iterations ?? defaults.iterations ?? 1) as
-      | number
-      | "infinite",
+    repeat: ((effective.repeat ?? defaults.repeat ?? 1) === "forever"
+      ? "infinite"
+      : (effective.repeat ?? defaults.repeat ?? 1)) as number | "infinite",
     direction,
     fill,
   };
@@ -553,8 +579,8 @@ function verifyLines(
   lines.push(
     line(
       fmtIterations(timing.iterations ?? 1) ===
-        fmtIterations(expected.iterations),
-      `iterations ${fmtIterations(expected.iterations)} → ${fmtIterations(timing.iterations ?? 1)}`,
+        fmtIterations(expected.repeat),
+      `iterations ${fmtIterations(expected.repeat)} → ${fmtIterations(timing.iterations ?? 1)}`,
     ),
   );
   lines.push(
@@ -1104,17 +1130,23 @@ export function wireGallery(root: ParentNode = document): void {
       panel.querySelectorAll<HTMLButtonElement>("[data-panel-direction]"),
     )) {
       const dir = button.dataset.panelDirection ?? "";
-      if (
-        dir !== "up" &&
-        dir !== "down" &&
-        dir !== "left" &&
-        dir !== "right"
-      ) {
-        continue;
-      }
+      if (!/^(tl|tc|tr|ml|mr|bl|bc|br)$/.test(dir)) continue;
       button.addEventListener("click", () => {
-        shared.direction = dir as "up" | "down" | "left" | "right";
+        shared.direction = dir;
         syncSharedKey(cards, shared, "direction");
+        syncPanelPressed(panel, shared);
+        syncBarReadout(barReadout, shared);
+        playAll(cards, shared, running, timers);
+      });
+    }
+    for (const button of Array.from(
+      panel.querySelectorAll<HTMLButtonElement>("[data-panel-origin]"),
+    )) {
+      const org = button.dataset.panelOrigin ?? "";
+      if (!/^(tl|tc|tr|ml|mc|mr|bl|bc|br)$/.test(org)) continue;
+      button.addEventListener("click", () => {
+        shared.origin = org;
+        syncSharedKey(cards, shared, "origin");
         syncPanelPressed(panel, shared);
         syncBarReadout(barReadout, shared);
         playAll(cards, shared, running, timers);
@@ -1134,6 +1166,34 @@ export function wireGallery(root: ParentNode = document): void {
       if (shared.loop) playAll(cards, shared, running, timers);
       else cancelAll(cards, running, timers);
       renderAllDebugBlocks(cards, shared);
+    });
+    const swingButton = panel.querySelector<HTMLButtonElement>(
+      "[data-panel-swing]",
+    );
+    swingButton?.addEventListener("click", () => {
+      shared.swing = shared.swing !== true;
+      syncPanelPressed(panel, shared);
+      playAll(cards, shared, running, timers);
+    });
+    for (const button of Array.from(
+      panel.querySelectorAll<HTMLButtonElement>("[data-panel-repeat]"),
+    )) {
+      button.addEventListener("click", () => {
+        shared.repeat = Number(button.dataset.panelRepeat);
+        syncPanelPressed(panel, shared);
+        playAll(cards, shared, running, timers);
+      });
+    }
+  }
+  // Copy ID (#156): canonical effect-ID string for the tile's current
+  // resolved config (panel state included), via stringifyEffect.
+  for (const card of cards) {
+    const button = card.querySelector<HTMLButtonElement>("[data-copy-id]");
+    button?.addEventListener("click", () => {
+      const resolved = resolvedRunConfig(card, shared);
+      if (!resolved) return;
+      const { reducedMotion: _rm, ...idConfig } = resolved;
+      void navigator.clipboard?.writeText(stringifyEffect(idConfig));
     });
   }
 

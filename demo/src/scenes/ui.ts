@@ -53,7 +53,7 @@ export const UI_CONFIGS: {
     preset: "spin",
     duration: 1000,
     easing: "linear",
-    iterations: "infinite",
+    repeat: "forever",
   },
 };
 

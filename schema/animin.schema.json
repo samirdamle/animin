@@ -61,7 +61,11 @@
       "type": "object",
       "properties": {
         "shape": {
-          "const": "inset"
+          "type": "string",
+          "enum": [
+            "inset",
+            "polygon"
+          ]
         },
         "from": {
           "type": "string"
@@ -410,26 +414,43 @@
           ]
         },
         "origin": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "tl",
+                "tc",
+                "tr",
+                "ml",
+                "mc",
+                "mr",
+                "bl",
+                "bc",
+                "br"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
         },
-        "iterations": {
+        "repeat": {
           "anyOf": [
             {
               "type": "number"
             },
             {
-              "const": "infinite"
+              "const": "forever"
             }
           ],
-          "minimum": 1
+          "exclusiveMinimum": 0
+        },
+        "swing": {
+          "type": "boolean"
         },
         "direction": {
           "type": "string",
           "enum": [
-            "normal",
-            "reverse",
-            "alternate",
-            "alternate-reverse",
             "top",
             "bottom",
             "left",

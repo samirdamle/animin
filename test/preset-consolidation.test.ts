@@ -187,7 +187,7 @@ describe("fade direction/distance validation", () => {
     expect(
       parseAttributes(document.body.firstElementChild!).errors.length,
     ).toBeGreaterThan(0);
-    expect(parseSequenceString("fade dist:32").config).toBeUndefined();
+    expect(parseSequenceString("fade dst:32").config).toBeUndefined();
   });
 
   it("timing direction does not satisfy distance", () => {
@@ -200,7 +200,7 @@ describe("fade direction/distance validation", () => {
     expect(
       validate({ preset: "fade", direction: "top", distance: 32 }).valid,
     ).toBe(true);
-    const parsed = parseSequenceString("fade dir:u dist:32");
+    const parsed = parseSequenceString("fade dir:u dst:32");
     expect(parsed.error).toBeUndefined();
     const leaf = (parsed.config as { steps: Array<{ config: never }> })
       .steps[0].config;

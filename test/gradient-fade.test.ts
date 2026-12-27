@@ -277,8 +277,8 @@ describe("softness validation on every surface", () => {
     expect(parseAttributes(badDir).errors.length).toBeGreaterThan(0);
   });
 
-  it("sequence string soft:/dir: parse; bad values fail whole string", () => {
-    const ok = parseSequenceString("gradient-fade dir:d soft:0.5 out");
+  it("sequence string sft:/dir: parse; bad values fail whole string", () => {
+    const ok = parseSequenceString("gradient-fade dir:d sft:0.5 out");
     expect(ok.error).toBeUndefined();
     expect(ok.config?.steps[0].config).toMatchObject({
       preset: "gradient-fade",
@@ -286,12 +286,12 @@ describe("softness validation on every surface", () => {
       softness: 0.5,
       mode: "out",
     });
-    expect(parseSequenceString("gradient-fade soft:2").error).toBeDefined();
-    expect(parseSequenceString("gradient-fade soft:-0.5").error).toBeDefined();
-    expect(parseSequenceString("gradient-fade soft:abc").error).toBeDefined();
-    expect(parseSequenceString("fade soft:0.5").error).toBeDefined();
+    expect(parseSequenceString("gradient-fade sft:2").error).toBeDefined();
+    expect(parseSequenceString("gradient-fade sft:-0.5").error).toBeDefined();
+    expect(parseSequenceString("gradient-fade sft:abc").error).toBeDefined();
+    expect(parseSequenceString("fade sft:0.5").error).toBeDefined();
     expect(
-      parseSequenceString("gradient-fade soft:0.5 soft:0.6").error,
+      parseSequenceString("gradient-fade sft:0.5 sft:0.6").error,
     ).toBeDefined();
   });
 });
@@ -306,7 +306,7 @@ describe("cross-path equivalence (§4.3, §10.2)", () => {
       '<div data-animin="gradient-fade" data-animin-direction="left" data-animin-softness="0.5"></div>',
     );
     const attr = compile(parseAttributes(el).config, resolvePreset);
-    const str = parseSequenceString("gradient-fade dir:l soft:0.5");
+    const str = parseSequenceString("gradient-fade dir:l sft:0.5");
     const strCfg = str.config!.steps[0].config as AnimationConfig;
     const viaString = compile(strCfg, resolvePreset);
     expect(attr.name).toBe(js.name);

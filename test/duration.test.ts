@@ -54,9 +54,9 @@ describe("totalDuration: single animations", () => {
 
   it("applies explicit duration, delay, and iterations", () => {
     expect(totalDuration({ preset: "fade", direction: "top", duration: 800, delay: 100 })).toBe(900);
-    expect(totalDuration({ preset: "fade", direction: "top", iterations: 2 })).toBe(1200);
-    expect(totalDuration({ preset: "fade", direction: "top", duration: 200, delay: 50, iterations: 3 })).toBe(650);
-    expect(totalDuration({ preset: "spin", iterations: "infinite" })).toBe(Infinity);
+    expect(totalDuration({ preset: "fade", direction: "top", repeat: 2 })).toBe(1200);
+    expect(totalDuration({ preset: "fade", direction: "top", duration: 200, delay: 50, repeat: 3 })).toBe(650);
+    expect(totalDuration({ preset: "spin", repeat: "forever" })).toBe(Infinity);
   });
 });
 
@@ -139,7 +139,7 @@ describe("totalDuration: parallel sequences (Rule L)", () => {
         mode: "parallel",
         steps: [
           { config: { preset: "fade", direction: "top" } },
-          { config: { preset: "spin", iterations: "infinite" } },
+          { config: { preset: "spin", repeat: "forever" } },
         ],
       }),
     ).toBe(Infinity);

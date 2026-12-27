@@ -153,7 +153,7 @@ describe("directional fade compilation", () => {
       "--an-duration": "600ms",
       "--an-delay": "0ms",
       "--an-easing": SMOOTH,
-      "--an-iterations": "1",
+      "--an-repeat": "1",
       "--an-x": "0px",
       "--an-y": "24px",
       "--an-distance": "24px",
@@ -464,8 +464,8 @@ describe("timing", () => {
       {
         effects: [{ name: "opacity", from: 0, to: 1 }],
         delay: 100,
-        iterations: "infinite",
-        direction: "alternate",
+        repeat: "forever",
+        swing: true,
         fill: "forwards",
       },
       resolvePreset,
@@ -476,7 +476,7 @@ describe("timing", () => {
       direction: "alternate",
       fill: "forwards",
     });
-    expect(c.variables["--an-iterations"]).toBe("infinite");
+    expect(c.variables["--an-repeat"]).toBe("infinite");
     expect(c.variables["--an-delay"]).toBe("100ms");
   });
 });

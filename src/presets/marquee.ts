@@ -11,7 +11,7 @@ export const marquee: PresetDefinition = {
   effects: [
     { name: "translate", from: { x: 0 }, to: { x: "-50%" } },
   ],
-  defaults: { duration: 8000, easing: "linear", iterations: "infinite" },
+  defaults: { duration: 8000, easing: "linear", repeat: "forever" },
 };
 
 // Self-registration (spec §15): importing this module registers the

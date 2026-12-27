@@ -64,7 +64,7 @@ export const EXPLAINER60_TIMELINE: TimelineJson = {
     // Chapter 3 — The browser moves (25–40 s).
     { target: "#e60-arrow-2", config: { preset: "draw-in", duration: 1200 }, at: 25000 },
     { target: "#e60-browser", config: { preset: "zoom", duration: 600 } },
-    { target: "#e60-sample", config: { preset: "float", duration: 3000, iterations: 4 } },
+    { target: "#e60-sample", config: { preset: "float", duration: 3000, repeat: 4 } },
     { target: "#e60-cap-2", config: { preset: "fade", mode: "out", duration: 400, fill: "forwards" } },
     { target: "#e60-cap-3", config: { preset: "fade", direction: "top", duration: 600 } },
     // Chapter 4 — The diagram builds (40–52 s).
@@ -99,6 +99,6 @@ export const EXPLAINER60_TIMELINE: TimelineJson = {
     { target: "#e60-cap-5", config: { preset: "fade", mode: "out", duration: 400, fill: "forwards" } },
     { target: "#e60-payoff", config: { preset: "fade", direction: "top", duration: 600 } },
     // Closing beat: delay lands the pulse's end at exactly 60,000 ms.
-    { target: "#e60-badge", config: { preset: "pulse", duration: 500, iterations: 1, delay: 5500 } },
+    { target: "#e60-badge", config: { preset: "pulse", duration: 500, repeat: 1, delay: 5500 } },
   ],
 };

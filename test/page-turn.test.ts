@@ -210,10 +210,10 @@ describe("page-turn validation (§3.4)", () => {
     },
   );
 
-  it("timing directions still validate (disjoint value sets)", () => {
-    expect(
-      validate({ preset: "page-turn", direction: "reverse" }).valid,
-    ).toBe(true);
+  it("playback direction values are removed (#156): reverse rejects, swing is the mechanism", () => {
+    const r = validate({ preset: "page-turn", direction: "reverse" } as never);
+    expect(r.valid).toBe(false);
+    expect(r.errors[0].fix).toContain("swing");
   });
 
   it.each([

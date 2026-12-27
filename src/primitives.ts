@@ -7,6 +7,7 @@
 // so the two paths can never disagree about a name again — step 3's
 // `clipPath` vs `clip-path` var-ref bug came from the mapping living
 // in two places (a switch in `primProps`, another in `cssProp`).
+import { travelVector } from "./nine";
 import type {
   FilterValue,
   Length,
@@ -208,7 +209,10 @@ export const PRIMITIVES: Record<PrimitiveName, PrimitiveDef> = {
  * only the mask moves.
  */
 export function renderMask(v: MaskValue): string {
-  const dir = v.direction ?? "bottom";
+  const vec = travelVector(v.direction) ?? [0, 1];
+  const dir =
+    (vec[1] < 0 ? "top" : vec[1] > 0 ? "bottom" : "") +
+    (vec[0] !== 0 ? `${vec[1] !== 0 ? " " : ""}${vec[0] < 0 ? "left" : "right"}` : "");
   const soft = v.softness ?? 0.35;
   return v.hide
     ? `linear-gradient(to ${dir}, transparent 0%, black ${fmt((soft / (1 + soft)) * 100)}%)`
@@ -217,36 +221,45 @@ export function renderMask(v: MaskValue): string {
 
 /** The full mask keyframe properties for one mask value (#146). */
 export function maskProps(v: MaskValue): Record<string, string> {
-  const dir = v.direction ?? "bottom";
+  const vec = travelVector(v.direction) ?? [0, 1];
+  const diagonal = vec[0] !== 0 && vec[1] !== 0;
   // A zero feather still needs a hair of oversize: mask-position
   // percentages align against (element − image), which is zero
   // when the image is exactly the element's size.
   const soft = Math.max(v.softness ?? 0.35, 0.001);
   const at = v.at ?? 1;
   const size = 1 + soft;
-  const vertical = dir === "bottom" || dir === "top";
+  const vertical = vec[0] === 0;
   // Image offset along the travel axis, as a fraction of the
   // element. Reveal: the leading edge starts at the near edge and
   // travels `size` across. Hide: the trailing edge does the same,
   // shifted by the feather so the element starts fully visible.
-  const offset = v.hide
-    ? dir === "bottom" || dir === "right"
-      ? -soft + at * size
-      : -at * size
-    : dir === "bottom" || dir === "right"
-      ? -(1 - at) * size
-      : (1 - at) * size;
+  const axisOffset = (sign: number): number =>
+    v.hide
+      ? sign > 0
+        ? -soft + at * size
+        : -at * size
+      : sign > 0
+        ? -(1 - at) * size
+        : (1 - at) * size;
+  const offset = axisOffset(vertical ? vec[1] : vec[0]);
   // mask-position % aligns that % point of the image with that %
   // point of the element: offset = (1 − size) × P.
   const pos = `${fmt((offset / (1 - size)) * 100)}%`;
   return {
     maskImage: renderMask(v),
     webkitMaskImage: renderMask(v),
-    maskSize: vertical
-      ? `100% ${fmt(size * 100)}%`
-      : `${fmt(size * 100)}% 100%`,
+    maskSize: diagonal
+      ? `${fmt(size * 100)}% ${fmt(size * 100)}%`
+      : vertical
+        ? `100% ${fmt(size * 100)}%`
+        : `${fmt(size * 100)}% 100%`,
     maskRepeat: "no-repeat",
-    maskPosition: vertical ? `0 ${pos}` : `${pos} 0`,
+    maskPosition: diagonal
+      ? `${fmt((axisOffset(vec[0]) / (1 - size)) * 100)}% ${fmt((axisOffset(vec[1]) / (1 - size)) * 100)}%`
+      : vertical
+        ? `0 ${pos}`
+        : `${pos} 0`,
   };
 }
 

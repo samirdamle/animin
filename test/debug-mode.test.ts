@@ -376,7 +376,7 @@ describe("gallery debug blocks (#125, #131)", () => {
           duration: 600,
           delay: 0,
           easing: "linear",
-          iterations: 1,
+          repeat: 1,
           direction: "normal",
           fill: "both",
         }),

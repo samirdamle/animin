@@ -85,11 +85,20 @@ export interface FilterValue {
  * as the from/to pair plus the shape constraint, not a nested object).
  */
 export interface ClipPathValue {
-  shape: "inset";
+  shape: "inset" | "polygon";
   from: string;
   to: string;
-  direction?: "top" | "bottom" | "left" | "right";
+  direction?: TravelDirection;
 }
+
+/** Nine-point grid code (#155): tl tc tr / ml mc mr / bl bc br. */
+export type NinePoint =
+  | "tl" | "tc" | "tr" | "ml" | "mc" | "mr" | "bl" | "bc" | "br";
+
+/** Travel toward a point: eight codes (mc = no travel) or an edge word. */
+export type TravelDirection =
+  | Exclude<NinePoint, "mc">
+  | "top" | "bottom" | "left" | "right";
 
 /**
  * Mask value (spec §4.1, #146): a soft travelling fade front.
@@ -101,7 +110,7 @@ export interface ClipPathValue {
  * form, Rule M).
  */
 export interface MaskValue {
-  direction?: "top" | "bottom" | "left" | "right";
+  direction?: TravelDirection;
   softness?: number;
   at?: number;
   hide?: boolean;
@@ -148,13 +157,19 @@ export interface AnimationConfig {
   duration?: number | string;
   delay?: number | string;
   easing?: EasingName | string;
-  /** Rule N: a CSS `transform-origin` value overriding the SVG centre /
-   *  fill-box default (§11) or the HTML browser default. */
-  origin?: string;
-  iterations?: number | "infinite";
-  direction?:
-    | "normal" | "reverse" | "alternate" | "alternate-reverse"
-    | "top" | "bottom" | "left" | "right";
+  /** Rule N: a nine-point origin code (#155, e.g. "br" = bottom-right;
+   *  default "mc") or a CSS `transform-origin` value, overriding the
+   *  SVG centre / fill-box default (§11) or the HTML browser default. */
+  origin?: NinePoint | (string & {});
+  /** Total plays (#156): 1 = once (default unless preset states one),
+   *  fractional stops mid-leg, "forever" loops. Replaces iterations. */
+  repeat?: number | "forever";
+  /** Swing back 100%→0% each leg (#156); default false = loop
+   *  jump-restart. Compiles to direction alternate/normal. */
+  swing?: boolean;
+  /** Spatial travel direction only (#155/#156) — playback direction
+   *  values were removed; use swing. */
+  direction?: TravelDirection;
   fill?: "none" | "forwards" | "backwards" | "both";
   trigger?: TriggerConfig;
   /** Rule M: inverts the preset/effects at compile time (spec §3.1);
