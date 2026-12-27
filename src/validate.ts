@@ -35,6 +35,7 @@
 //   falls back to defaults rather than throwing.
 import { AniminError, closestMatch } from "./errors";
 import { parseTime } from "./timing";
+import { isTravel } from "./nine";
 import {
   BUILTIN_EASING_NAMES,
   CUBIC_BEZIER_RE,
@@ -244,7 +245,7 @@ const VALUE_CHECK: Record<string, [(v: unknown) => boolean, string, string]> = {
   nnl: [(v) => isLength(v, true), "a CSS length ≥ 0", "8"],
   pos: [(v) => isNum(v) && v > 0, "a number > 0", "0.9"],
   time: [isTime, TIME_RANGE, "80"],
-  e4: [(v) => isStr(v) && EDGES4.includes(v), `one of: ${quoted(EDGES4)}`, '"bottom"'],
+  e8: [isTravel, "a travel direction: tl/tc/tr/ml/mr/bl/bc/br or top/bottom/left/right (mc = no travel)", '"br"'],
   e2: [(v) => isStr(v) && EDGES2.includes(v), `one of: ${quoted(EDGES2)}`, '"left"'],
   num0: [(v) => isNum(v) && v >= 0, "a number ≥ 0", "1"],
   // Tilt fields (#108): angles, perspective, depth.
@@ -297,8 +298,8 @@ const PRIM_VALUE: Record<string, [(v: unknown) => boolean, string, string]> = {
     "45",
   ],
   "clip-path": [
-    (v) => isStr(v) && v.trim().startsWith("inset("),
-    `an inset string like ${INSET_EX}`,
+    (v) => isStr(v) && (v.trim().startsWith("inset(") || v.trim().startsWith("polygon(")),
+    `an inset or polygon string like ${INSET_EX}`,
     INSET_EX,
   ],
   "stroke-dashoffset": [
@@ -364,7 +365,7 @@ function checkPrimitiveValue(
       fail(errors, path, v, "a mask object", `Use ${leaf(path)}: { direction: "bottom", softness: 0.35, at: 0 }.`);
       return;
     }
-    checkObjKeys(v, path, errors, [["direction", "e4"], ["softness", "r01"], ["at", "r01"], ["hide", "bool"]]);
+    checkObjKeys(v, path, errors, [["direction", "e8"], ["softness", "r01"], ["at", "r01"], ["hide", "bool"]]);
     return;
   }
   if (name === "tilt") {
@@ -549,7 +550,7 @@ function validateAnimation(
     const edgeKind = meta !== undefined ? meta[2].direction : undefined;
     const ok =
       (isStr(v) && TIMING_DIRECTIONS.includes(v)) ||
-      (isStr(v) && edgeKind !== undefined && (edgeKind === "e4" ? EDGES4.includes(v) : EDGES2.includes(v)));
+      (edgeKind === "e8" ? isTravel(v) : isStr(v) && edgeKind === "e2" && EDGES2.includes(v));
     if (!ok) {
       fail(
         errors,
@@ -594,14 +595,14 @@ function validateAnimation(
     !effectsWin &&
     presetName === "fade" &&
     "distance" in cfg &&
-    !(typeof cfg.direction === "string" && EDGES4.includes(cfg.direction))
+    !isTravel(cfg.direction)
   ) {
     fail(
       errors,
       j(path, "distance"),
       cfg.distance,
       "a direction to travel in",
-      'Add direction: "top" (or bottom/left/right), or remove distance.',
+      'Add direction: "top" (or a nine-point code like "br"), or remove distance.',
     );
   }
   checkEnum(cfg, "interrupt", ["cancel", "finish"], path, errors);

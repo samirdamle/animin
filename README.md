@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-20209%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-20761%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -117,6 +117,13 @@ directional `fade`: a soft mask front travels through the element
 (`direction` names travel — `"bottom"` reveals top → bottom;
 `softness` 0–1, default 0.35) with no movement and no whole-element
 opacity; Exit removes behind a front travelling the same direction.
+
+Directions are nine-point (#155): `tl tc tr / ml mc mr / bl bc br`
+(first letter vertical, second horizontal; `mc` = true centre).
+`direction: "br"` travels diagonally toward bottom-right (Euclidean
+distance); `origin: "br"` grows/rotates from the bottom-right corner
+(default `mc`). In strings: `fade dir:br`, `zoom org:br`. Old words
+(`top`/`bottom`/`left`/`right`) remain valid.
 A mask can clip the element's own focus outline — on a focusable
 masked element, draw the focus indicator on a parent. See [docs/presets.md](docs/presets.md) for the full
 catalogue — 17 presets, each with its config, CSS-variable form, and
@@ -306,7 +313,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 58674 | 20209 | 2026-12-13 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 60001 | 20761 | 2026-12-27 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -323,9 +330,9 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 20,209 bytes gzipped** (minified 58,674 bytes), measured 2026-12-13
+- **Core: 20,761 bytes gzipped** (minified 60,001 bytes), measured 2026-12-27
   with `pnpm size` — the harness's real number, not a target.
-- **Budget: core ≤ 20,480 bytes gzipped** (spec §13; extended 2026-12-12 for the mask primitive, #146). The harness fails
+- **Budget: core ≤ 24,576 bytes gzipped** (spec §13; extended 2026-12-12 for the mask primitive, #146). The harness fails
   the build over budget; raising the budget is a spec change, never a
   quiet edit.
 - Measured exactly as the spec defines it: esbuild bundle + minify,

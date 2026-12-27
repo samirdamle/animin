@@ -57,6 +57,7 @@ import {
   resolveOrigins,
 } from "./target";
 import { validate } from "./validate";
+import { NINE, nineCode } from "./nine";
 
 /** Marker for an element `scan()` already wired (§10.2). */
 const WIRED = "data-animin-wired";
@@ -194,16 +195,11 @@ const EASING_CODES: Record<string, string> = {
   o: "overshoot",
 };
 
-/** `dir:` values → the preset direction edge (§8, §10.4). */
+/** `dir:` values → travel direction (§8.6, §10.4, #155): nine-point
+ *  codes (uppercase accepted), edge words, and u/d/l/r shorthand. */
 const DIR_VALUES: Record<string, string> = {
-  u: "top",
-  up: "top",
-  d: "bottom",
-  down: "bottom",
-  l: "left",
-  left: "left",
-  r: "right",
-  right: "right",
+  u: "top", up: "top", d: "bottom", down: "bottom",
+  l: "left", left: "left", r: "right", right: "right",
 };
 
 /**
@@ -286,8 +282,8 @@ export function parseSequenceString(value: string): SequenceStringParse {
       }
       const key = tok.slice(0, colon);
       const raw = tok.slice(colon + 1);
-      if (!["dur", "del", "eas", "dir", "dist", "ang", "per", "dep", "soft"].includes(key)) {
-        const hint = suggestion(key, ["dur", "del", "eas", "dir", "dist", "ang", "per", "dep", "soft"]);
+      if (!["dur", "del", "eas", "dir", "org", "dist", "ang", "per", "dep", "soft"].includes(key)) {
+        const hint = suggestion(key, ["dur", "del", "eas", "dir", "org", "dist", "ang", "per", "dep", "soft"]);
         fail(
           `unknown option "${tok}"${hint ? ` — did you mean "${hint}:"?` : ""}`,
         );
@@ -321,16 +317,22 @@ export function parseSequenceString(value: string): SequenceStringParse {
           );
         }
         cfg.easing = easing;
+      } else if (key === "org") {
+        const code = raw.toLowerCase();
+        if (!(code in NINE)) {
+          fail(`unknown origin "${tok}" — use org:tl/tc/tr/ml/mc/mr/bl/bc/br`);
+        }
+        cfg.origin = code;
       } else if (key === "dir") {
-        const edge = DIR_VALUES[raw];
-        if (edge === undefined) {
-          fail(`unknown direction "${tok}" — use dir:u/d/l/r`);
+        const edge = DIR_VALUES[raw.toLowerCase()] ?? nineCode(raw);
+        if (edge === undefined || edge === "mc") {
+          fail(`unknown direction "${tok}" — use dir:tl/tc/tr/ml/mr/bl/bc/br (mc = no travel) or dir:u/d/l/r`);
         }
         const kind = PRESET_META[name][2].direction;
-        if (kind === undefined || (kind === "e2" && edge !== "left" && edge !== "right")) {
+        if (kind === undefined || (kind === "e2" && edge !== "left" && edge !== "right" && edge !== "ml" && edge !== "mr")) {
           fail(`"${tok}" does not apply to preset "${name}"`);
         }
-        cfg.direction = edge as AnimationConfig["direction"];
+        cfg.direction = (kind === "e2" ? (edge === "ml" ? "left" : edge === "mr" ? "right" : edge) : edge) as AnimationConfig["direction"];
       } else if (key === "soft") {
         // Gradient-fade softness (#146): a bare 0–1 number; the
         // range check rides validate() at the end, so an

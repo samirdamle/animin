@@ -61,7 +61,11 @@
       "type": "object",
       "properties": {
         "shape": {
-          "const": "inset"
+          "type": "string",
+          "enum": [
+            "inset",
+            "polygon"
+          ]
         },
         "from": {
           "type": "string"
@@ -410,7 +414,25 @@
           ]
         },
         "origin": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "tl",
+                "tc",
+                "tr",
+                "ml",
+                "mc",
+                "mr",
+                "bl",
+                "bc",
+                "br"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
         },
         "iterations": {
           "anyOf": [
@@ -430,10 +452,6 @@
             "reverse",
             "alternate",
             "alternate-reverse",
-            "top",
-            "bottom",
-            "left",
-            "right",
             "top",
             "bottom",
             "left",

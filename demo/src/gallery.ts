@@ -151,7 +151,8 @@ type SharedControlKey =
   | "delay"
   | "easing"
   | "mode"
-  | "direction";
+  | "direction"
+  | "origin";
 
 /** Slider keys of the shared state. */
 type SharedSliderKey = "duration" | "distance" | "gap" | "delay";
@@ -176,7 +177,8 @@ type GallerySharedState = {
   delay?: number;
   easing?: string;
   mode?: "in" | "out";
-  direction?: "up" | "down" | "left" | "right";
+  direction?: string;
+  origin?: string;
   loop: boolean;
 };
 
@@ -234,6 +236,12 @@ function applySharedKey(
     // The panel duration is always set (#134 applied default), so a
     // Mode flip never swaps it (#119's panel-set rule) — the flipped
     // tile runs at the panel duration. Shown code == run.
+    writeShownConfig(card, shown);
+    return;
+  }
+  if (key === "origin") {
+    if (shared.origin === undefined) return;
+    shown.origin = shared.origin;
     writeShownConfig(card, shown);
     return;
   }
@@ -300,6 +308,14 @@ function syncPanelPressed(
     button.setAttribute(
       "aria-pressed",
       String(button.dataset.panelDirection === shared.direction),
+    );
+  }
+  for (const button of Array.from(
+    panel.querySelectorAll<HTMLButtonElement>("[data-panel-origin]"),
+  )) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.panelOrigin === shared.origin),
     );
   }
   const loop = panel.querySelector<HTMLButtonElement>("[data-panel-loop]");
@@ -1104,17 +1120,23 @@ export function wireGallery(root: ParentNode = document): void {
       panel.querySelectorAll<HTMLButtonElement>("[data-panel-direction]"),
     )) {
       const dir = button.dataset.panelDirection ?? "";
-      if (
-        dir !== "up" &&
-        dir !== "down" &&
-        dir !== "left" &&
-        dir !== "right"
-      ) {
-        continue;
-      }
+      if (!/^(tl|tc|tr|ml|mr|bl|bc|br)$/.test(dir)) continue;
       button.addEventListener("click", () => {
-        shared.direction = dir as "up" | "down" | "left" | "right";
+        shared.direction = dir;
         syncSharedKey(cards, shared, "direction");
+        syncPanelPressed(panel, shared);
+        syncBarReadout(barReadout, shared);
+        playAll(cards, shared, running, timers);
+      });
+    }
+    for (const button of Array.from(
+      panel.querySelectorAll<HTMLButtonElement>("[data-panel-origin]"),
+    )) {
+      const org = button.dataset.panelOrigin ?? "";
+      if (!/^(tl|tc|tr|ml|mc|mr|bl|bc|br)$/.test(org)) continue;
+      button.addEventListener("click", () => {
+        shared.origin = org;
+        syncSharedKey(cards, shared, "origin");
         syncPanelPressed(panel, shared);
         syncBarReadout(barReadout, shared);
         playAll(cards, shared, running, timers);
