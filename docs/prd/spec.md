@@ -597,12 +597,12 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 ```json
 {
   ".": { "types": "./dist/index.d.ts", "import": "./dist/animin.js" },
-  "./presets": { "types": "./dist/presets.d.ts", "import": "./dist/presets.js" },
-  "./schema.json": "./schema/animin.schema.json",
-  "./style.css": "./dist/animin.css"
+  "./presets": { "types": "./dist/presets/index.d.ts", "import": "./dist/presets.js" },
+  "./schema.json": "./schema/animin.schema.json"
 }
 ```
 
+- **No static stylesheet:** CSS is generated at runtime and injected by `scan()`/compile; there is deliberately no `./style.css` export (#168).
 - **Tree-shaking constraints:** `"sideEffects": false` (the generated `<style>` injection is a runtime side effect, not a module side effect — it happens on first `scan()`/compile call, never at import time). Importing one preset from `./presets` must not pull in the catalogue: each preset is its own module re-exported from the entry. CI checks this with a probe bundle: `import { fade } from "@samirdamle/animin/presets"` bundled + gzipped must be < core + one preset.
 - **Types:** TypeScript types shipped in the package, generated from source (`tsc --declaration`). No `@types/` package.
 - **CDN:** jsDelivr + unpkg serve `dist/animin.global.js` — an IIFE build exposing the `animin` global, auto-calling `scan()` on `DOMContentLoaded`. This is a *dist artifact for the no-build case*, not a CJS build: same ESM source, different wrapper. The README's no-build snippet uses it.
