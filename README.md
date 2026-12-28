@@ -14,7 +14,7 @@ so human authors and AI coding agents target the same vocabulary.
 
 **v0.1.0 — 17 presets, nine-point directions, and a complete
 effect-ID string, in a 22,778 B gzipped core** (budget 24,576 B;
-1014 tests). Live demo: https://samirdamle.github.io/animin/ — see the
+1024 tests). Live demo: https://samirdamle.github.io/animin/ — see the
 [product brief](docs/prd/product-brief.md) for the goal and the
 [spec](docs/prd/spec.md) for the full API and the preset catalogue.
 
@@ -127,7 +127,7 @@ A mask can clip the element's own focus outline — on a focusable
 masked element, draw the focus indicator on a parent. See [docs/presets.md](docs/presets.md) for the full
 catalogue — 17 presets, each with its config, CSS-variable form, and
 rendered result — or read it as data in
-[`presets.json`](presets.json).
+[`presets.json`](https://github.com/samirdamle/animin/blob/develop/presets.json).
 
 ### `sequence(steps, options?): Timeline`
 
