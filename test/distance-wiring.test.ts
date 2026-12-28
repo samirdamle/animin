@@ -87,13 +87,13 @@ describe("distance wiring (#121)", () => {
   });
 
   it("directional fade Exit: distance is the travel, both edges and Enter", () => {
-    expect(transforms({ preset: "fade", mode: "out", direction: "left", distance: 100 })).toEqual([
+    expect(transforms({ preset: "fade", mode: "exit", direction: "left", distance: 100 })).toEqual([
       "translate(0px, 0px)",
       "translate(-100px, 0px)",
     ]);
     expect(
       transforms({
-        preset: "fade", mode: "out",
+        preset: "fade", mode: "exit",
         direction: "right",
         distance: 100,
       } as AnimationConfig),
@@ -101,13 +101,13 @@ describe("distance wiring (#121)", () => {
     expect(
       transforms({ preset: "fade", direction: "right", distance: 100 }),
     ).toEqual(["translate(-100px, 0px)", "translate(0px, 0px)"]);
-    expect(transforms({ preset: "fade", mode: "out", direction: "left", distance: "2em" })).toEqual([
+    expect(transforms({ preset: "fade", mode: "exit", direction: "left", distance: "2em" })).toEqual([
       "translate(0px, 0px)",
       "translate(calc(-1 * 2em), 0px)",
     ]);
     expect(
       transforms({
-        preset: "fade", mode: "out",
+        preset: "fade", mode: "exit",
         direction: "right",
         distance: "2em",
       } as AnimationConfig),

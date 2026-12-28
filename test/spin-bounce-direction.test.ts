@@ -114,7 +114,7 @@ describe("spin direction (§8.4, #116)", () => {
   });
 
   it("compile alone ignores mode (validate rejects, #120), sign still applies", () => {
-    for (const mode of ["in", "out"] as const) {
+    for (const mode of ["enter", "exit"] as const) {
       const c = compile(
         { preset: "spin", direction: "left", mode } as AnimationConfig,
         resolvePreset,
@@ -209,7 +209,7 @@ describe("bounce direction (§8.3, #116)", () => {
   });
 
   it("compile alone ignores mode (validate rejects, #120), axis still applies", () => {
-    for (const mode of ["in", "out"] as const) {
+    for (const mode of ["enter", "exit"] as const) {
       const c = compile(
         { preset: "bounce", direction: "right", mode } as AnimationConfig,
         resolvePreset,

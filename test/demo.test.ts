@@ -77,7 +77,7 @@ const PRESETS = (
       name: string;
       family: string;
       description: string;
-      natural: "in" | "out" | null;
+      natural: "enter" | "exit" | null;
       defaults: Record<string, unknown>;
       effects: unknown[];
     }[];
@@ -337,7 +337,7 @@ describe("gallery generation", () => {
     expect(JSON.parse(pageTurnCard.dataset.directionMap ?? "")).toEqual({
       tl: null, tc: null, tr: null, ml: "left", mc: null, mr: "right", bl: null, bc: null, br: null,
     });
-    expect(pageTurnCard.dataset.natural).toBe("in");
+    expect(pageTurnCard.dataset.natural).toBe("enter");
 
     // Shake (#115): own tile, all four directions (Up/Down vertical).
     const shakeCard = document.querySelector(
@@ -546,21 +546,21 @@ describe("gallery control sync (#86, panel #91)", () => {
 
   it("Mode syncs across cards and respects each card's natural: Exit then Enter", () => {
     mountGallery();
-    const exit = panelButton('[data-panel-mode="out"]');
-    const enter = panelButton('[data-panel-mode="in"]');
+    const exit = panelButton('[data-panel-mode="exit"]');
+    const enter = panelButton('[data-panel-mode="enter"]');
     exit.click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     expect(exit.getAttribute("aria-pressed")).toBe("true");
     expect(enter.getAttribute("aria-pressed")).toBe("false");
     for (const card of allCards()) {
       const natural = (card as HTMLElement).dataset.natural ?? "none";
-      if (natural !== "in" && natural !== "out") {
+      if (natural !== "enter" && natural !== "exit") {
         // Direction-neutral card: mode is ignored, the sync skips it.
         expect(cardShownConfig(card)?.mode).toBeUndefined();
         continue;
       }
-      if (natural === "out") expect(cardShownConfig(card)?.mode).toBeUndefined();
-      else expect(cardShownConfig(card)?.mode).toBe("out");
+      if (natural === "exit") expect(cardShownConfig(card)?.mode).toBeUndefined();
+      else expect(cardShownConfig(card)?.mode).toBe("exit");
     }
     enter.click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
@@ -568,9 +568,9 @@ describe("gallery control sync (#86, panel #91)", () => {
     expect(exit.getAttribute("aria-pressed")).toBe("false");
     for (const card of allCards()) {
       const natural = (card as HTMLElement).dataset.natural ?? "none";
-      if (natural !== "in" && natural !== "out") continue;
-      if (natural === "in") expect(cardShownConfig(card)?.mode).toBeUndefined();
-      else expect(cardShownConfig(card)?.mode).toBe("in");
+      if (natural !== "enter" && natural !== "exit") continue;
+      if (natural === "enter") expect(cardShownConfig(card)?.mode).toBeUndefined();
+      else expect(cardShownConfig(card)?.mode).toBe("enter");
     }
   });
 
@@ -780,19 +780,19 @@ describe("gallery control sync (#86, panel #91)", () => {
     }
     setPanelSlider("duration", "2000");
     setPanelSlider("delay", "500");
-    panelButton('[data-panel-mode="out"]').click();
+    panelButton('[data-panel-mode="exit"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
-    panelButton('[data-panel-mode="in"]').click();
+    panelButton('[data-panel-mode="enter"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     setPanelSlider("delay", "0");
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.delay).toBeUndefined();
       const natural = (card as HTMLElement).dataset.natural ?? "none";
-      if (natural !== "in" && natural !== "out") continue;
+      if (natural !== "enter" && natural !== "exit") continue;
       // Back to the natural direction: the mode key is gone on the
-      // cards whose natural is "in", present as "in" on the rest.
-      if (natural === "in") expect(cardShownConfig(card)?.mode).toBeUndefined();
-      else expect(cardShownConfig(card)?.mode).toBe("in");
+      // cards whose natural is "enter", present as "enter" on the rest.
+      if (natural === "enter") expect(cardShownConfig(card)?.mode).toBeUndefined();
+      else expect(cardShownConfig(card)?.mode).toBe("enter");
       // Duration is a defaults key, not a conditional one: the shared
       // value stays everywhere it applies.
       expect(cardShownConfig(card)?.duration).toBe(2000);
@@ -1394,17 +1394,17 @@ describe("single shared panel (issue #91)", () => {
     });
   });
 
-  it("Mode buttons read Enter/Exit but the code still reads mode in/out (#68)", () => {
+  it("Mode buttons read Enter/Exit but the code reads mode enter/exit (#68)", () => {
     mountGallery();
     const fade = document.querySelector(
       '.gallery-card[data-card="directional-fade"]',
     ) as HTMLElement;
-    const enter = panelButton('[data-panel-mode="in"]');
-    const exit = panelButton('[data-panel-mode="out"]');
+    const enter = panelButton('[data-panel-mode="enter"]');
+    const exit = panelButton('[data-panel-mode="exit"]');
     expect(enter.textContent).toBe("Enter");
     expect(exit.textContent).toBe("Exit");
     exit.click();
-    expect(cardShownConfig(fade)?.mode).toBe("out");
+    expect(cardShownConfig(fade)?.mode).toBe("exit");
     expect(exit.getAttribute("aria-pressed")).toBe("true");
     enter.click();
     expect(cardShownConfig(fade)?.mode).toBeUndefined();
@@ -1419,7 +1419,7 @@ describe("single shared panel (issue #91)", () => {
     setPanelSlider("delay", "2000");
     panelButton('[data-panel-easing="overshoot"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
-    panelButton('[data-panel-mode="out"]').click();
+    panelButton('[data-panel-mode="exit"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     for (const dir of ["tc", "bc", "ml", "mr"]) {
       panelButton(`[data-panel-direction="${dir}"]`).click();
@@ -1700,7 +1700,7 @@ describe("gallery copy honesty (issue #119)", () => {
     const derived = {
       total: cards.length,
       mode: cards.filter(
-        (c) => c.natural === "in" || c.natural === "out",
+        (c) => c.natural === "enter" || c.natural === "exit",
       ).length,
       direction: cards.filter((c) => c.direction).length,
       leftRightOnly: cards.filter(
@@ -1769,7 +1769,7 @@ describe("gallery copy honesty (issue #119)", () => {
     const initial = new Map(
       allCards().map((c) => [c, cardShownConfig(c)?.duration]),
     );
-    const expectMatrix = (mode: "in" | "out") => {
+    const expectMatrix = (mode: "enter" | "exit") => {
       for (const card of allCards()) {
         const natural = card.dataset.natural ?? "none";
         const shown = cardShownConfig(card);
@@ -1778,7 +1778,7 @@ describe("gallery copy honesty (issue #119)", () => {
         // tiles alike stay at 4000 (#119's panel-set rule).
         expect(shown?.duration).toBe(4000);
         expect(shown?.duration).toBe(initial.get(card));
-        if (natural !== "in" && natural !== "out") {
+        if (natural !== "enter" && natural !== "exit") {
           expect(shown?.mode).toBeUndefined();
         } else {
           expect(shown?.mode).toBe(mode === natural ? undefined : mode);
@@ -1786,35 +1786,35 @@ describe("gallery copy honesty (issue #119)", () => {
       }
     };
     const before = animateCalls.length;
-    panelButton('[data-panel-mode="out"]').click();
+    panelButton('[data-panel-mode="exit"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
-    expectMatrix("out");
+    expectMatrix("exit");
     // Code == run: the flipped fade actually runs at 4000 ms.
     const fadeRun = animateCalls
       .slice(before)
       .find((c) => c.target === sampleElement(byPreset("fade")));
     expect(fadeRun?.options.duration).toBe(4000);
     // Idempotent: Exit again changes nothing.
-    panelButton('[data-panel-mode="out"]').click();
+    panelButton('[data-panel-mode="exit"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
-    expectMatrix("out");
-    panelButton('[data-panel-mode="in"]').click();
+    expectMatrix("exit");
+    panelButton('[data-panel-mode="enter"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
-    expectMatrix("in");
-    panelButton('[data-panel-mode="in"]').click();
+    expectMatrix("enter");
+    panelButton('[data-panel-mode="enter"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
-    expectMatrix("in");
+    expectMatrix("enter");
   });
 
   it("panel-set duration is never swapped by a mode flip", () => {
     mountGallery();
     setPanelSlider("duration", "2000");
-    panelButton('[data-panel-mode="out"]').click();
+    panelButton('[data-panel-mode="exit"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(2000);
     }
-    panelButton('[data-panel-mode="in"]').click();
+    panelButton('[data-panel-mode="enter"]').click();
     vi.advanceTimersByTime(17 * PLAY_CASCADE_MS);
     for (const card of allCards()) {
       expect(cardShownConfig(card)?.duration).toBe(2000);
@@ -2326,7 +2326,7 @@ describe("scene timelines", () => {
     // yet to fade out read visible before their turn.
     for (const timeline of [CM_TIMELINE, EXPLAINER60_TIMELINE]) {
       const fadeOuts = timeline.steps.filter(
-        (s) => (s.config as AnimationConfig).preset === "fade" && (s.config as AnimationConfig).mode === "out",
+        (s) => (s.config as AnimationConfig).preset === "fade" && (s.config as AnimationConfig).mode === "exit",
       );
       expect(fadeOuts.length).toBeGreaterThan(0);
       expect(
@@ -2356,7 +2356,7 @@ describe("scene timelines", () => {
     );
     const cap5Out = EXPLAINER60_TIMELINE.steps[cap5Up + 1];
     expect(cap5Out.target).toBe("#e60-cap-5");
-    expect((cap5Out.config as AnimationConfig).mode).toBe("out");
+    expect((cap5Out.config as AnimationConfig).mode).toBe("exit");
     expect((cap5Out.config as AnimationConfig).fill).toBe("forwards");
     // The badge delay drops 5,900 → 5,500 ms so the total stays
     // exactly 60,000 ms with the added 400 ms fade Exit.
@@ -3229,7 +3229,7 @@ describe("easing duration (issue #85)", () => {
       click('[data-panel-easing="smooth"]');
       click('[data-panel-easing="linear"]');
       click("[data-panel-play]");
-      click('[data-panel-mode="out"]');
+      click('[data-panel-mode="exit"]');
       click('[data-panel-direction="bc"]');
     } finally {
       vi.useRealTimers();
@@ -3422,7 +3422,7 @@ describe("panel options (issue #94)", () => {
 
   it("Mode Exit: the directional fade run leaves upward — opacity 1 to 0", () => {
     mountGallery();
-    const flush = clickFlush('[data-panel-mode="out"]');
+    const flush = clickFlush('[data-panel-mode="exit"]');
     const fadeUp = runOf(flush, "directional-fade");
     expect(fadeUp.keyframes[0]).toMatchObject({
       opacity: 1,

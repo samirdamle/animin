@@ -48,7 +48,7 @@ describe("timing module interface", () => {
 describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
   it("uses the preset default for its natural mode", () => {
     expect(totalDuration({ preset: "fade", direction: "top" })).toBe(600);
-    expect(totalDuration({ preset: "fade", mode: "out" })).toBe(400);
+    expect(totalDuration({ preset: "fade", mode: "exit" })).toBe(400);
     expect(totalDuration({ preset: "pulse" })).toBe(500);
     expect(totalDuration({ preset: "heartbeat" })).toBe(700);
     expect(totalDuration({ preset: "spin" })).toBe(2000);
@@ -59,14 +59,14 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
   });
 
   it("uses the mode's default when the mode flips the preset (Rule M)", () => {
-    expect(totalDuration({ preset: "fade", direction: "top", mode: "out" })).toBe(400);
+    expect(totalDuration({ preset: "fade", direction: "top", mode: "exit" })).toBe(400);
     expect(totalDuration({ preset: "fade" })).toBe(600);
-    expect(totalDuration({ preset: "draw-in", mode: "out" })).toBe(400);
+    expect(totalDuration({ preset: "draw-in", mode: "exit" })).toBe(400);
   });
 
   it("ignores mode for presets without a natural direction", () => {
-    expect(totalDuration({ preset: "pulse", mode: "out" })).toBe(500);
-    expect(totalDuration({ preset: "spin", mode: "in" })).toBe(2000);
+    expect(totalDuration({ preset: "pulse", mode: "exit" })).toBe(500);
+    expect(totalDuration({ preset: "spin", mode: "enter" })).toBe(2000);
   });
 
   it("defaults a custom-effects config to the mode default", () => {
@@ -74,7 +74,7 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
       totalDuration({ effects: [{ name: "opacity", from: 0, to: 1 }] }),
     ).toBe(600);
     expect(
-      totalDuration({ effects: [{ name: "opacity" }], mode: "out" }),
+      totalDuration({ effects: [{ name: "opacity" }], mode: "exit" }),
     ).toBe(400);
   });
 
@@ -124,7 +124,7 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
       totalDuration({
         steps: [
           { config: { preset: "fade", direction: "top" } },
-          { config: { preset: "fade", mode: "out" } },
+          { config: { preset: "fade", mode: "exit" } },
         ],
       }),
     ).toBe(1000);
@@ -133,7 +133,7 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
         stagger: { gap: 80 },
         steps: [
           { config: { preset: "fade", direction: "top" } },
-          { config: { preset: "fade", mode: "out" } },
+          { config: { preset: "fade", mode: "exit" } },
         ],
       }),
     ).toBe(1080);
@@ -229,7 +229,7 @@ describe("totalDuration: shared vectors (Rule L, Rule M)", () => {
 describe("scheduledTotal", () => {
   const steps: Step[] = [
     { config: { preset: "fade", direction: "top" } },
-    { config: { preset: "fade", mode: "out" } },
+    { config: { preset: "fade", mode: "exit" } },
   ];
 
   it("is the serial cursor: sum plus stagger", () => {
@@ -512,14 +512,14 @@ describe("library totalDuration agrees with the demo module", () => {
   const configs: (AnimationConfig | SequenceConfig)[] = [
     { preset: "fade", direction: "top" },
     { preset: "fade" },
-    { preset: "pulse", mode: "out" },
+    { preset: "pulse", mode: "exit" },
     { preset: "assemble" },
     { preset: "float", repeat: 4 },
     { preset: "fade", direction: "top", duration: "1.5s", delay: "100ms" },
     {
       steps: [
         { config: { preset: "fade", direction: "top" } },
-        { config: { preset: "fade", mode: "out" }, at: 5000 },
+        { config: { preset: "fade", mode: "exit" }, at: 5000 },
       ],
     },
     {
@@ -553,7 +553,7 @@ describe("library totalDuration agrees with the demo module", () => {
   it("scheduledTotal and staggerOffset agree with the demo", () => {
     const steps: Step[] = [
       { config: { preset: "fade", direction: "top" } },
-      { config: { preset: "fade", mode: "out" }, at: 5000 },
+      { config: { preset: "fade", mode: "exit" }, at: 5000 },
     ];
     expect(scheduledTotal(steps, "serial", 80)).toBe(
       demoScheduledTotal(steps, "serial", 80),

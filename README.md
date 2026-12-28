@@ -3,7 +3,7 @@
 > The most versatile, most powerful JS/CSS animation library — with the
 > smallest gzipped footprint.
 
-[![core size](https://img.shields.io/badge/core%20size-22784%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
+[![core size](https://img.shields.io/badge/core%20size-22778%20B%20gzipped-brightgreen)](docs/prd/spec.md#13-size-budget--harness)
 
 Animin is a CSS-native animation library: the browser's own animation
 machinery (CSS animations and transitions, the Web Animations API, custom
@@ -13,8 +13,8 @@ SVG elements, and images — from JS, HTML attributes, CSS, or plain JSON,
 so human authors and AI coding agents target the same vocabulary.
 
 **v0.1.0 — 17 presets, nine-point directions, and a complete
-effect-ID string, in a 22,784 B gzipped core** (budget 24,576 B;
-1004 tests). Live demo: https://samirdamle.github.io/animin/ — see the
+effect-ID string, in a 22,778 B gzipped core** (budget 24,576 B;
+1014 tests). Live demo: https://samirdamle.github.io/animin/ — see the
 [product brief](docs/prd/product-brief.md) for the goal and the
 [spec](docs/prd/spec.md) for the full API and the preset catalogue.
 
@@ -38,7 +38,7 @@ import { animin } from "@samirdamle/animin";
 import "@samirdamle/animin/presets";
 
 animin(".hero-title", { preset: "fade", direction: "top" });
-animin(".hero-title", { preset: "fade", direction: "top", mode: "out" }); // the same preset, reversed (Rule M)
+animin(".hero-title", { preset: "fade", direction: "top", mode: "exit" }); // the same preset, reversed (Rule M)
 ```
 
 Need one preset only? Import it by name and the rest tree-shakes away
@@ -73,7 +73,7 @@ recommended path for custom effects.
 
 A whole sequence fits in one attribute too — `+` runs in parallel,
 `|` in series, parentheses group, options ride along
-(`dur:`/`del:`/`eas:`/`dir:`/`dst:`/`ang:`/`per:`/`dep:`/`sft:`, flags `ent`/`out`):
+(`dur:`/`del:`/`eas:`/`dir:`/`dst:`/`ang:`/`per:`/`dep:`/`sft:`, flags `ent`/`ext`):
 
 ```html
 <div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade Exit dur:4s del:1s"></div>
@@ -109,8 +109,8 @@ Nine primitives (`opacity`, `translate`, `scale`, `rotate`, `filter`,
 `clip-path`, `stroke-dashoffset`, `tilt`, `mask`), applied in the locked order
 perspective → translate3d → rotateX → rotateY → rotate → scale
 (`perspective()` only when `tilt` is used). Every preset works in both directions via
-`mode: "in" | "out"` (Rule M): the duration default follows the
-effective mode (in 600 ms / out 400 ms), and there are no mirrored
+`mode: "enter" | "exit"` (Rule M): the duration default follows the
+effective mode (enter 600 ms / exit 400 ms), and there are no mirrored
 preset names. Direction-neutral presets (emphasis, loop, `assemble`) reject `mode` instead of ignoring it. `distance` tunes travel/amplitude where a preset has one — directional `fade` (24), `float` (10), `shake` (8, peak), `bounce` (12), and `assemble` (24, forwarded to each child); presets without travel (`ken-burns` pan and `marquee` are fixed/structural) reject it. `gradient-fade` is the stationary counterpart of
 directional `fade`: a soft mask front travels through the element
 (`direction` names travel — `"bottom"` reveals top → bottom;
@@ -193,7 +193,7 @@ emphasised by opacity/scale only.
 
 The `page-turn` preset is the single-element companion: hinged at the
 left edge by default (`direction: "right"` for the right hinge),
-`mode: "out"` turns it away (rotateY 0 → ∓90, fading in the last
+`mode: "exit"` turns it away (rotateY 0 → ∓90, fading in the last
 third), with `angle` / `perspective` / `depth` parameters and an
 explicit `origin` overriding the hinge. Declaratively:
 `data-animin="page-turn" data-animin-direction="right"`, or in a
@@ -216,7 +216,7 @@ three-letter code; omitted options take the preset's smart defaults.
 
 ```js
 animin(el, "zoom dur:2000 scl:0.5 org:br eas:s");
-parseEffect("fade out dir:br dst:40 rpt:3 swg");
+parseEffect("fade ext dir:br dst:40 rpt:3 swg");
 stringifyEffect({ preset: "zoom", duration: 2000, scale: 0.5, origin: "br" });
 // "zoom dur:2000 org:br scl:0.5" — canonical: fixed order, defaults omitted
 ```
@@ -291,7 +291,7 @@ const result = validate({ preset: "fade", direction: "top", duration: 800 });
 const bad = validate({ preset: "fadee" });
 // { valid: false, errors: [AniminError: preset: ... Did you mean "fade"?] }
 
-totalDuration({ steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }] });
+totalDuration({ steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }] });
 // 1000
 ```
 
@@ -331,7 +331,7 @@ in [`docs/comparison.json`](docs/comparison.json).
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 65491 | 22784 | 2026-12-27 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 65768 | 22778 | 2026-12-27 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |
@@ -348,7 +348,7 @@ smaller core entry.
 
 The core is the whole point, so it is measured, not claimed:
 
-- **Core: 22,784 bytes gzipped** (minified 65,491 bytes), measured 2026-12-27
+- **Core: 22,778 bytes gzipped** (minified 65,768 bytes), measured 2026-12-27
   with `pnpm size` — the harness's real number, not a target.
 - **Budget: core ≤ 24,576 bytes gzipped** (spec §13; extended 2026-12-12 for the mask primitive, #146). The harness fails
   the build over budget; raising the budget is a spec change, never a

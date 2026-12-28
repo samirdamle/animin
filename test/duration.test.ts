@@ -7,7 +7,7 @@ import { totalDuration } from "../src/timing";
 describe("totalDuration: single animations", () => {
   it("uses the preset default for its natural mode", () => {
     expect(totalDuration({ preset: "fade", direction: "top" })).toBe(600);
-    expect(totalDuration({ preset: "fade", mode: "out" })).toBe(400);
+    expect(totalDuration({ preset: "fade", mode: "exit" })).toBe(400);
     expect(totalDuration({ preset: "pulse" })).toBe(500);
     expect(totalDuration({ preset: "heartbeat" })).toBe(700);
     expect(totalDuration({ preset: "spin" })).toBe(2000);
@@ -18,19 +18,19 @@ describe("totalDuration: single animations", () => {
   });
 
   it("uses the mode's default when the mode flips the preset (Rule M)", () => {
-    expect(totalDuration({ preset: "fade", direction: "top", mode: "out" })).toBe(400);
+    expect(totalDuration({ preset: "fade", direction: "top", mode: "exit" })).toBe(400);
     expect(totalDuration({ preset: "fade" })).toBe(600);
-    expect(totalDuration({ preset: "draw-in", mode: "out" })).toBe(400);
+    expect(totalDuration({ preset: "draw-in", mode: "exit" })).toBe(400);
   });
 
   it("ignores mode for presets without a natural direction", () => {
-    expect(totalDuration({ preset: "pulse", mode: "out" })).toBe(500);
-    expect(totalDuration({ preset: "spin", mode: "in" })).toBe(2000);
+    expect(totalDuration({ preset: "pulse", mode: "exit" })).toBe(500);
+    expect(totalDuration({ preset: "spin", mode: "enter" })).toBe(2000);
   });
 
   it("defaults a custom-effects config to the mode default", () => {
     expect(totalDuration({ effects: [{ name: "opacity", from: 0, to: 1 }] })).toBe(600);
-    expect(totalDuration({ effects: [{ name: "opacity" }], mode: "out" })).toBe(400);
+    expect(totalDuration({ effects: [{ name: "opacity" }], mode: "exit" })).toBe(400);
   });
 
   it("counts a bare assemble step as its one-child floor (600 ms, Rule L, #49)", () => {
@@ -64,7 +64,7 @@ describe("totalDuration: serial sequences (Rule L)", () => {
   it("sums step durations", () => {
     expect(
       totalDuration({
-        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
+        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }],
       }),
     ).toBe(1000);
   });
@@ -73,7 +73,7 @@ describe("totalDuration: serial sequences (Rule L)", () => {
     expect(
       totalDuration({
         stagger: { gap: 80 },
-        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
+        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }],
       }),
     ).toBe(1080);
   });
@@ -83,7 +83,7 @@ describe("totalDuration: serial sequences (Rule L)", () => {
       totalDuration({
         steps: [
           { config: { preset: "fade", direction: "top" } },
-          { config: { preset: "fade", mode: "out" }, at: 2000 },
+          { config: { preset: "fade", mode: "exit" }, at: 2000 },
         ],
       }),
     ).toBe(2400);
@@ -94,7 +94,7 @@ describe("totalDuration: serial sequences (Rule L)", () => {
       totalDuration({
         steps: [
           { config: { preset: "fade", direction: "top" } },
-          { config: { preset: "fade", mode: "out" }, at: 100 },
+          { config: { preset: "fade", mode: "exit" }, at: 100 },
         ],
       }),
     ).toBe(1000);
@@ -106,7 +106,7 @@ describe("totalDuration: parallel sequences (Rule L)", () => {
     expect(
       totalDuration({
         mode: "parallel",
-        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
+        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }],
       }),
     ).toBe(600);
   });
@@ -127,7 +127,7 @@ describe("totalDuration: parallel sequences (Rule L)", () => {
         mode: "parallel",
         steps: [
           { config: { preset: "fade", direction: "top" } },
-          { config: { preset: "fade", mode: "out" }, at: 1500 },
+          { config: { preset: "fade", mode: "exit" }, at: 1500 },
         ],
       }),
     ).toBe(1900);
@@ -153,7 +153,7 @@ describe("totalDuration: nested sequences", () => {
         steps: [
           {
             config: {
-              steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
+              steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }],
             },
           },
           { config: { preset: "fade", direction: "top" } },
@@ -170,7 +170,7 @@ describe("totalDuration: nested sequences", () => {
           { config: { preset: "fade", direction: "top" } },
           {
             config: {
-              steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
+              steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }],
             },
           },
         ],

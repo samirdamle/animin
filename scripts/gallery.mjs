@@ -412,7 +412,7 @@ export function renderPanel() {
     `<span class="segmented-row">${EASING_BUTTONS.slice(0, 4).map(easingButton).join("")}</span>` +
     `<span class="segmented-row">${EASING_BUTTONS.slice(4).map(easingButton).join("")}</span>`;
   const modeButton = (dir) =>
-    `<button type="button" data-panel-mode="${dir}" aria-pressed="false">${dir === "in" ? "Enter" : "Exit"}</button>`;
+    `<button type="button" data-panel-mode="${dir}" aria-pressed="false">${dir === "enter" ? "Enter" : "Exit"}</button>`;
   const directionButton = (dir) =>
     `<button type="button" data-panel-direction="${dir}" aria-pressed="false"${dir === "mc" ? " disabled" : ""}>${escapeHtml(directionLabel(dir))}</button>`;
   const originButton = (dir) =>
@@ -429,7 +429,7 @@ export function renderPanel() {
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Easing">` +
     `<span class="control-label">Easing</span><span class="segmented segmented-easing">${easingRows}</span></div>` +
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Mode">` +
-    `<span class="control-label">Mode</span><span class="segmented">${modeButton("in")}${modeButton("out")}</span></div>` +
+    `<span class="control-label">Mode</span><span class="segmented">${modeButton("enter")}${modeButton("exit")}</span></div>` +
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Direction">` +
     `<span class="control-label">Direction</span><span class="segmented segmented-easing">${nineGrid(directionButton)}</span></div>` +
     `<div class="control-row control-buttons segmented-group" role="group" aria-label="Origin">` +

@@ -26,7 +26,7 @@ describe("validate: valid configs", () => {
   it("accepts a sequence", () => {
     expect(
       validate({
-        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
+        steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }],
       }).valid,
     ).toBe(true);
   });
@@ -37,7 +37,7 @@ describe("validate: valid configs", () => {
         preset: "fade", direction: "top",
         duration: 500,
         trigger: { type: "in-view", threshold: 0.5 },
-        mode: "in",
+        mode: "enter",
       }).valid,
     ).toBe(true);
   });
@@ -257,7 +257,7 @@ describe("Rules I–J: sequences", () => {
         steps: [
           {
             config: {
-              steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "out" } }],
+              steps: [{ config: { preset: "fade", direction: "top" } }, { config: { preset: "fade", mode: "exit" } }],
             },
           },
         ],
@@ -327,17 +327,17 @@ describe("Triggers (spec §6)", () => {
 });
 
 describe("Rule M: mode", () => {
-  it("accepts in/out on directional presets", () => {
-    expect(validate({ preset: "zoom", mode: "out" }).valid).toBe(true);
+  it("accepts enter/exit on directional presets", () => {
+    expect(validate({ preset: "zoom", mode: "exit" }).valid).toBe(true);
     expect(validate({ preset: "zoom" }).valid).toBe(true);
     // Direction-neutral presets reject mode (#120, mode-reject.test.ts).
-    expect(validate({ preset: "pulse", mode: "out" }).valid).toBe(false);
+    expect(validate({ preset: "pulse", mode: "exit" }).valid).toBe(false);
   });
 
   it("rejects other mode values", () => {
     const err = oneError({ preset: "zoom", mode: "sideways" });
     expect(err.field).toBe("mode");
-    expect(err.expected).toBe('one of: "in", "out"');
+    expect(err.expected).toBe('one of: "enter", "exit"');
   });
 });
 

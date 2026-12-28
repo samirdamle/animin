@@ -177,7 +177,7 @@ type GallerySharedState = {
   gap: number;
   delay?: number;
   easing?: string;
-  mode?: "in" | "out";
+  mode?: "enter" | "exit";
   direction?: string;
   origin?: string;
   loop: boolean;
@@ -233,7 +233,7 @@ function applySharedKey(
     const value = shared.mode;
     if (value === undefined) return;
     const natural = (card as HTMLElement).dataset.natural ?? "none";
-    if (natural !== "in" && natural !== "out") return;
+    if (natural !== "enter" && natural !== "exit") return;
     if (value === natural) delete shown.mode;
     else shown.mode = value;
     // The panel duration is always set (#134 applied default), so a
@@ -1117,7 +1117,7 @@ export function wireGallery(root: ParentNode = document): void {
       panel.querySelectorAll<HTMLButtonElement>("[data-panel-mode]"),
     )) {
       const dir = button.dataset.panelMode ?? "";
-      if (dir !== "in" && dir !== "out") continue;
+      if (dir !== "enter" && dir !== "exit") continue;
       button.addEventListener("click", () => {
         shared.mode = dir;
         syncSharedKey(cards, shared, "mode");

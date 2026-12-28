@@ -59,11 +59,11 @@ export function parseTime(v: unknown): number | null {
 export function defaultDuration(cfg: Rec, fallback?: number): number {
   const presetName = isStr(cfg.preset) ? cfg.preset : null;
   const meta = presetName !== null ? PRESET_META[presetName] : undefined;
-  if (meta === undefined) return fallback ?? (cfg.mode === "out" ? 400 : 600);
+  if (meta === undefined) return fallback ?? (cfg.mode === "exit" ? 400 : 600);
   if (meta[0] === null) return meta[1];
-  const effective = cfg.mode === "out" || cfg.mode === "in" ? cfg.mode : meta[0];
+  const effective = cfg.mode === "exit" || cfg.mode === "enter" ? cfg.mode : meta[0];
   if (effective === meta[0]) return meta[1];
-  return effective === "in" ? 600 : 400;
+  return effective === "enter" ? 600 : 400;
 }
 
 /** Duration of one animation in ms: duration × iterations + delay. */

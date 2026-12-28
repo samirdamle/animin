@@ -48,7 +48,7 @@ export const UI_CONFIGS: {
     trigger: { type: "manual" },
   },
   toastEnter: { preset: "fade", direction: "bottom", duration: 400 },
-  toastExit: { preset: "fade", mode: "out", direction: "top", duration: 400 },
+  toastExit: { preset: "fade", mode: "exit", direction: "top", duration: 400 },
   spinner: {
     preset: "spin",
     duration: 1000,

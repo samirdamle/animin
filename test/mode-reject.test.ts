@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // #120: `mode` on direction-neutral presets (natural null) rejects
 // instead of silently ignoring — one validation point in validate(),
-// so JS config, data-animin-mode, and string ent/out all fail the
+// so JS config, data-animin-mode, and string ent/ext all fail the
 // same way. Directional presets and custom effects keep Rule M.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AniminError } from "../src/errors";
@@ -13,7 +13,7 @@ import "../src/presets/index";
 
 const NEUTRAL = PRESET_NAMES.filter((n) => PRESET_META[n][0] === null);
 const DIRECTIONAL = PRESET_NAMES.filter((n) => PRESET_META[n][0] !== null);
-const MODES = ["in", "out"] as const;
+const MODES = ["enter", "exit"] as const;
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -89,12 +89,12 @@ describe("mode reject on direction-neutral presets (#120)", () => {
     const { valid, errors } = validate({ preset: "pulse", mode: "sideways" });
     expect(valid).toBe(false);
     expect(errors).toHaveLength(1);
-    expect(errors[0].expected).toBe('one of: "in", "out"');
+    expect(errors[0].expected).toBe('one of: "enter", "exit"');
   });
 
   it("nested sequence step names the full field path", () => {
     const { valid, errors } = validate({
-      steps: [{ config: { preset: "spin", mode: "out" } }],
+      steps: [{ config: { preset: "spin", mode: "exit" } }],
     });
     expect(valid).toBe(false);
     expect(errors).toHaveLength(1);
@@ -106,7 +106,7 @@ describe("mode reject on direction-neutral presets (#120)", () => {
     const node = el(`<div id="x"></div>`);
     let thrown: unknown;
     try {
-      animin(node, { preset: "pulse", mode: "out" });
+      animin(node, { preset: "pulse", mode: "exit" });
     } catch (e) {
       thrown = e;
     }
@@ -132,7 +132,7 @@ describe("mode reject on direction-neutral presets (#120)", () => {
   it("attribute surface: scan() warns and leaves the element unwired", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const node = el(
-      `<div data-animin="pulse" data-animin-mode="out"></div>`,
+      `<div data-animin="pulse" data-animin-mode="exit"></div>`,
     );
     scan(document);
     expect(node.hasAttribute("data-animin-wired")).toBe(false);
@@ -140,9 +140,9 @@ describe("mode reject on direction-neutral presets (#120)", () => {
     expect(String(warn.mock.calls[0][0])).toContain("direction-neutral");
   });
 
-  it("string surface: ent/out on every neutral preset fails the whole string", () => {
+  it("string surface: ent/ext on every neutral preset fails the whole string", () => {
     for (const preset of NEUTRAL) {
-      for (const flag of ["ent", "out"]) {
+      for (const flag of ["ent", "ext"]) {
         const parsed = parseSequenceString(`${preset} ${flag}`);
         expect(parsed.config, `${preset} ${flag}`).toBeUndefined();
         expect(parsed.error).toContain("direction-neutral");
@@ -150,13 +150,13 @@ describe("mode reject on direction-neutral presets (#120)", () => {
       }
     }
     // One bad term poisons the whole declaration — never half a sequence.
-    const mixed = parseSequenceString("(fade dir:u + pulse out) | fade out");
+    const mixed = parseSequenceString("(fade dir:u + pulse ext) | fade ext");
     expect(mixed.config).toBeUndefined();
     expect(mixed.error).toContain("direction-neutral");
   });
 
-  it("string surface: directional ent/out still parse", () => {
-    expect(parseSequenceString("fade dir:u out").error).toBeUndefined();
+  it("string surface: directional ent/ext still parse", () => {
+    expect(parseSequenceString("fade dir:u ext").error).toBeUndefined();
     expect(parseSequenceString("fade ent").error).toBeUndefined();
   });
 

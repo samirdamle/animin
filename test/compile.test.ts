@@ -186,8 +186,8 @@ describe("directional fade compilation", () => {
 });
 
 describe("mode inversion (Rule M)", () => {
-  it("mode: out swaps from ↔ to and follows the out duration default", () => {
-    const c = compile({ preset: "fade", direction: "top", mode: "out" }, resolvePreset);
+  it("mode: exit swaps from ↔ to and follows the exit duration default", () => {
+    const c = compile({ preset: "fade", direction: "top", mode: "exit" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -200,9 +200,9 @@ describe("mode inversion (Rule M)", () => {
     expect(c.timing.duration).toBe(400);
   });
 
-  it("mode: in on an enter preset is the natural direction", () => {
+  it("mode: enter on an enter preset is the natural direction", () => {
     const natural = compile({ preset: "fade", direction: "top" }, resolvePreset);
-    const inMode = compile({ preset: "fade", direction: "top", mode: "in" }, resolvePreset);
+    const inMode = compile({ preset: "fade", direction: "top", mode: "enter" }, resolvePreset);
     expect(inMode.name).toBe(natural.name);
     expect(inMode.keyframes).toEqual(natural.keyframes);
   });
@@ -220,7 +220,7 @@ describe("mode inversion (Rule M)", () => {
             ],
           },
         ],
-        mode: "out",
+        mode: "exit",
       },
       resolvePreset,
     );
@@ -444,14 +444,14 @@ describe("timing", () => {
 
   it("duration defaults follow the effective mode; explicit wins", () => {
     const out = compile(
-      { effects: [{ name: "opacity", from: 0, to: 1 }], mode: "out" },
+      { effects: [{ name: "opacity", from: 0, to: 1 }], mode: "exit" },
       resolvePreset,
     );
     expect(out.timing.duration).toBe(400);
     const explicit = compile(
       {
         effects: [{ name: "opacity", from: 0, to: 1 }],
-        mode: "out",
+        mode: "exit",
         duration: "0.8s",
       },
       resolvePreset,

@@ -131,14 +131,14 @@ describe("mode inversion (Rule M) — the whole catalogue", () => {
         // Direction-neutral: validate() rejects mode (#120); compile()
         // alone (valid-config assumed) is unchanged.
         const out = compile(
-          { preset: name as PresetName, mode: "out" },
+          { preset: name as PresetName, mode: "exit" },
           resolvePreset,
         );
         expect(out.name).toBe(base.name);
         expect(out.keyframes).toEqual(base.keyframes);
         continue;
       }
-      const opposite = natural === "in" ? "out" : "in";
+      const opposite = natural === "enter" ? "exit" : "enter";
       const inverted = compile(
         { preset: name as PresetName, mode: opposite },
         resolvePreset,
@@ -156,17 +156,17 @@ describe("mode inversion (Rule M) — the whole catalogue", () => {
           [...valuesOf(base.keyframes)].reverse(),
         );
       }
-      expect(inverted.timing.duration).toBe(opposite === "in" ? 600 : 400);
+      expect(inverted.timing.duration).toBe(opposite === "enter" ? 600 : 400);
     }
   });
 
   it("directional fade Exit travels toward its direction (#150)", () => {
-    const reversed = compile({ preset: "fade", direction: "top", mode: "out" }, resolvePreset);
+    const reversed = compile({ preset: "fade", direction: "top", mode: "exit" }, resolvePreset);
     expect(reversed.keyframes[1]).toMatchObject({
       transform: "translate(0px, -24px)",
       opacity: 0,
     });
-    const rise = compile({ preset: "fade", mode: "out", direction: "top" }, resolvePreset);
+    const rise = compile({ preset: "fade", mode: "exit", direction: "top" }, resolvePreset);
     expect(rise.keyframes[1]).toMatchObject({
       transform: "translate(0px, -24px)",
       opacity: 0,
@@ -176,7 +176,7 @@ describe("mode inversion (Rule M) — the whole catalogue", () => {
   it("zoom with scale 1.15 starts big and settles; zoom Exit grows as it leaves", () => {
     const bigIn = compile({ preset: "zoom", scale: 1.15 }, resolvePreset);
     expect(bigIn.keyframes[0]).toMatchObject({ transform: "scale(1.15)" });
-    const bigOut = compile({ preset: "zoom", mode: "out", scale: 1.15 }, resolvePreset);
+    const bigOut = compile({ preset: "zoom", mode: "exit", scale: 1.15 }, resolvePreset);
     expect(bigOut.keyframes[1]).toMatchObject({ transform: "scale(1.15)" });
   });
 });
@@ -203,7 +203,7 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
   });
 
   it("zoom Exit shrinks in the first half while visible, then fades in the second half", () => {
-    const c = compile({ preset: "zoom", mode: "out" }, resolvePreset);
+    const c = compile({ preset: "zoom", mode: "exit" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -221,12 +221,12 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
     ]);
   });
 
-  it("zoom Exit is exactly zoom with mode out (Rule M mirrors the offsets)", () => {
+  it("zoom Exit is exactly zoom with mode exit (Rule M mirrors the offsets)", () => {
     const inverted = compile(
-      { preset: "zoom", mode: "out" },
+      { preset: "zoom", mode: "exit" },
       resolvePreset,
     );
-    const out = compile({ preset: "zoom", mode: "out" }, resolvePreset);
+    const out = compile({ preset: "zoom", mode: "exit" }, resolvePreset);
     expect(inverted.keyframes).toEqual(out.keyframes);
     expect(inverted.timing.duration).toBe(400);
   });
@@ -252,7 +252,7 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
   });
 
   it("blur Exit blurs in the first half while visible, then fades in the second half", () => {
-    const c = compile({ preset: "blur", mode: "out" }, resolvePreset);
+    const c = compile({ preset: "blur", mode: "exit" }, resolvePreset);
     expect(c.keyframes).toEqual([
       {
         offset: 0,
@@ -270,12 +270,12 @@ describe("zoom/blur readability (#69) — two beats, size/blur change while full
     ]);
   });
 
-  it("blur Exit is exactly blur with mode out (Rule M mirrors the offsets)", () => {
+  it("blur Exit is exactly blur with mode exit (Rule M mirrors the offsets)", () => {
     const inverted = compile(
-      { preset: "blur", mode: "out" },
+      { preset: "blur", mode: "exit" },
       resolvePreset,
     );
-    const out = compile({ preset: "blur", mode: "out" }, resolvePreset);
+    const out = compile({ preset: "blur", mode: "exit" }, resolvePreset);
     expect(inverted.keyframes).toEqual(out.keyframes);
     expect(inverted.timing.duration).toBe(400);
   });
@@ -314,36 +314,36 @@ describe("direction presets (§8.1 wipe, §8.2 directional fade Exit)", () => {
   });
 
   it("wipe Exit hides toward the selected edge", () => {
-    const bottom = compile({ preset: "wipe", mode: "out" }, resolvePreset);
+    const bottom = compile({ preset: "wipe", mode: "exit" }, resolvePreset);
     expect(bottom.keyframes[1]).toMatchObject({ clipPath: "inset(0 0 100% 0)" });
-    const top = compile({ preset: "wipe", mode: "out", direction: "top" }, resolvePreset);
+    const top = compile({ preset: "wipe", mode: "exit", direction: "top" }, resolvePreset);
     expect(top.keyframes[1]).toMatchObject({ clipPath: "inset(100% 0 0 0)" });
   });
 
   it("directional fade Exit defaults left (-64px) and goes right on direction right", () => {
-    const left = compile({ preset: "fade", mode: "out", direction: "left", distance: 64 }, resolvePreset);
+    const left = compile({ preset: "fade", mode: "exit", direction: "left", distance: 64 }, resolvePreset);
     expect(left.keyframes[1]).toMatchObject({
       transform: "translate(-64px, 0px)",
     });
-    const right = compile({ preset: "fade", mode: "out", direction: "right", distance: 64 }, resolvePreset);
+    const right = compile({ preset: "fade", mode: "exit", direction: "right", distance: 64 }, resolvePreset);
     expect(right.keyframes[1]).toMatchObject({
       transform: "translate(64px, 0px)",
     });
   });
 
-  it("wipe + mode out is exactly wipe Exit, for every edge (#68)", () => {
+  it("wipe + mode exit is exactly wipe Exit, for every edge (#68)", () => {
     // The demo's Wipe card is wipe with Mode Exit — it must play
     // wipe Exit's motion, not an approximation of it. Rule M inverts
     // the clip-path (hidden ↔ revealed) and the duration default
-    // follows the effective mode (in 600 ms / out 400 ms), so both
+    // follows the effective mode (enter 600 ms / exit 400 ms), so both
     // sides compile to the same keyframes and the same timing.
     for (const direction of ["top", "bottom", "left", "right"] as const) {
       const inverted = compile(
-        { preset: "wipe", mode: "out", direction },
+        { preset: "wipe", mode: "exit", direction },
         resolvePreset,
       );
       const direct = compile(
-        { preset: "wipe", mode: "out", direction },
+        { preset: "wipe", mode: "exit", direction },
         resolvePreset,
       );
       expect(inverted.keyframes).toEqual(direct.keyframes);
@@ -369,7 +369,7 @@ describe("negated params (\"-distance\")", () => {
     expect(compile({ preset: "fade", direction: "right" }, resolvePreset).keyframes[0]).toMatchObject({
       transform: "translate(-24px, 0px)",
     });
-    expect(compile({ preset: "fade", mode: "out", direction: "top" }, resolvePreset).keyframes[1]).toMatchObject({
+    expect(compile({ preset: "fade", mode: "exit", direction: "top" }, resolvePreset).keyframes[1]).toMatchObject({
       transform: "translate(0px, -24px)",
     });
   });
@@ -474,7 +474,7 @@ describe("preset timing defaults (§8.3–§8.5)", () => {
     expect(compile({ preset: "blur", blur: 16 }, resolvePreset).keyframes[0]).toMatchObject({
       filter: "blur(16px) brightness(1)",
     });
-    expect(compile({ preset: "blur", mode: "out", blur: 4 }, resolvePreset).keyframes[1]).toMatchObject({
+    expect(compile({ preset: "blur", mode: "exit", blur: 4 }, resolvePreset).keyframes[1]).toMatchObject({
       filter: "blur(4px) brightness(1)",
     });
   });

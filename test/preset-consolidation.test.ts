@@ -72,14 +72,14 @@ describe("equivalence: replacements compile to the old motion", () => {
     const enter = compile({ preset: "fade" }, resolvePreset);
     expect(enter.keyframes.map((k) => k.opacity)).toEqual([0, 1]);
     expect(enter.keyframes.every((k) => k.transform === undefined)).toBe(true);
-    const exit = compile({ preset: "fade", mode: "out" }, resolvePreset);
+    const exit = compile({ preset: "fade", mode: "exit" }, resolvePreset);
     expect(exit.keyframes.map((k) => k.opacity)).toEqual([1, 0]);
     expect(exit.timing.duration).toBe(400);
   });
 
   it("rise-out and slide-out replacements leave toward travel", () => {
     const rise = compile(
-      { preset: "fade", mode: "out", direction: "top" },
+      { preset: "fade", mode: "exit", direction: "top" },
       resolvePreset,
     );
     expect(rise.keyframes[0]).toMatchObject({
@@ -95,7 +95,7 @@ describe("equivalence: replacements compile to the old motion", () => {
       ["right", "translate(64px, 0px)"],
     ] as const) {
       const slide = compile(
-        { preset: "fade", mode: "out", direction, distance: 64 },
+        { preset: "fade", mode: "exit", direction, distance: 64 },
         resolvePreset,
       );
       expect(slide.keyframes[1], direction).toMatchObject({
@@ -107,13 +107,13 @@ describe("equivalence: replacements compile to the old motion", () => {
   });
 
   it("zoom/blur/wipe Exit are the exact mirrors (old *-out)", () => {
-    const zoom = compile({ preset: "zoom", mode: "out" }, resolvePreset);
+    const zoom = compile({ preset: "zoom", mode: "exit" }, resolvePreset);
     expect(zoom.keyframes.map((k) => k.opacity)).toEqual([1, 1, 0]);
     expect(zoom.keyframes[1].transform).toBe("scale(0.8)");
-    const blur = compile({ preset: "blur", mode: "out" }, resolvePreset);
+    const blur = compile({ preset: "blur", mode: "exit" }, resolvePreset);
     expect(blur.keyframes.map((k) => k.opacity)).toEqual([1, 1, 0]);
     expect(blur.keyframes[1].filter).toContain("blur(8px)");
-    const wipe = compile({ preset: "wipe", mode: "out" }, resolvePreset);
+    const wipe = compile({ preset: "wipe", mode: "exit" }, resolvePreset);
     expect(wipe.keyframes[0].clipPath).toBe("inset(0)");
     expect(wipe.keyframes[1].clipPath).toBe("inset(0 0 100% 0)");
     for (const c of [zoom, blur, wipe]) expect(c.timing.duration).toBe(400);
@@ -126,7 +126,7 @@ describe("equivalence: replacements compile to the old motion", () => {
     );
     expect(enter.keyframes[0].transform).toBe("translate(2em, 0px)");
     const exit = compile(
-      { preset: "fade", mode: "out", direction: "left", distance: "2em" },
+      { preset: "fade", mode: "exit", direction: "left", distance: "2em" },
       resolvePreset,
     );
     expect(exit.keyframes[1].transform).toBe("translate(calc(-1 * 2em), 0px)");

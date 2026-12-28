@@ -206,8 +206,8 @@ describe("tilt compilation", () => {
     );
   });
 
-  it("inverts tilt under mode out (Rule M)", () => {
-    const c = compile(tiltCfg({ mode: "out" }) as never);
+  it("inverts tilt under mode exit (Rule M)", () => {
+    const c = compile(tiltCfg({ mode: "exit" }) as never);
     expect(c.keyframes[0].transform).toContain("rotateY(0deg)");
     expect(c.keyframes[1].transform).toContain("rotateY(-45deg)");
     expect(c.timing.duration).toBe(400);
