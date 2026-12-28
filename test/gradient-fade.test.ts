@@ -162,9 +162,9 @@ describe("gradient-fade direction travel (§8.1)", () => {
 });
 
 describe("gradient-fade Exit (Rule M)", () => {
-  it("mode out removes behind a front travelling the same direction", () => {
+  it("mode exit removes behind a front travelling the same direction", () => {
     const c = compile(
-      { preset: "gradient-fade", mode: "out" },
+      { preset: "gradient-fade", mode: "exit" },
       resolvePreset,
     );
     expect(c.timing.duration).toBe(400);
@@ -180,9 +180,9 @@ describe("gradient-fade Exit (Rule M)", () => {
     ]);
   });
 
-  it("mode out with direction left removes left first", () => {
+  it("mode exit with direction left removes left first", () => {
     const c = compile(
-      { preset: "gradient-fade", direction: "left", mode: "out" },
+      { preset: "gradient-fade", direction: "left", mode: "exit" },
       resolvePreset,
     );
     expect(masks(c)[0]).toBe(
@@ -203,7 +203,7 @@ describe("gradient-fade Exit (Rule M)", () => {
           to: { hide: true, at: 1 },
         },
       ],
-      mode: "out",
+      mode: "exit",
     });
     expect(masks(c)).toEqual([
       "linear-gradient(to bottom, black 74.074074%, transparent 100%)",
@@ -278,13 +278,13 @@ describe("softness validation on every surface", () => {
   });
 
   it("sequence string sft:/dir: parse; bad values fail whole string", () => {
-    const ok = parseSequenceString("gradient-fade dir:d sft:0.5 out");
+    const ok = parseSequenceString("gradient-fade dir:d sft:0.5 ext");
     expect(ok.error).toBeUndefined();
     expect(ok.config?.steps[0].config).toMatchObject({
       preset: "gradient-fade",
       direction: "bottom",
       softness: 0.5,
-      mode: "out",
+      mode: "exit",
     });
     expect(parseSequenceString("gradient-fade sft:2").error).toBeDefined();
     expect(parseSequenceString("gradient-fade sft:-0.5").error).toBeDefined();
@@ -370,7 +370,7 @@ describe("author mask snapshot/restore", () => {
 
   it("cancel with no author mask leaves no mask behind", () => {
     const el = html("<div></div>") as HTMLElement;
-    const anim = animin(el, { preset: "gradient-fade", mode: "out" });
+    const anim = animin(el, { preset: "gradient-fade", mode: "exit" });
     anim.cancel();
     expect(el.style.getPropertyValue("mask-image")).toBe("");
     expect(el.style.getPropertyValue("-webkit-mask-image")).toBe("");
@@ -403,7 +403,7 @@ describe("reduced motion (§12)", () => {
   it("exit degrades to opacity 1 → 0", () => {
     setReducedMotion(true);
     const c = compile(
-      { preset: "gradient-fade", mode: "out" },
+      { preset: "gradient-fade", mode: "exit" },
       resolvePreset,
     );
     expect(c.timing.duration).toBeLessThanOrEqual(200);

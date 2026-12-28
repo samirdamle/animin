@@ -157,7 +157,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
       `<div data-animin="fade" data-animin-direction="top" data-animin-trigger="in-view" ` +
         `data-animin-root-margin="10px" data-animin-threshold="0.5" ` +
         `data-animin-reduced-motion="instant" ` +
-        `data-animin-origin="50% 100%" data-animin-mode="out" ` +
+        `data-animin-origin="50% 100%" data-animin-mode="exit" ` +
         `data-animin-interrupt="finish" data-animin-stagger-from="center"></div>`,
     );
     const parsed = parseAttributes(el);
@@ -167,7 +167,7 @@ describe("parseAttributes — the §10.2 mapping", () => {
       trigger: { type: "in-view", rootMargin: "10px", threshold: 0.5 },
       reducedMotion: "instant",
       origin: "50% 100%",
-      mode: "out",
+      mode: "exit",
       interrupt: "finish",
     });
     expect(parsed.stagger).toEqual({ from: "center" });
@@ -263,10 +263,10 @@ describe("equivalence — attribute set ≡ JS config (§10.2)", () => {
     );
   });
 
-  it("zoom inverted by mode: out (Rule M)", () => {
-    equiv(`data-animin="zoom" data-animin-mode="out"`, {
+  it("zoom inverted by mode: exit (Rule M)", () => {
+    equiv(`data-animin="zoom" data-animin-mode="exit"`, {
       preset: "zoom",
-      mode: "out",
+      mode: "exit",
     });
   });
 
@@ -650,7 +650,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
 
   it("parses Samir's example: parallel group, then a delayed exit", () => {
     const cfg = ok(
-      "(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade out dur:4s del:1s",
+      "(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade ext dur:4s del:1s",
     );
     expect(cfg).toEqual({
       mode: "serial",
@@ -665,14 +665,14 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
                   direction: "top",
                   duration: 2000,
                   easing: "smooth",
-                  mode: "in",
+                  mode: "enter",
                 },
               },
               { config: { preset: "zoom", duration: 4000 } },
             ],
           },
         },
-        { config: { preset: "fade", mode: "out", duration: 4000, delay: 1000 } },
+        { config: { preset: "fade", mode: "exit", duration: 4000, delay: 1000 } },
       ],
     });
     // max(2000, 4000) + (1000 + 4000)
@@ -680,7 +680,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
   });
 
   it("groups and nests: + parallel, | series, parentheses as one term", () => {
-    const cfg = ok("fade dir:u + (zoom | bounce) | fade out");
+    const cfg = ok("fade dir:u + (zoom | bounce) | fade ext");
     expect(leaves(cfg).map((c) => c.preset)).toEqual([
       "fade",
       "zoom",
@@ -689,7 +689,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
     ]);
     // max(600, 600 + 500) + 400
     expect(totalDuration(cfg)).toBe(1500);
-    expect(ok("  fade   |   fade out  ").steps).toHaveLength(2);
+    expect(ok("  fade   |   fade ext  ").steps).toHaveLength(2);
     expect(ok("((fade))").steps).toHaveLength(1);
   });
 
@@ -703,7 +703,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
     // Options and flags may appear in any order.
     expect(leaves(ok("fade dir:u ent dst:10 dur:100ms"))[0]).toEqual({
       preset: "fade", direction: "top",
-      mode: "in",
+      mode: "enter",
       distance: 10,
       duration: 100,
     });
@@ -741,20 +741,20 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
     for (const [raw, edge] of Object.entries(dirs)) {
       expect(leaves(ok(`wipe dir:${raw}`))[0].direction).toBe(edge);
     }
-    expect(leaves(ok("fade dir:r out dst:64"))[0].direction).toBe("right");
+    expect(leaves(ok("fade dir:r ext dst:64"))[0].direction).toBe("right");
   });
 
-  it("ent/out set mode; no flag keeps the natural direction", () => {
-    expect(leaves(ok("fade ent"))[0].mode).toBe("in");
-    expect(leaves(ok("fade out"))[0].mode).toBe("out");
-    expect(leaves(ok("fade ent"))[0].mode).toBe("in");
+  it("ent/ext set mode; no flag keeps the natural direction", () => {
+    expect(leaves(ok("fade ent"))[0].mode).toBe("enter");
+    expect(leaves(ok("fade ext"))[0].mode).toBe("exit");
+    expect(leaves(ok("fade ent"))[0].mode).toBe("enter");
     expect(leaves(ok("fade"))[0].mode).toBeUndefined();
   });
 
   it("rejects bad strings whole, naming the offending token", () => {
     const bad: Array<[string, RegExp]> = [
       ["fade dir:u dur:1s dur:2s", /duplicate option "dur:2s"/],
-      ["fade ent out", /duplicate flag "out"/],
+      ["fade ent ext", /duplicate flag "ext"/],
       ["(fade + zoom", /unbalanced "\("/],
       ["fade)", /unexpected "\)"/],
       ["fadee dur:1s", /unknown preset "fadee" — did you mean "fade"\?/],
@@ -784,7 +784,7 @@ describe("parseSequenceString — grammar + options (§10.4)", () => {
 describe("scan() — sequence strings (§10.4)", () => {
   it("runs Samir's example with the specified starts and durations", () => {
     const el = html(
-      `<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade out dur:4s del:1s"></div>`,
+      `<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade ext dur:4s del:1s"></div>`,
     );
     scan();
     expect(el.hasAttribute("data-animin-wired")).toBe(true);
@@ -803,10 +803,10 @@ describe("scan() — sequence strings (§10.4)", () => {
         direction: "top",
         duration: 2000,
         easing: "smooth",
-        mode: "in",
+        mode: "enter",
       },
       { preset: "zoom", duration: 4000 },
-      { preset: "fade", mode: "out", duration: 4000, delay: 1000 },
+      { preset: "fade", mode: "exit", duration: 4000, delay: 1000 },
     ];
     js.forEach((cfg, i) => {
       expect(animateCalls[i].keyframes).toEqual(
@@ -853,7 +853,7 @@ describe("scan() — sequence strings (§10.4)", () => {
 
   it("in-view trigger params gate the whole sequence", () => {
     const el = html(
-      `<div data-animin="fade | fade out" data-animin-trigger="in-view" data-animin-once="true"></div>`,
+      `<div data-animin="fade | fade ext" data-animin-trigger="in-view" data-animin-once="true"></div>`,
     );
     scan();
     expect(FakeIO.instances).toHaveLength(1);
@@ -891,7 +891,7 @@ describe("sequence strings — adversarial + composition presets (§10.4)", () =
 
   it("assemble inside a string expands over the children", () => {
     const box = html(
-      `<div data-animin="assemble dur:300ms | fade out dur:200ms"><span></span><span></span></div>`,
+      `<div data-animin="assemble dur:300ms | fade ext dur:200ms"><span></span><span></span></div>`,
     );
     scan();
     expect(box.hasAttribute("data-animin-wired")).toBe(true);
@@ -902,7 +902,7 @@ describe("sequence strings — adversarial + composition presets (§10.4)", () =
 
   it("draw-in inside a string measures the runtime length", () => {
     const svg = html(
-      `<svg><path data-animin="draw-in dur:500ms | fade out dur:200ms" d="M0 0h10v10H0z"/></svg>`,
+      `<svg><path data-animin="draw-in dur:500ms | fade ext dur:200ms" d="M0 0h10v10H0z"/></svg>`,
     );
     const path = svg.querySelector("path")!;
     (path as unknown as { getTotalLength: () => number }).getTotalLength =

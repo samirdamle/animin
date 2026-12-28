@@ -117,7 +117,7 @@ describe("shake direction matrix (§8.3, #115)", () => {
   });
 
   it("compile alone ignores mode (validate rejects, #120), axis still applies", () => {
-    for (const mode of ["in", "out"] as const) {
+    for (const mode of ["enter", "exit"] as const) {
       const c = compile(
         { preset: "shake", direction: "top", mode } as AnimationConfig,
         resolvePreset,

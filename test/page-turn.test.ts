@@ -73,7 +73,7 @@ describe("page-turn direction/mode matrix (§8.1, Rule M)", () => {
   });
 
   it("left + out: 0 → -90, opacity 1 → 0 in the last third, 400ms", () => {
-    const c = compile({ preset: "page-turn", mode: "out" }, resolvePreset);
+    const c = compile({ preset: "page-turn", mode: "exit" }, resolvePreset);
     expect(c.origin).toBe("left center");
     expect(c.timing.duration).toBe(400);
     expect(c.keyframes[1].offset).toBeCloseTo(2 / 3, 10);
@@ -97,7 +97,7 @@ describe("page-turn direction/mode matrix (§8.1, Rule M)", () => {
       tilt(0),
     ]);
     const out = compile(
-      { preset: "page-turn", direction: "right", mode: "out" },
+      { preset: "page-turn", direction: "right", mode: "exit" },
       resolvePreset,
     );
     expect(out.origin).toBe("right center");
@@ -112,7 +112,7 @@ describe("page-turn direction/mode matrix (§8.1, Rule M)", () => {
 
   it("explicit mode in equals the natural default compile", () => {
     const a = compile({ preset: "page-turn" }, resolvePreset);
-    const b = compile({ preset: "page-turn", mode: "in" }, resolvePreset);
+    const b = compile({ preset: "page-turn", mode: "enter" }, resolvePreset);
     expect(b.name).toBe(a.name);
     expect(b.keyframes).toEqual(a.keyframes);
   });
@@ -137,7 +137,7 @@ describe("page-turn direction/mode matrix (§8.1, Rule M)", () => {
 
   it("explicit duration/easing win over defaults", () => {
     const c = compile(
-      { preset: "page-turn", mode: "out", duration: 800, easing: "linear" },
+      { preset: "page-turn", mode: "exit", duration: 800, easing: "linear" },
       resolvePreset,
     );
     expect(c.timing.duration).toBe(800);
@@ -161,7 +161,7 @@ describe("page-turn origin (Rule N)", () => {
 
   it("playback applies the hinge origin without an explicit origin", () => {
     const el = html("<div></div>") as HTMLElement;
-    animin(el, { preset: "page-turn", direction: "right", mode: "out" });
+    animin(el, { preset: "page-turn", direction: "right", mode: "exit" });
     expect(el.style.getPropertyValue("transform-origin")).toBe(
       "right center",
     );
@@ -251,7 +251,7 @@ describe("page-turn declarative equivalence (§10.2)", () => {
   it("attributes compile identically to the JS config", () => {
     const el = html(
       '<div data-animin="page-turn" data-animin-direction="right" ' +
-        'data-animin-mode="out" data-animin-duration="800" ' +
+        'data-animin-mode="exit" data-animin-duration="800" ' +
         'data-animin-angle="45" data-animin-perspective="800" ' +
         'data-animin-depth="-150"></div>',
     );
@@ -260,7 +260,7 @@ describe("page-turn declarative equivalence (§10.2)", () => {
     const js: AnimationConfig = {
       preset: "page-turn",
       direction: "right",
-      mode: "out",
+      mode: "exit",
       duration: 800,
       angle: 45,
       perspective: 800,
@@ -305,7 +305,7 @@ describe("page-turn declarative equivalence (§10.2)", () => {
 describe("page-turn sequence string (§10.4)", () => {
   it("parses ang/per/dep/dir and compiles identically to JS", () => {
     const parsed = parseSequenceString(
-      "page-turn dir:r ang:45 per:800 dep:-150 dur:800ms out",
+      "page-turn dir:r ang:45 per:800 dep:-150 dur:800ms ext",
     );
     expect(parsed.error).toBeUndefined();
     const step = parsed.config!.steps[0].config as AnimationConfig;
@@ -316,7 +316,7 @@ describe("page-turn sequence string (§10.4)", () => {
       perspective: 800,
       depth: -150,
       duration: 800,
-      mode: "out",
+      mode: "exit",
     });
     const a = compile(step, resolvePreset);
     const b = compile(
@@ -327,7 +327,7 @@ describe("page-turn sequence string (§10.4)", () => {
         perspective: 800,
         depth: -150,
         duration: 800,
-        mode: "out",
+        mode: "exit",
       },
       resolvePreset,
     );
@@ -374,7 +374,7 @@ describe("page-turn sequence string (§10.4)", () => {
 
   it("composes in parallel/series groups", () => {
     const parsed = parseSequenceString(
-      "(page-turn dir:l out + fade) | page-turn dir:r ent",
+      "(page-turn dir:l ext + fade) | page-turn dir:r ent",
     );
     expect(parsed.error).toBeUndefined();
     expect(parsed.config!.steps).toHaveLength(2);
@@ -384,7 +384,7 @@ describe("page-turn sequence string (§10.4)", () => {
 describe("page-turn reduced motion (§12)", () => {
   it("degrades to fade: opacity only, no rotation, capped duration", () => {
     setReducedMotion(true);
-    const c = compile({ preset: "page-turn", mode: "out" }, resolvePreset);
+    const c = compile({ preset: "page-turn", mode: "exit" }, resolvePreset);
     expect(c.timing.duration).toBe(200);
     for (const kf of c.keyframes) {
       expect(kf.transform).toBeUndefined();

@@ -37,9 +37,9 @@ describe("parseEffect — codes", () => {
     });
   });
   it("every code lands on its field", () => {
-    expect(cfg("fade out dur:2s del:250ms eas:eo org:tl dir:br dst:40 rpt:3 swg fil:fwd int:finish rdm:off trg:hover"))
+    expect(cfg("fade ext dur:2s del:250ms eas:eo org:tl dir:br dst:40 rpt:3 swg fil:fwd int:finish rdm:off trg:hover"))
       .toMatchObject({
-        preset: "fade", mode: "out", duration: 2000, delay: 250,
+        preset: "fade", mode: "exit", duration: 2000, delay: 250,
         easing: "ease-out", origin: "tl", direction: "br", distance: 40,
         repeat: 3, swing: true, fill: "forwards", interrupt: "finish",
         reducedMotion: "off", trigger: { type: "hover" },
@@ -93,7 +93,7 @@ describe("parseEffect — strict errors (whole string fails)", () => {
     ["fade dist:40", /unknown option "dist:40"/],
     ["gradient-fade soft:0.5", /unknown option "soft:0.5"/],
     ["fade dur:100 dur:200", /duplicate option "dur:200"/],
-    ["fade ent out", /duplicate flag "out"/],
+    ["fade ent ext", /duplicate flag "ext"/],
     ["fade swg swg", /duplicate flag "swg"/],
     ["fade scl:2", /does not apply to preset "fade"/],
     ["zoom dst:10", /does not apply/],
@@ -122,7 +122,7 @@ describe("parseEffect — strict errors (whole string fails)", () => {
     expect(err("fade eas:smoth")).toMatch(/did you mean/);
   });
   it("mode on a neutral preset rejects through validate", () => {
-    expect(err("pulse out")).toMatch(/mode/);
+    expect(err("pulse ext")).toMatch(/mode/);
   });
 });
 
@@ -141,10 +141,10 @@ describe("stringifyEffect — canonical ID", () => {
     })).toBe("zoom");
   });
   it("mode emits only when flipped from natural", () => {
-    expect(stringifyEffect({ preset: "fade", mode: "in" })).toBe("fade");
-    expect(stringifyEffect({ preset: "fade", mode: "out" })).toBe("fade out");
-    expect(stringifyEffect({ preset: "fade", mode: "out", duration: 400 }))
-      .toBe("fade out");
+    expect(stringifyEffect({ preset: "fade", mode: "enter" })).toBe("fade");
+    expect(stringifyEffect({ preset: "fade", mode: "exit" })).toBe("fade ext");
+    expect(stringifyEffect({ preset: "fade", mode: "exit", duration: 400 }))
+      .toBe("fade ext");
   });
   it("repeat/swing canonical against preset defaults", () => {
     expect(stringifyEffect({ preset: "pulse" })).toBe("pulse");
@@ -181,7 +181,7 @@ describe("stringifyEffect — canonical ID", () => {
 describe("round-trip property", () => {
   const samples: AnimationConfig[] = [
     { preset: "fade" },
-    { preset: "fade", mode: "out", direction: "tl", distance: 33.5 },
+    { preset: "fade", mode: "exit", direction: "tl", distance: 33.5 },
     { preset: "zoom", scale: 1.4, origin: "bl", duration: 1234, delay: 56 },
     { preset: "gradient-fade", softness: 0, direction: "ml" },
     { preset: "page-turn", direction: "right", angle: 45 },

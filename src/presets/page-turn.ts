@@ -2,9 +2,9 @@
 // turn over `tilt` + opacity: the element hinges at its left edge
 // (default) or right edge (`direction`), rotating around the vertical
 // axis. The definition below carries the default (left hinge, angle
-// 90, perspective 1000, depth 0) in the natural `in` direction —
+// 90, perspective 1000, depth 0) in the natural `enter` direction —
 // rotateY -90 → 0, opacity 0 → 1 by offset 1/3, then held. Rule M
-// `mode: "out"` inverts it: rotateY 0 → -90 with opacity 1 → 0 in
+// `mode: "exit"` inverts it: rotateY 0 → -90 with opacity 1 → 0 in
 // the last third. The registry resolver (§9.3) rewrites the tilt
 // stops for the effective direction/angle/perspective/depth and
 // injects the hinge origin, because the intermediate tilt stop

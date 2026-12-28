@@ -38,7 +38,7 @@ interface AnimationConfig {
     | "alternate" | "alternate-reverse";
   fill?: "none" | "forwards" | "backwards" | "both"; // default: "both"
   trigger?: TriggerConfig;                // default: { type: "load" }
-  mode?: "in" | "out";                    // default: the preset's natural direction
+  mode?: "enter" | "exit";                    // default: the preset's natural direction
   interrupt?: "cancel" | "finish";        // default: "cancel"
   reducedMotion?: "auto" | "opacity" | "instant" | "off"; // default: "auto"
   target?: string | string[];             // default: none (JS API passes target separately)
@@ -50,7 +50,7 @@ interface AnimationConfig {
 - **Rule C (repeat/swing, #156):** `repeat` is total plays — a number `> 0` (fractional allowed, e.g. `1.5`; `1` = play once) or `"forever"`. `0` fails. `swing: true` plays forward then back (WAAPI `alternate`); default `false` loops by jumping to the start. `iterations` and playback `direction` values (`normal`/`reverse`/`alternate`) are removed, no aliases — `direction` is spatial travel only.
 - **Rule D (unknown fields):** any field not in the schema fails validation with the full allowed-field list (§3.4). There is no silent ignoring of typos — a mistyped `durration` must not silently animate at the default.
 - **Rule E (preset parameters):** a preset use may override any timing field (`duration`, `delay`, `easing`, `repeat`, `swing`, `direction`, `fill`) and any of the preset's named parameters (e.g. `distance` for `directional fade`, §8). Overrides are plain fields on the same config object: `{ preset: "fade", direction: "top", duration: 800, distance: 32 }`. An override naming a parameter the preset does not have fails validation (e.g. `distance` on `spin`).
-- **Rule M (mode — every preset works in both directions):** `mode` inverts a preset (or a custom effect) at compile time: `from` ↔ `to` swap, keyframe arrays reverse. `mode: "in"` is the natural Enter direction; `mode: "out"` is Exit. The duration default follows the *effective* mode, not the preset's family: effective `in` → 600 ms, effective `out` → 400 ms — unless `duration` is set explicitly, which always wins. Examples: `{ preset: "zoom", mode: "out" }` is the zoom exit; directional `fade` Exit travels toward its `direction` (#150), so `{ preset: "fade", mode: "out", direction: "top" }` rises while fading. `mode` is semantic inversion at compile time; `swing` (#156) is back-and-forth playback. `direction` is spatial travel only — playback direction values are removed. Direction-neutral presets (emphasis, loop, `assemble` — natural direction null, §8) take no `mode`: passing one is a validation error (`mode: expected no mode ("pulse" is direction-neutral), got "out". Remove mode.`), on every surface — JS config, `data-animin-mode`, and the sequence-string `ent`/`out` flags (whole-string failure, §10.4). Custom `effects` keep `mode` (it inverts them), including when effects win over a neutral preset name (Rule A). (#120)
+- **Rule M (mode — every preset works in both directions):** `mode` inverts a preset (or a custom effect) at compile time: `from` ↔ `to` swap, keyframe arrays reverse. `mode: "enter"` is the natural Enter direction; `mode: "exit"` is Exit. The duration default follows the *effective* mode, not the preset's family: effective `enter` → 600 ms, effective `exit` → 400 ms — unless `duration` is set explicitly, which always wins. Examples: `{ preset: "zoom", mode: "exit" }` is the zoom exit; directional `fade` Exit travels toward its `direction` (#150), so `{ preset: "fade", mode: "exit", direction: "top" }` rises while fading. `mode` is semantic inversion at compile time; `swing` (#156) is back-and-forth playback. `direction` is spatial travel only — playback direction values are removed. Direction-neutral presets (emphasis, loop, `assemble` — natural direction null, §8) take no `mode`: passing one is a validation error (`mode: expected no mode ("pulse" is direction-neutral), got "exit". Remove mode.`), on every surface — JS config, `data-animin-mode`, and the sequence-string `ent`/`ext` flags (whole-string failure, §10.4). Custom `effects` keep `mode` (it inverts them), including when effects win over a neutral preset name (Rule A). (#120)
 
 - **Rule N (origin):** `origin` is a CSS `transform-origin` value — keywords, lengths, or percentages, e.g. `"50% 100%"` (a gauge needle pivoting from its base), `"left top"`, `"10px 20px"`. It overrides the default in both paths: for SVG targets the fill-box + `center` normalisation (§11), for HTML targets the browser default. It applies to the whole animation, never per effect, and is direction-independent: `mode` does not affect it. Validation is a non-empty string only — full grammar checking would cost bytes for a value CSS itself ignores silently when invalid; a non-string or empty value fails validation with the `AniminError` shape (§3.4, field `"origin"`). The `data-animin-origin` attribute mapping belongs to the step-10 attribute surface (§10), not to this field.
 
@@ -149,7 +149,7 @@ Published at `schema/animin.schema.json` in the repo and shipped in the npm pack
     "direction": { "enum": ["normal", "reverse", "alternate", "alternate-reverse"] },
     "fill": { "enum": ["none", "forwards", "backwards", "both"] },
     "trigger": { "$ref": "#/$defs/trigger" },
-    "mode": { "enum": ["in", "out"] },
+    "mode": { "enum": ["enter", "exit"] },
     "interrupt": { "enum": ["cancel", "finish"] },
     "reducedMotion": { "enum": ["auto", "opacity", "instant", "off"] },
     "target": { "type": ["string", "array"], "items": { "type": "string" } }
@@ -261,7 +261,7 @@ The common authoring pattern for "one config over *N* elements" is a nested para
 
 - **Interruption:** calling `play()` on a target that already has a running Animin animation, with `interrupt: "cancel"` (default), cancels the running animation and starts the new one from the new config's `from` state. With `interrupt: "finish"`, the running animation jumps to its end state (`finish()`), then the new one starts. There is no queueing in v0.1 — an animation either cancels or finishes what is running; a queue is a timeline's job, not a single animation's.
 - **Reversal:** `animation.reverse()` (native WAAPI) plays the current keyframes backwards from the current position. For a declarative-path (CSS keyframe) animation there is no live object to reverse — reversal is a JS-API-only capability, and the docs say so. Reversing a finished animation replays it backwards from its end state.
-- **Mode vs reversal:** `mode: "out"` (§3.1 Rule M) is compile-time inversion — it *defines* the animation as an exit, with the exit duration default. `reverse()` is run-time playback reversal of an animation already defined. Prefer `mode` when authoring an exit; use `reverse()` for hover/focus leave-behaviour and imperative control (§6).
+- **Mode vs reversal:** `mode: "exit"` (§3.1 Rule M) is compile-time inversion — it *defines* the animation as an exit, with the exit duration default. `reverse()` is run-time playback reversal of an animation already defined. Prefer `mode` when authoring an exit; use `reverse()` for hover/focus leave-behaviour and imperative control (§6).
 - **Pause:** `pause()` freezes at the current position; `play()` resumes. On a `Timeline`, `play()` resumes from the pause point: a step whose currentTime has reached the end of its active interval is skipped — it stays at its end state — the in-flight step continues, later steps keep their schedule, so `play()` never replays a finished step (#66). The check is on currentTime, not playState: `pause()` holds a finished animation at its end and flips its playState to "paused" (verified in real Chromium), so playState cannot tell a finished step from an in-flight one. `play()` on a fully finished timeline is a no-op. `restart()` replays the whole timeline from the top (rewind every step, including finished ones, then play). `cancel()` returns the element to its pre-animation state (per `fill: "both"`, the `from` state is held only while the animation is active — after cancel, inline styles the compiler set are removed, except CSS variables, which persist as harmless inert state).
 - **Finished state:** with `fill: "both"` (default), the end state holds after the animation finishes until cancelled or replaced. With `fill: "none"`, the element returns to its pre-animation state on finish.
 
@@ -305,9 +305,9 @@ Default easing for every animation and preset is `smooth`, unless a preset overr
 
 17 core presets (#150). Every preset is a data record: `{ name, primitives, defaults }`. Presets live in `src/presets/` as data, are registered in the preset registry, and are individually importable (tree-shaken, §14/§15). Shared defaults: enter duration `600`, exit duration `400`, emphasis duration `500`, `distance` default `24` (px) where a preset does not state its own (`float` 10, `shake` 8, `bounce` 12, `assemble` 24 — #121), `blur` default `8` (px), easing `smooth` unless stated. `from`/`to` below are the preset's parameter defaults — all overridable per §3.1 Rule E.
 
-**Name is the motion shape; Enter/Exit is `mode`; direction is a parameter (#150).** The catalogue does not duplicate mirrored or directional names: `zoom` with `mode: "out"` *is* the zoom exit; `fade` with `direction: "top"` travels up. Direction on `fade` names travel independently in both modes: Enter starts opposite travel and arrives; Exit leaves toward travel. Removed names (directional fade/down/left/right, fade Exit, fade Exit direction top, fade Exit direction left distance 64, zoom/out, blur/out, wipe/out) error with the exact replacement config — no aliases. Emphasis and loop presets are direction-neutral and take no `mode` (passing one is a validation error, #120).
+**Name is the motion shape; Enter/Exit is `mode`; direction is a parameter (#150).** The catalogue does not duplicate mirrored or directional names: `zoom` with `mode: "exit"` *is* the zoom exit; `fade` with `direction: "top"` travels up. Direction on `fade` names travel independently in both modes: Enter starts opposite travel and arrives; Exit leaves toward travel. Removed names (directional fade/down/left/right, fade Exit, fade Exit direction top, fade Exit direction left distance 64, zoom/out, blur/out, wipe/out) error with the exact replacement config — no aliases. Emphasis and loop presets are direction-neutral and take no `mode` (passing one is a validation error, #120).
 
-### 8.1 Enter/exit cores (natural Enter: duration 600, easing smooth; `mode: "out"`: 400)
+### 8.1 Enter/exit cores (natural Enter: duration 600, easing smooth; `mode: "exit"`: 400)
 
 | Preset | Primitives (from → to) | Notes |
 |---|---|---|
@@ -318,14 +318,14 @@ Default easing for every animation and preset is `smooth`, unless a preset overr
 | `gradient-fade` | mask `{direction, softness, at:0} → {direction, softness, at:1}` | stationary soft travelling fade (#146) — the gradient counterpart of `wipe`; `direction` names travel (`bottom` default = top → bottom), `softness` default `0.35` (0–1). Exit removes behind a front travelling the same direction. Directional `fade` stays opacity + translate |
 | `page-turn` | tilt rotateY `-angle → 0` (left hinge) with the offset-1/3 stop at two-thirds of the angle; opacity keyframes `0 → 1` by offset `1/3`, then held | 3D page turn (#110), single-sided. `direction`: `left` default / `right`; up/down invalid. Params: `angle` 90, `perspective` 1000, `depth` 0. Hinge origin preset-declared; explicit `origin` (Rule N) overrides |
 
-### 8.2 Exit forms (`mode: "out"`, duration 400)
+### 8.2 Exit forms (`mode: "exit"`, duration 400)
 
 | Form | Config |
 |---|---|
-| fade out | `{ preset: "fade", mode: "out" }` |
-| rise out | `{ preset: "fade", mode: "out", direction: "top" }` |
-| slide out | `{ preset: "fade", mode: "out", direction: "left", distance: 64 }` |
-| zoom / blur / wipe out | `{ preset: "zoom" \| "blur" \| "wipe", mode: "out" }` |
+| fade ext | `{ preset: "fade", mode: "exit" }` |
+| rise out | `{ preset: "fade", mode: "exit", direction: "top" }` |
+| slide out | `{ preset: "fade", mode: "exit", direction: "left", distance: 64 }` |
+| zoom / blur / wipe ext | `{ preset: "zoom" \| "blur" \| "wipe", mode: "exit" }` |
 
 ### 8.3 Emphasis (duration 500, easing smooth, repeat 1 unless stated)
 
@@ -525,7 +525,7 @@ stringifyEffect({ preset: "zoom", duration: 2000, scale: 0.5, origin: "br" });
 ```
 
 - **Grammar:** `sequence := group ("|" group)*`; `group := term ("+" term)*`; `term := animation | "(" sequence ")"`; `animation := preset-name (option | flag)*`. `+` = parallel, `|` = series, parentheses group. A single animation parses to an `AnimationConfig`; a sequence to a `SequenceConfig` — the same configs the JS API takes (one compiler, §10.2 equivalence). Parser: `src/effect-string.ts`, shared by scan, `animin(string)`, and `parseEffect`.
-- **Codes (all three letters, no aliases — `dist:`/`soft:` are errors):** `dur:` `del:` time (`2s`/`500ms`/bare ms, ≤ 60000); `eas:` short code (`l e ei eo eio s o`) or full/registered name, raw `cubic-bezier(...)` rejected; `org:` nine-point origin (`tl tc tr ml mc mr bl bc br`); `dir:` nine-point travel (not `mc`), `u/d/l/r`, or word; preset params `dst:` px, `scl:`, `blr:` px, `gap:` time, `sft:` 0–1, `ang:` deg, `per:`/`dep:` px — each only where the preset takes it; `rpt:` total plays or `rpt:inf`; `fil:none/fwd/bck/both`; `int:cancel/finish`; `rdm:auto/opacity/instant/off`; trigger `trg:load/view/hover/focus/click/event/manual`, `thr:` threshold. Flags: `ent`/`out` (mode), `swg` (swing; `swg:0` turns a swinging default off), `once`, `rev`.
+- **Codes (all three letters, no aliases — `dist:`/`soft:` are errors):** `dur:` `del:` time (`2s`/`500ms`/bare ms, ≤ 60000); `eas:` short code (`l e ei eo eio s o`) or full/registered name, raw `cubic-bezier(...)` rejected; `org:` nine-point origin (`tl tc tr ml mc mr bl bc br`); `dir:` nine-point travel (not `mc`), `u/d/l/r`, or word; preset params `dst:` px, `scl:`, `blr:` px, `gap:` time, `sft:` 0–1, `ang:` deg, `per:`/`dep:` px — each only where the preset takes it; `rpt:` total plays or `rpt:inf`; `fil:none/fwd/bck/both`; `int:cancel/finish`; `rdm:auto/opacity/instant/off`; trigger `trg:load/view/hover/focus/click/event/manual`, `thr:` threshold. Flags: `ent`/`ext` (mode), `swg` (swing; `swg:0` turns a swinging default off), `once`, `rev`.
 - **Smart defaults:** omitted options take the preset's defaults (`PRESET_DEFAULTS`, audited against the preset definitions; table in `docs/presets.md` / `presets.json`). Shared defaults: delay 0, origin `mc` (page-turn hinge follows `dir`), fill `both`, interrupt `cancel`, reduced-motion `auto`, repeat 1, swing false — unless the preset states its own (pulse repeat 2; float/ken-burns repeat forever + swing; spin/marquee repeat forever).
 - **Canonical ID:** fixed code order, lowercase, ms / bare px, default-equal options omitted — equal-after-defaults configs share one ID, and `stringifyEffect(parseEffect(id)) === id`. Triggers and targets are excluded (when/where, not what) though trigger codes parse. Custom primitive effects stay JSON (`stringifyEffect` throws `ANIMIN_UNSUPPORTED`); non-nine-point origins likewise.
 - **Errors:** whole-or-nothing — unknown/duplicate/inapplicable option, bad value, unbalanced group fails the whole string, naming the token, with did-you-mean for near misses. In attributes: `console.warn`, element unwired (§10.2). In `animin(el, string)` / `parseEffect`: throws `AniminError`.
@@ -571,7 +571,7 @@ pnpm size          # prints the total + per-module breakdown (esbuild metafile)
 
 | Library | Version | Core file measured | Minified (bytes) | Gzipped (bytes) | Measured on | Method |
 |---|---|---|---|---|---|---|
-| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 65491 | 22784 | 2026-12-27 | minify + gzip -9, core entry only |
+| `@samirdamle/animin` | 0.1.0 | `dist/animin.min.js` | 65768 | 22778 | 2026-12-27 | minify + gzip -9, core entry only |
 | GSAP | 3.15.1 | `index.js` | 71451 | 27815 | 2026-12-04 | same method, from the published npm tarball |
 | Motion | 15.0.1 | `dist/es/index.mjs` | 203236 | 72604 | 2026-12-04 | same method, from the published npm tarball |
 | Anime.js | 5.0.0 | `./dist/modules/index.js` | 136426 | 47973 | 2026-12-04 | same method, from the published npm tarball |

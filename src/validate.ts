@@ -564,7 +564,21 @@ function validateAnimation(
   }
 
   checkEnum(cfg, "fill", ["none", "forwards", "backwards", "both"], path, errors);
-  checkEnum(cfg, "mode", ["in", "out"], path, errors);
+  // `mode` (#162): "enter" | "exit" — the old "in"/"out" values reject
+  // naming their replacement, no aliases.
+  if ("mode" in cfg && cfg.mode !== "enter" && cfg.mode !== "exit") {
+    fail(
+      errors,
+      j(path, "mode"),
+      cfg.mode,
+      'one of: "enter", "exit"',
+      cfg.mode === "in"
+        ? 'Use mode: "enter" (renamed from "in", #162).'
+        : cfg.mode === "out"
+          ? 'Use mode: "exit" (renamed from "out", #162).'
+          : 'Use mode: "enter".',
+    );
+  }
   // Rule M (#120): direction-neutral presets (natural null) take no
   // mode — reject instead of silently ignoring. Effects win (Rule A):
   // there mode inverts the custom effects, so it stays valid.
@@ -572,7 +586,7 @@ function validateAnimation(
     !effectsWin &&
     meta !== undefined &&
     meta[0] === null &&
-    (cfg.mode === "in" || cfg.mode === "out")
+    (cfg.mode === "enter" || cfg.mode === "exit")
   ) {
     fail(
       errors,

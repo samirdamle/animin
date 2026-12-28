@@ -39,24 +39,24 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/** A preset's natural direction: enter -> "in", exit -> "out",
+/** A preset's natural direction: enter -> "enter", exit -> "exit",
  *  everything else has none (mode is ignored) — except draw-in,
- *  whose family is "svg" but whose natural direction is "in"
+ *  whose family is "svg" but whose natural direction is "enter"
  *  (library PRESET_META), so the mode flip still applies to it. */
 function naturalOf(
   preset: { name: string; family?: string } | undefined,
-): "in" | "out" | null {
-  if (preset?.family === "enter") return "in";
-  if (preset?.family === "exit") return "out";
-  if (preset?.name === "draw-in") return "in";
+): "enter" | "exit" | null {
+  if (preset?.family === "enter") return "enter";
+  if (preset?.family === "exit") return "exit";
+  if (preset?.name === "draw-in") return "enter";
   return null;
 }
 
 /**
  * Default duration in ms for one animation (Rule M + spec §8
  * defaults): the preset's declared default, unless `mode` flips the
- * preset from its natural direction — then the mode default (in 600 /
- * out 400). A config with no preset (custom effects) defaults to the
+ * preset from its natural direction — then the mode default (enter 600 /
+ * exit 400). A config with no preset (custom effects) defaults to the
  * mode default.
  */
 function defaultDuration(cfg: Record<string, unknown>): number {
@@ -66,11 +66,11 @@ function defaultDuration(cfg: Record<string, unknown>): number {
       : undefined;
   const natural = naturalOf(preset);
   const mode = cfg.mode;
-  if (natural !== null && (mode === "in" || mode === "out") && mode !== natural) {
-    return mode === "in" ? 600 : 400;
+  if (natural !== null && (mode === "enter" || mode === "exit") && mode !== natural) {
+    return mode === "enter" ? 600 : 400;
   }
   if (preset !== undefined) return preset.defaults.duration;
-  return mode === "out" ? 400 : 600;
+  return mode === "exit" ? 400 : 600;
 }
 
 /** Duration of one animation in ms: duration x iterations + delay. */

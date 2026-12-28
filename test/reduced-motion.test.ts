@@ -217,7 +217,7 @@ describe("compile() degradation — auto / opacity (§12)", () => {
 
   it("degradation applies after Rule M inversion, so the end state is the effective one", () => {
     setReducedMotion(true);
-    const c = compile(fadeUp({ mode: "out" }) as never);
+    const c = compile(fadeUp({ mode: "exit" }) as never);
     expect(c.keyframes).toEqual([
       { offset: 0, opacity: 1, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       { offset: 1, opacity: 0 },

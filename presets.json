@@ -6,7 +6,7 @@
       "name": "fade",
       "family": "enter",
       "description": "Fade opacity, optionally travelling in a direction.",
-      "natural": "in",
+      "natural": "enter",
       "defaults": {
         "duration": 600,
         "easing": "smooth"
@@ -23,7 +23,7 @@
       "name": "zoom",
       "family": "enter",
       "description": "Fade in, then grow from the scale endpoint while fully visible.",
-      "natural": "in",
+      "natural": "enter",
       "defaults": {
         "duration": 600,
         "easing": "smooth",
@@ -70,7 +70,7 @@
       "name": "blur",
       "family": "enter",
       "description": "Fade in, then sharpen from blur while fully visible.",
-      "natural": "in",
+      "natural": "enter",
       "defaults": {
         "duration": 600,
         "easing": "smooth",
@@ -123,7 +123,7 @@
       "name": "wipe",
       "family": "enter",
       "description": "Reveal with a clip-path wipe.",
-      "natural": "in",
+      "natural": "enter",
       "defaults": {
         "duration": 600,
         "easing": "smooth",
@@ -141,7 +141,7 @@
       "name": "gradient-fade",
       "family": "enter",
       "description": "Reveal with a soft travelling gradient fade.",
-      "natural": "in",
+      "natural": "enter",
       "defaults": {
         "duration": 600,
         "easing": "smooth",
@@ -168,7 +168,7 @@
       "name": "page-turn",
       "family": "enter",
       "description": "Turn like a page, hinged at the left or right edge.",
-      "natural": "in",
+      "natural": "enter",
       "defaults": {
         "duration": 600,
         "easing": "smooth",
@@ -458,7 +458,7 @@
       "name": "draw-in",
       "family": "svg",
       "description": "Draw an SVG stroke in from its full length.",
-      "natural": "in",
+      "natural": "enter",
       "defaults": {
         "duration": 1200,
         "easing": "ease-in-out"

@@ -176,7 +176,7 @@ function numParam(
 /**
  * Directional fade (#150): `direction` names travel (top = up).
  * Enter starts opposite travel and arrives at rest; Exit leaves
- * toward travel. The compiler inverts stops for `mode: "out"`
+ * toward travel. The compiler inverts stops for `mode: "exit"`
  * (Rule M), so the Exit pre-inversion form starts at the travel
  * offset — inversion then yields rest → travel offset. No edge
  * direction = plain opacity, definition untouched.
@@ -190,7 +190,7 @@ function withFade(
   const d = distanceParam(config, def, 24);
   const travel = { x: scaleLength(d, vec[0]), y: scaleLength(d, vec[1]) };
   const opposite = { x: scaleLength(d, -vec[0]), y: scaleLength(d, -vec[1]) };
-  const from = config?.mode === "out" ? travel : opposite;
+  const from = config?.mode === "exit" ? travel : opposite;
   return {
     ...def,
     defaults: { ...def.defaults, distance: d },
