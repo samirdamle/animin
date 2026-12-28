@@ -76,7 +76,7 @@ A whole sequence fits in one attribute too — `+` runs in parallel,
 (`dur:`/`del:`/`eas:`/`dir:`/`dst:`/`ang:`/`per:`/`dep:`/`sft:`, flags `ent`/`ext`):
 
 ```html
-<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade Exit dur:4s del:1s"></div>
+<div data-animin="(wipe dir:u dur:2s eas:s ent + zoom dur:4s) | fade ext dur:4s del:1s"></div>
 ```
 
 ## API
