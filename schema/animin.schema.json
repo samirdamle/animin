@@ -476,8 +476,8 @@
         "mode": {
           "type": "string",
           "enum": [
-            "in",
-            "out"
+            "enter",
+            "exit"
           ]
         },
         "interrupt": {

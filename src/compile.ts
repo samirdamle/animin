@@ -622,13 +622,13 @@ export function compile(
   const origin = originRaw === undefined ? undefined : originCss(originRaw);
 
   // Rule M: `mode` inverts at compile time. The preset's natural
-  // direction (or "in" for custom effects) is the un-inverted one;
+  // direction (or "enter" for custom effects) is the un-inverted one;
   // direction-neutral presets (natural `null`) ignore `mode`.
   const meta =
     typeof config.preset === "string"
       ? PRESET_META[config.preset]
       : undefined;
-  const natural = meta !== undefined ? meta[0] : "in";
+  const natural = meta !== undefined ? meta[0] : "enter";
   const inverted =
     natural !== null &&
     config.mode !== undefined &&

@@ -39,7 +39,7 @@ describe("diagonal travel", () => {
     expect(s).toContain(`translate(${-D}px, ${-D}px)`);
   });
   it("fade dir:br exit leaves toward br", () => {
-    const s = kf({ preset: "fade", direction: "br", distance: 24, mode: "out" });
+    const s = kf({ preset: "fade", direction: "br", distance: 24, mode: "exit" });
     expect(s).toContain(`translate(${D}px, ${D}px)`);
   });
   it("old words equal cardinal codes byte-for-byte", () => {

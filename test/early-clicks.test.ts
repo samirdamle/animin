@@ -49,7 +49,7 @@ const PRESETS = (
       name: string;
       family: string;
       description: string;
-      natural: "in" | "out" | null;
+      natural: "enter" | "exit" | null;
       defaults: Record<string, unknown>;
     }[];
   }

@@ -39,7 +39,7 @@ const CODES = [
   "dur", "del", "eas", "org", ...Object.keys(PARAM_CODES),
   "rpt", "swg", "fil", "int", "rdm", "trg", "thr",
 ];
-const FLAGS = ["ent", "out", "swg", "once", "rev"];
+const FLAGS = ["ent", "ext", "swg", "once", "rev"];
 const TRIGGERS: Record<string, string> = {
   load: "load", view: "in-view", "in-view": "in-view", hover: "hover",
   focus: "focus", click: "click", event: "event", manual: "manual",
@@ -113,12 +113,13 @@ export function parseEffectString(value: string): EffectParse {
       const colon = tok.indexOf(":");
       if (colon === -1) {
         if (!FLAGS.includes(tok)) {
-          const hint = suggestion(tok, FLAGS);
+          // `out` was the exit flag pre-#162 — name its replacement.
+          const hint = tok === "out" ? "ext" : suggestion(tok, FLAGS);
           fail(`unknown flag "${tok}"${hint ? ` — did you mean "${hint}"?` : ` — use ${FLAGS.join("/")}`}`);
         }
-        if (tok === "ent" || tok === "out") {
+        if (tok === "ent" || tok === "ext") {
           dup("mode", tok);
-          cfg.mode = tok === "ent" ? "in" : "out";
+          cfg.mode = tok === "ent" ? "enter" : "exit";
         } else if (tok === "swg") { dup("swg", tok); cfg.swing = true; }
         else if (tok === "once") { dup("once", tok); trigger.once = true; }
         else { dup("rev", tok); trigger.reverse = true; }
@@ -283,8 +284,8 @@ function stringifyAnimation(cfg: AnimationConfig): string {
   if (!check.valid) throw check.errors[0];
   const parts: string[] = [name];
   // Mode: emit only when it differs from the natural direction —
-  // ent on a natural-in preset is the default, so it omits.
-  if (cfg.mode !== undefined && cfg.mode !== meta[0]) parts.push(cfg.mode === "in" ? "ent" : "out");
+  // ent on a natural-enter preset is the default, so it omits.
+  if (cfg.mode !== undefined && cfg.mode !== meta[0]) parts.push(cfg.mode === "enter" ? "ent" : "ext");
   const dur = parseTime(cfg.duration);
   if (dur !== null && dur !== defaultDuration(cfg as Record<string, unknown>)) parts.push(`dur:${fmt(dur)}`);
   const del = parseTime(cfg.delay);

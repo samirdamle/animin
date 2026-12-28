@@ -604,7 +604,7 @@ describe("assemble inside sequence() (§11, #49)", () => {
     matrix();
     let thrown: unknown;
     try {
-      sequence([{ target: "#m", config: { preset: "assemble", mode: "out" } }]);
+      sequence([{ target: "#m", config: { preset: "assemble", mode: "exit" } }]);
     } catch (e) {
       thrown = e;
     }

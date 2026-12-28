@@ -174,7 +174,7 @@ export interface AnimationConfig {
   trigger?: TriggerConfig;
   /** Rule M: inverts the preset/effects at compile time (spec §3.1);
    *  rejected on direction-neutral presets (#120). */
-  mode?: "in" | "out";
+  mode?: "enter" | "exit";
   interrupt?: "cancel" | "finish";
   reducedMotion?: "auto" | "opacity" | "instant" | "off";
   target?: string | string[];

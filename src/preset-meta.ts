@@ -41,23 +41,23 @@ export type PresetParamKind =
   | "r01";
 
 export type PresetMeta = readonly [
-  natural: "in" | "out" | null,
+  natural: "enter" | "exit" | null,
   defaultDuration: number,
   params: Record<string, PresetParamKind>,
 ];
 
 export const PRESET_META: Record<string, PresetMeta> = {
-  // Enter/exit cores (natural `in`, 600; Rule M `out` is 400) — #150:
+  // Enter/exit cores (natural `enter`, 600; Rule M `exit` is 400) — #150:
   // name is the motion shape, Mode is Enter/Exit, direction is travel.
-  fade: ["in", 600, { direction: "e8", distance: "len" }],
-  zoom: ["in", 600, { scale: "pos" }],
-  blur: ["in", 600, { blur: "nnl" }],
-  wipe: ["in", 600, { direction: "e8" }],
+  fade: ["enter", 600, { direction: "e8", distance: "len" }],
+  zoom: ["enter", 600, { scale: "pos" }],
+  blur: ["enter", 600, { blur: "nnl" }],
+  wipe: ["enter", 600, { direction: "e8" }],
   // Gradient-fade (#146): stationary travelling mask front.
-  "gradient-fade": ["in", 600, { direction: "e8", softness: "r01" }],
-  // Page-turn (#110): natural `in` (600); Rule M `out` is 400.
+  "gradient-fade": ["enter", 600, { direction: "e8", softness: "r01" }],
+  // Page-turn (#110): natural `enter` (600); Rule M `exit` is 400.
   "page-turn": [
-    "in",
+    "enter",
     600,
     { direction: "e2", angle: "ang", perspective: "per", depth: "dep" },
   ],
@@ -73,7 +73,7 @@ export const PRESET_META: Record<string, PresetMeta> = {
   marquee: [null, 8000, {}],
   "ken-burns": [null, 12000, { scale: "pos" }],
   // SVG
-  "draw-in": ["in", 1200, {}],
+  "draw-in": ["enter", 1200, {}],
   // Assemble is a sequence over the target's children (spec §8.5, §11):
   // its real duration is computed by the scheduler once the children are
   // known, so the 600 here is the one-child floor used by totalDuration().
@@ -90,16 +90,16 @@ export const REMOVED_PRESETS: Record<string, string> = {
   "fade-down": 'preset: "fade", direction: "bottom"',
   "fade-left": 'preset: "fade", direction: "left"',
   "fade-right": 'preset: "fade", direction: "right"',
-  "fade-out": 'preset: "fade", mode: "out"',
-  "rise-out": 'preset: "fade", mode: "out", direction: "top"',
+  "fade-out": 'preset: "fade", mode: "exit"',
+  "rise-out": 'preset: "fade", mode: "exit", direction: "top"',
   "slide-out":
-    'preset: "fade", mode: "out", direction: "left", distance: 64',
+    'preset: "fade", mode: "exit", direction: "left", distance: 64',
   "zoom-in": 'preset: "zoom"',
-  "zoom-out": 'preset: "zoom", mode: "out"',
+  "zoom-out": 'preset: "zoom", mode: "exit"',
   "blur-in": 'preset: "blur"',
-  "blur-out": 'preset: "blur", mode: "out"',
+  "blur-out": 'preset: "blur", mode: "exit"',
   "wipe-in": 'preset: "wipe"',
-  "wipe-out": 'preset: "wipe", mode: "out"',
+  "wipe-out": 'preset: "wipe", mode: "exit"',
 };
 
 export const PRESET_NAMES = Object.keys(PRESET_META);
