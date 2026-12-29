@@ -14,7 +14,7 @@ so human authors and AI coding agents target the same vocabulary.
 
 **v0.1.0 — 17 presets, nine-point directions, and a complete
 effect-ID string, in a 22,778 B gzipped core** (budget 24,576 B;
-1024 tests). Live demo: https://samirdamle.github.io/animin/ — see the
+1028 tests). Live demo: https://samirdamle.github.io/animin/ — see the
 [product brief](docs/prd/product-brief.md) for the goal and the
 [spec](docs/prd/spec.md) for the full API and the preset catalogue.
 
@@ -29,13 +29,16 @@ the library itself runs in any modern browser.
 
 ## Quick start — presets first
 
-**Presets must be imported before use.** The core alone resolves no
-preset names — including `assemble` (§15) — so the presets entry is
-part of every example below, not an optional extra:
+**Presets must be registered before use.** The core alone resolves no
+preset names — including `assemble` (§15) — so `registerAllPresets()`
+is part of every example below, not an optional extra. A bare
+side-effect import of the presets entry does not survive bundling
+(`sideEffects: false`, #171) — the explicit call does.
 
 ```ts
 import { animin } from "@samirdamle/animin";
-import "@samirdamle/animin/presets";
+import { registerAllPresets } from "@samirdamle/animin/presets";
+registerAllPresets();
 
 animin(".hero-title", { preset: "fade", direction: "top" });
 animin(".hero-title", { preset: "fade", direction: "top", mode: "exit" }); // the same preset, reversed (Rule M)
@@ -56,7 +59,8 @@ The same config in markup — `scan()` wires it, no build step:
 ```html
 <script type="module">
   import { scan } from "@samirdamle/animin";
-  import "@samirdamle/animin/presets";
+  import { registerAllPresets } from "@samirdamle/animin/presets";
+  registerAllPresets();
   scan();
 </script>
 
@@ -90,7 +94,8 @@ Plays one animation and returns the native Web Animations `Animation`
 
 ```ts
 import { animin } from "@samirdamle/animin";
-import "@samirdamle/animin/presets";
+import { registerAllPresets } from "@samirdamle/animin/presets";
+registerAllPresets();
 
 // A preset, with overrides — duration/easing always win over the preset's.
 animin(".card", { preset: "fade", direction: "top", duration: 800, easing: "smooth" });
@@ -142,7 +147,8 @@ replays the whole timeline from the top (spec §9.2, #66).
 
 ```ts
 import { sequence } from "@samirdamle/animin";
-import "@samirdamle/animin/presets";
+import { registerAllPresets } from "@samirdamle/animin/presets";
+registerAllPresets();
 
 const tl = sequence(
   [

@@ -147,7 +147,8 @@
 
 <script type="module" id="explainer-script">
 import { sequence, totalDuration } from "@samirdamle/animin";
-import "@samirdamle/animin/presets";
+import { registerAllPresets } from "@samirdamle/animin/presets";
+registerAllPresets();
 
 const data = JSON.parse(document.getElementById("explainer-timeline").textContent);
 const voiceover = document.getElementById("ph-voiceover");

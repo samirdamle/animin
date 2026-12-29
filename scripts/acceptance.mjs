@@ -248,7 +248,7 @@ const leafSteps = walkSteps(timeline.steps, []);
   const scriptMatch = html.match(/<script type="module" id="explainer-script">([\s\S]*?)<\/script>/);
   const script = scriptMatch[1]
     .replace(/import \{[^}]*\} from "@samirdamle\/animin";/, "const sequence = window.__sequence; const totalDuration = window.__totalDuration;")
-    .replace(/import "@samirdamle\/animin\/presets";/, "");
+    .replace(/import \{ registerAllPresets \} from "@samirdamle\/animin\/presets";\s*registerAllPresets\(\);/, "");
   window.eval(script);
   const explainer = window.__explainer;
   if (!explainer) {
@@ -339,7 +339,7 @@ const leafSteps = walkSteps(timeline.steps, []);
   const scriptMatch = html.match(/<script type="module" id="explainer-script">([\s\S]*?)<\/script>/);
   const script = scriptMatch[1]
     .replace(/import \{[^}]*\} from "@samirdamle\/animin";/, "const sequence = window.__sequence; const totalDuration = window.__totalDuration;")
-    .replace(/import "@samirdamle\/animin\/presets";/, "");
+    .replace(/import \{ registerAllPresets \} from "@samirdamle\/animin\/presets";\s*registerAllPresets\(\);/, "");
   window.eval(script);
   const explainer = window.__explainer;
   explainer.play();
