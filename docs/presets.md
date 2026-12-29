@@ -7,7 +7,8 @@ Every preset works in both directions via `mode: 'enter' | 'exit'` (§3.1 Rule M
 
 ```ts
 import { animin } from "@samirdamle/animin";
-import "@samirdamle/animin/presets";
+import { registerAllPresets } from "@samirdamle/animin/presets";
+registerAllPresets();
 
 animin(".hero-title", { preset: "fade", direction: "top" });
 ```
