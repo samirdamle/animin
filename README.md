@@ -12,9 +12,9 @@ orchestrates it. One declarative, JSON-able config animates HTML elements,
 SVG elements, and images — from JS, HTML attributes, CSS, or plain JSON,
 so human authors and AI coding agents target the same vocabulary.
 
-**v0.1.0 — 17 presets, nine-point directions, and a complete
-effect-ID string, in a 22,778 B gzipped core** (budget 24,576 B;
-1028 tests). Live demo: https://samirdamle.github.io/animin/ — see the
+**v0.1.0 is published on npm.** It brings 17 presets, nine-point
+directions, and a complete effect-ID string, all in a 22,778 B
+gzipped core (budget 24,576 B; 1028 tests). Live demo: https://samirdamle.github.io/animin/ — see the
 [product brief](docs/prd/product-brief.md) for the goal and the
 [spec](docs/prd/spec.md) for the full API and the preset catalogue.
 
